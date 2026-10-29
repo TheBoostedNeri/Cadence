@@ -40,8 +40,8 @@ targets:
       path: Cadence/Resources/Info.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2"
+        CFBundleVersion: "2"
         UILaunchScreen: {}
         # One window only: the app has a single player, which can't be shown in two places.
         UIApplicationSceneManifest:
@@ -90,8 +90,8 @@ targets:
       path: Cadence/Resources/Info-macOS.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.2"
+        CFBundleVersion: "2"
         LSApplicationCategoryType: public.app-category.music
         ITSAppUsesNonExemptEncryption: false
         YouTubeAPIKey: $(YOUTUBE_API_KEY)
