@@ -33,6 +33,7 @@ struct AccountView: View {
                     configurationSection
                 }
                 aboutSection
+                appearanceSection
             }
             .formStyle(.grouped)
             .navigationTitle("Settings")
@@ -79,6 +80,16 @@ struct AccountView: View {
             Text("Music Service")
         } footer: {
             Text("Home, Discover, Playlists, Search and Recently Played show only the selected service's music.")
+        }
+    }
+
+    private var appearanceSection: some View {
+        Section {
+            AccentPicker()
+        } header: {
+            Text("App Color")
+        } footer: {
+            Text("Used for buttons, highlights, the song that's playing and the app icon.")
         }
     }
 
@@ -181,7 +192,7 @@ struct AccountView: View {
                 Label("YouTube Background Play", systemImage: "lock.iphone")
             }
         } footer: {
-            Text("Unofficial and for personal use only: keeps YouTube playing with the player closed or the phone locked. That breaks YouTube's API Terms and could get your Google Cloud project suspended.")
+            Text("Unofficial and for personal use only: keeps YouTube playing in the background or with the phone locked.")
         }
     }
 
@@ -228,6 +239,48 @@ struct AccountView: View {
             return
         }
         await refreshContent($profile) { try await api.myChannel() }
+    }
+}
+
+/// A swatch for each app color; the chosen one wears a ring and a checkmark.
+private struct AccentPicker: View {
+    @Bindable private var appearance = AppearanceSettings.shared
+
+    var body: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: Layout.colorSwatchSide), spacing: Spacing.medium)],
+            spacing: Spacing.medium
+        ) {
+            ForEach(AppAccent.allCases) { accent in
+                let isSelected = appearance.accent == accent
+                Button {
+                    withAnimation(Motion.quick) { appearance.choose(accent) }
+                } label: {
+                    Circle()
+                        .fill(accent.color)
+                        .frame(width: Layout.colorSwatchSide, height: Layout.colorSwatchSide)
+                        .overlay {
+                            if isSelected {
+                                Image(systemName: "checkmark")
+                                    .font(Typography.headerIcon)
+                                    .foregroundStyle(Palette.onBrand)
+                            }
+                        }
+                        .padding(Layout.colorSwatchRingGap)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(accent.color, lineWidth: Layout.colorSwatchRingWidth)
+                                .opacity(isSelected ? Opacity.opaque : Opacity.hidden)
+                        }
+                        .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(accent.name))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, Spacing.small)
     }
 }
 

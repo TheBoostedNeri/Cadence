@@ -90,10 +90,7 @@ struct DiscoverView: View {
     private var genresSection: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             SectionHeader(title: "Browse by Genre")
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: Layout.genreTileMinWidth), spacing: Spacing.medium)],
-                spacing: Spacing.medium
-            ) {
+            EvenColumnGrid(.genres) {
                 ForEach(Array(MusicGenre.all.enumerated()), id: \.element.id) { index, genre in
                     NavigationLink(value: genre) {
                         GenreTile(genre: genre, tint: Palette.genreTints[index % Palette.genreTints.count])

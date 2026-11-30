@@ -84,7 +84,7 @@ struct PlaylistsView: View {
             case .loaded(let playlists) where isWideLayout:
                 // Wide windows show playlists as a grid of artwork instead of a long list.
                 ScrollView {
-                    LazyVGrid(columns: GridColumns.cards, spacing: Spacing.xLarge) {
+                    EvenColumnGrid(.cards) {
                         ForEach(playlists) { playlist in
                             NavigationLink(value: playlist) {
                                 PlaylistCard(playlist: playlist)

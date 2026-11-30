@@ -42,8 +42,10 @@ enum ArtworkSize {
     /// Cards in regular-width windows, like iPad, where people view the screen from further away.
     static let cardLarge: CGFloat = 196
     static let header: CGFloat = 220
-    /// The latest release card on an artist's page.
+    /// The latest release card on an artist's page, and Home's newest addition.
     static let latestRelease: CGFloat = 96
+    /// Home's playlist shortcut tiles.
+    static let quickTile: CGFloat = 56
 }
 
 /// Minimum hit areas for tappable controls.
@@ -93,6 +95,24 @@ enum Layout {
     static let detailHeaderColumnWidth: CGFloat = 340
     /// An artist's header is as tall as the page is wide, up to this share of its height.
     static let artistHeaderMaxHeightFraction: CGFloat = 0.5
+    /// Home's hero is as tall as the page is wide, up to this share of its height.
+    static let homeHeroMaxHeightFraction: CGFloat = 0.7
+    /// Where the hero's sharp artwork starts and finishes fading into its blurred copy, as
+    /// fractions of the hero's height.
+    static let heroSharpFadeStart: CGFloat = 0.4
+    static let heroSharpFadeEnd: CGFloat = 0.9
+    /// Where the darkening behind the hero's greeting is strongest, as a fraction of its height.
+    static let heroScrimPeak: CGFloat = 0.75
+    /// How far the page's sheet rises over the bottom of a hero: its corner radius, so the
+    /// corners curve over the artwork.
+    static let heroSheetOverlap: CGFloat = Radius.xLarge
+    /// How far Home is pulled down before it refreshes, about where the system's own does.
+    static let pullToRefreshDistance: CGFloat = 110
+    /// How far a hero's blurred backdrop reaches above it: more than any pull-down, refresh
+    /// included, so the top of the screen is never uncovered.
+    static let heroPullCoverHeight: CGFloat = 1_000
+    /// Home's playlist shortcuts: as many across as fit at this width.
+    static let quickTileMinWidth: CGFloat = 160
     /// Songs swiped through in columns, like Apple Music's Top Songs: four to a column.
     static let songColumnRows = 4
     /// How many songs an artist's Top Songs and Discover's Trending show before See All.
@@ -110,6 +130,12 @@ enum Layout {
     /// beside the lyrics or Up Next, as on iPad's Apple Music.
     static let nowPlayingSoloColumnWidth: CGFloat = 560
     static let nowPlayingSideColumnWidth: CGFloat = 440
+    /// The narrowest the lyrics or Up Next get beside that column.
+    static let nowPlayingSidePanelMinWidth: CGFloat = 260
+    /// Below this width, full-screen Now Playing uses the iPhone layout: the column, the gap,
+    /// the narrowest panel and the margins either side.
+    static let nowPlayingWideMinWidth: CGFloat =
+        nowPlayingSideColumnWidth + Spacing.xxxLarge + nowPlayingSidePanelMinWidth + Spacing.xxLarge * 2
     /// The Mac window fits the sidebar, the player bar at its narrowest and the Now Playing panel.
     static let macWindowMinWidth: CGFloat = 1_040
     static let macWindowMinHeight: CGFloat = 640
@@ -155,18 +181,12 @@ enum Layout {
     static let headerIconSide: CGFloat = 32
     /// Now Playing's frameless buttons shrink slightly while pressed.
     static let pressedControlScale: CGFloat = 0.88
+    /// The app color swatches in Settings, and the ring around the chosen one.
+    static let colorSwatchSide: CGFloat = 32
+    static let colorSwatchRingGap: CGFloat = 4
+    static let colorSwatchRingWidth: CGFloat = 2
     static let stepIndicatorDot: CGFloat = 8
     static let stepIndicatorActiveWidth: CGFloat = 24
-}
-
-/// Grid columns that grow from one column on iPhone to several in wide iPad windows.
-enum GridColumns {
-    static let tracks = [
-        GridItem(.adaptive(minimum: Layout.trackGridMinColumnWidth), spacing: Spacing.xLarge, alignment: .leading)
-    ]
-    static let cards = [
-        GridItem(.adaptive(minimum: ArtworkSize.cardLarge), spacing: Spacing.xLarge, alignment: .top)
-    ]
 }
 
 enum Opacity {
@@ -221,6 +241,9 @@ enum ColorAdjustment {
 
 enum BlurRadius {
     static let backdrop: CGFloat = 60
+    /// Blurred artwork behind a featured card, and behind a small tile.
+    static let card: CGFloat = 40
+    static let tile: CGFloat = 24
     /// Extra blur per line of distance from the lyric being sung, kept subtle so nearby lines
     /// stay readable.
     static let lyricStep: CGFloat = 0.8

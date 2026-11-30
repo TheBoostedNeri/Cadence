@@ -168,8 +168,10 @@ final class PlayerController {
     /// Up Next can be reordered and trimmed on YouTube queues, for the same reason.
     var canEditQueue: Bool { supportsShuffleAndRepeat }
 
-    /// Experimental and unofficial: keep YouTube playing with Now Playing closed or the app in the
-    /// background. Breaks YouTube's API Terms, so it's off unless turned on in Settings.
+    /// Experimental and unofficial: keep YouTube playing with the app in the background or the
+    /// phone locked. Breaks YouTube's API Terms, so it's off unless turned on in Settings.
+    /// (YouTube also plays with Now Playing closed while the app is on screen, which breaks the
+    /// same terms' rule that its player stays visible.)
     private var isYouTubeBackgroundPlayEnabled: Bool {
         UserDefaults.standard.bool(forKey: StorageKey.youtubeBackgroundPlay)
     }
@@ -227,8 +229,8 @@ final class PlayerController {
 
     // MARK: Queue
 
-    /// Replaces the queue, starts playing and presents Now Playing. A mixed list (like Recents)
-    /// is narrowed to songs from the tapped song's service.
+    /// Replaces the queue and starts playing, leaving Now Playing closed: the song shows in the
+    /// mini player. A mixed list (like Recents) is narrowed to songs from the tapped song's service.
     func play(_ tracks: [Track], startingAt index: Int = 0) {
         guard tracks.indices.contains(index) else { return }
         let source = tracks[index].source
@@ -244,7 +246,6 @@ final class PlayerController {
             queue = [chosen] + rest.shuffled()
             start = 0
         }
-        isNowPlayingPresented = true
         if source == .appleMusic {
             cancelMatch()
             evaluate(PlayerBridge.pause)
@@ -493,7 +494,7 @@ final class PlayerController {
         isPlaying ? pause() : resume()
     }
 
-    /// Resumes, replays or retries the current track. YouTube presents Now Playing first.
+    /// Resumes, replays or retries the current track.
     func resume() {
         guard let currentIndex else { return }
         if isAppleMusicQueue {
@@ -504,9 +505,6 @@ final class PlayerController {
                 appleMusic.play()
             }
             return
-        }
-        if !isYouTubeBackgroundPlayEnabled {
-            isNowPlayingPresented = true
         }
         isPlaybackIntended = true
         switch status {
@@ -566,21 +564,6 @@ final class PlayerController {
     func presentNowPlaying() {
         guard currentTrack != nil else { return }
         isNowPlayingPresented = true
-    }
-
-    /// The embedded YouTube player may not play while hidden unless background play is on;
-    /// other services keep playing.
-    func handleNowPlayingDismissed() {
-        guard currentTrack?.requiresVisiblePlayer == true, !isYouTubeBackgroundPlayEnabled else { return }
-        pause()
-    }
-
-    /// Turning background play off brings back YouTube's rule: no playback while Now Playing is
-    /// closed.
-    func backgroundPlaySettingChanged() {
-        if !isYouTubeBackgroundPlayEnabled && !isNowPlayingPresented {
-            handleNowPlayingDismissed()
-        }
     }
 
     func videoViewDidAppear() {
@@ -643,8 +626,9 @@ final class PlayerController {
         }
     }
 
-    /// YouTube plays while Now Playing is open, and with it closed only under background play.
-    private var isPlaybackAllowed: Bool { isNowPlayingPresented || isYouTubeBackgroundPlayEnabled }
+    /// YouTube plays while the app is on screen, Now Playing open or not, and in the background
+    /// only under background play.
+    private var isPlaybackAllowed: Bool { backgroundedAt == nil || isYouTubeBackgroundPlayEnabled }
 
     /// A pause this soon after leaving the screen or moving the player comes from WebKit, not the user.
     private var isInSystemPauseWindow: Bool {
@@ -770,7 +754,7 @@ final class PlayerController {
         if isPlayerReady {
             evaluate(PlayerBridge.load(
                 videoID: videoID,
-                autoplay: isNowPlayingPresented || isYouTubeBackgroundPlayEnabled,
+                autoplay: isPlaybackAllowed,
                 startingAt: startTime
             ))
         } else {
@@ -841,7 +825,7 @@ final class PlayerController {
                 self.pendingVideoID = nil
                 evaluate(PlayerBridge.load(
                     videoID: pendingVideoID,
-                    autoplay: isNowPlayingPresented || isYouTubeBackgroundPlayEnabled,
+                    autoplay: isPlaybackAllowed,
                     startingAt: pendingStartTime
                 ))
                 pendingStartTime = 0
@@ -885,7 +869,7 @@ final class PlayerController {
             status = .buffering
         case .playing:
             guard isPlaybackAllowed else {
-                // Policy: without background play, never keep playing with Now Playing closed.
+                // Without background play, never keep playing once the app has left the screen.
                 evaluate(PlayerBridge.pause)
                 return
             }

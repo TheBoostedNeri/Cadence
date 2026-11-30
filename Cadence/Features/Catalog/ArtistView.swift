@@ -56,19 +56,23 @@ struct ArtistView: View {
 
     private func page(for artist: Artist) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.xxLarge) {
+            VStack(alignment: .leading, spacing: Spacing.none) {
                 header(for: artist)
-                if let latest = artist.latestRelease {
-                    latestRelease(latest)
+                VStack(alignment: .leading, spacing: Spacing.xxLarge) {
+                    if let latest = artist.latestRelease {
+                        latestRelease(latest)
+                    }
+                    if !artist.tracks.isEmpty {
+                        topSongs(by: artist)
+                    }
+                    releaseShelf("Albums", releases: artist.albums)
+                    releaseShelf("Singles & EPs", releases: artist.singles)
+                    releaseShelf("Appears On", releases: artist.appearsOn)
                 }
-                if !artist.tracks.isEmpty {
-                    topSongs(by: artist)
-                }
-                releaseShelf("Albums", releases: artist.albums)
-                releaseShelf("Singles & EPs", releases: artist.singles)
-                releaseShelf("Appears On", releases: artist.appearsOn)
+                .padding(.top, Spacing.xLarge)
+                .padding(.bottom, Spacing.xxxLarge)
+                .heroSheet()
             }
-            .padding(.bottom, Spacing.xxxLarge)
         }
         // The header runs up under the navigation bar and the status bar.
         .ignoresSafeArea(.container, edges: .top)
@@ -90,38 +94,39 @@ struct ArtistView: View {
     // MARK: Sections
 
     /// Apple's catalog has no artist photos, so the cover of their most popular song stands in.
+    /// The name and Play stay inside the safe area; the artwork runs under the side edges too.
     private func header(for artist: Artist) -> some View {
         let cover = artist.tracks.first
-        return ZStack(alignment: .bottom) {
-            ArtworkView(
-                url: cover.flatMap { $0.largeArtworkURL ?? $0.artworkURL },
-                cornerRadius: Radius.none,
-                placeholderSymbol: "music.mic"
-            )
-            // Keeps the name readable on light artwork.
-            LinearGradient(colors: [.clear, Palette.scrim], startPoint: .center, endPoint: .bottom)
-            HStack(alignment: .bottom, spacing: Spacing.medium) {
-                Text(artist.name)
-                    .font(Typography.artistName)
+        return HStack(alignment: .bottom, spacing: Spacing.medium) {
+            Text(artist.name)
+                .font(Typography.artistName)
+                .foregroundStyle(Palette.onPlayer)
+                .lineLimit(Layout.cardTitleLineLimit)
+                .shadow(color: Palette.scrim, radius: Elevation.shadowRadius / 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            Button { play(artist, from: 0) } label: {
+                Image(systemName: "play.fill")
+                    .font(Typography.headerPlay)
                     .foregroundStyle(Palette.onPlayer)
-                    .lineLimit(Layout.cardTitleLineLimit)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
-                Button { play(artist, from: 0) } label: {
-                    Image(systemName: "play.fill")
-                        .font(Typography.headerPlay)
-                        .foregroundStyle(Palette.onBrand)
-                        .frame(width: TouchTarget.secondary, height: TouchTarget.secondary)
-                        .background(Circle().fill(Palette.brand))
-                }
-                .buttonStyle(.plain)
-                .disabled(artist.tracks.isEmpty)
-                .accessibilityLabel("Play \(artist.name)")
+                    .shadow(color: Palette.scrim, radius: Elevation.shadowRadius / 2)
+                    .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
+                    .contentShape(.rect)
             }
-            .padding(Spacing.large)
+            .buttonStyle(.plain)
+            .disabled(artist.tracks.isEmpty)
+            .accessibilityLabel("Play \(artist.name)")
         }
-        .frame(height: headerHeight)
-        .clipped()
+        .padding(Spacing.large)
+        // Clear of the page's sheet, which rises over the header's bottom edge.
+        .padding(.bottom, Layout.heroSheetOverlap)
+        .frame(maxWidth: .infinity)
+        .frame(height: headerHeight, alignment: .bottom)
+        .heroArtwork(
+            url: cover.flatMap { $0.largeArtworkURL ?? $0.artworkURL },
+            height: headerHeight,
+            placeholderSymbol: "music.mic"
+        )
     }
 
     private func latestRelease(_ release: AlbumSummary) -> some View {

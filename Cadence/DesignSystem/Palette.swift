@@ -7,8 +7,9 @@ import AppKit
 
 /// Semantic colors. Every token resolves separately for light and dark appearance.
 enum Palette {
-    /// Brand color, defined once in Assets.xcassets/AccentColor with light and dark variants.
-    static let brand = Color.accentColor
+    /// Brand color: the one chosen in Settings, purple (Assets.xcassets/AccentColor) by default.
+    /// Views that read it redraw when the choice changes.
+    static var brand: Color { AppearanceSettings.shared.accent.color }
     /// Text and icons drawn on brand-colored surfaces, such as prominent buttons.
     static let onBrand = Color.white
     static let textPrimary = Color.primary
@@ -48,6 +49,87 @@ enum Palette {
         startPoint: .top,
         endPoint: .center
     )
+}
+
+/// The app's main color, chosen in Settings. Each adapts to light and dark appearance.
+enum AppAccent: String, CaseIterable, Identifiable {
+    case purple
+    case indigo
+    case blue
+    case teal
+    case green
+    case orange
+    case red
+    case pink
+
+    var id: Self { self }
+
+    var color: Color {
+        switch self {
+        // The asset by name: `.accentColor` follows the app's tint, which is this choice
+        // itself, so it would show whichever color is picked rather than purple.
+        case .purple: Color("AccentColor")
+        case .indigo: .indigo
+        case .blue: .blue
+        case .teal: .teal
+        case .green: .green
+        case .orange: .orange
+        case .red: .red
+        case .pink: .pink
+        }
+    }
+
+    /// The home screen icon in this color: one of the alternate icons in Resources, or nil for
+    /// the main purple icon.
+    var iconName: String? {
+        switch self {
+        case .purple: nil
+        default: "AppIcon-\(rawValue.prefix(1).uppercased())\(rawValue.dropFirst())"
+        }
+    }
+
+    var name: LocalizedStringResource {
+        switch self {
+        case .purple: "Purple"
+        case .indigo: "Indigo"
+        case .blue: "Blue"
+        case .teal: "Teal"
+        case .green: "Green"
+        case .orange: "Orange"
+        case .red: "Red"
+        case .pink: "Pink"
+        }
+    }
+}
+
+/// The chosen app color, shared by the whole app and kept across launches. Shared rather than
+/// in the environment so `Palette.brand` stays one call everywhere, including outside views.
+@Observable
+final class AppearanceSettings {
+    static let shared = AppearanceSettings()
+
+    var accent: AppAccent {
+        didSet { UserDefaults.standard.set(accent.rawValue, forKey: StorageKey.appAccent) }
+    }
+
+    private init() {
+        accent = UserDefaults.standard.string(forKey: StorageKey.appAccent).flatMap(AppAccent.init(rawValue:)) ?? .purple
+    }
+
+    /// Picks a new app color and, on iPhone and iPad, the home screen icon to match. iOS
+    /// confirms an icon change with its own alert, so this only runs when the person picks.
+    func choose(_ accent: AppAccent) {
+        self.accent = accent
+        #if os(iOS)
+        let application = UIApplication.shared
+        guard application.supportsAlternateIcons, application.alternateIconName != accent.iconName else { return }
+        Task {
+            // A failed switch leaves the old icon; the app color has still changed, so
+            // there's nothing worth interrupting for.
+            try? await application.setAlternateIconName(accent.iconName)
+        }
+        #endif
+    }
 }
 
 extension Color {

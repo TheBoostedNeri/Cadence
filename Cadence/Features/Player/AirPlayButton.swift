@@ -8,11 +8,13 @@ struct AirPlayButton: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView()
         picker.tintColor = UIColor(Palette.textSecondary)
-        picker.activeTintColor = UIColor(Palette.brand)
         picker.prioritizesVideoDevices = false
         return picker
     }
 
-    func updateUIView(_ picker: AVRoutePickerView, context: Context) {}
+    /// Here rather than at creation, so it follows a new app color from Settings.
+    func updateUIView(_ picker: AVRoutePickerView, context: Context) {
+        picker.activeTintColor = UIColor(Palette.brand)
+    }
 }
 #endif

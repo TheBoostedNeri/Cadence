@@ -1,8 +1,10 @@
 import SwiftData
 import SwiftUI
 
-/// Personal shelves when the active service is connected; a connect prompt and a Trending
-/// preview otherwise. Shelves the service doesn't support are left out.
+/// Home, laid out like an artist's page: a full-bleed hero with the song to play next, whose
+/// artwork melts into a blurred copy of itself, then shelves of songs in swipeable columns,
+/// carousels and frosted tiles. Personal shelves when the active service is connected; a
+/// connect prompt and Trending otherwise. Shelves the service doesn't support are left out.
 /// Each shelf loads and fails on its own, so one problem never blanks the whole screen.
 struct HomeView: View {
     @Environment(ServiceHub.self) private var hub
@@ -10,6 +12,8 @@ struct HomeView: View {
     @Environment(PlayerController.self) private var player
     @Environment(AppRouter.self) private var router
     @Environment(\.isWideLayout) private var isWideLayout
+    /// Every service's plays; the store keeps only the latest few, so filtering here is cheap.
+    @Query(sort: \RecentPlay.lastPlayedAt, order: .reverse) private var recentPlays: [RecentPlay]
     @State private var liked: LoadState<[Track]> = .idle
     @State private var subscriptionUploads: LoadState<[Track]> = .idle
     @State private var recentlyAdded: LoadState<[AddedTrack]> = .idle
@@ -19,28 +23,97 @@ struct HomeView: View {
     /// The service the shelves were loaded from; switching services clears them.
     @State private var loadedService: MusicService?
     @State private var refreshError: AppError?
+    @State private var pageSize: CGSize = .zero
+    /// "Home" moves into the navigation bar once the hero scrolls away, like an artist's name.
+    @State private var isPastHero = false
+    @State private var isRefreshing = false
+    /// Set once a pull starts a refresh, and cleared when the page settles back, so one pull
+    /// refreshes once however long it's held.
+    @State private var isPullSpent = false
+    /// Bumped as a pull starts a refresh, for its haptic.
+    @State private var pullRefreshes = 0
 
     var body: some View {
         NavigationStack(path: router.path(for: .home)) {
             ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.xxLarge) {
-                    if hub.catalog.isConnected {
-                        personalContent
-                    } else {
-                        signedOutContent
+                if showsHero {
+                    VStack(alignment: .leading, spacing: Spacing.none) {
+                        HomeHero(
+                            greeting: greeting,
+                            eyebrow: hero?.eyebrow,
+                            track: hero?.tracks.first,
+                            height: heroHeight
+                        ) {
+                            if let hero { player.play(hero.tracks) }
+                        }
+                        shelves
+                            .padding(.top, Spacing.xLarge)
+                            .heroSheet()
+                    }
+                } else {
+                    VStack(spacing: Spacing.large) {
+                        if isRefreshing {
+                            ProgressView()
+                                .accessibilityLabel("Refreshing")
+                        }
+                        shelves
+                    }
+                    .padding(.top, Spacing.large)
+                }
+            }
+            // The hero runs up under the navigation bar and the status bar.
+            .ignoresSafeArea(.container, edges: showsHero ? .top : [])
+            .onGeometryChange(for: CGSize.self) { proxy in
+                proxy.size
+            } action: { size in
+                pageSize = size
+            }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y > heroHeight / 2
+            } action: { _, isPast in
+                isPastHero = isPast
+            }
+            // Pull to refresh, by hand: the system's version changes the page's top inset as
+            // it starts, and the hero's stretched artwork flickers as the page jumps to match.
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                -(geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, pull in
+                handlePull(pull)
+            }
+            .sensoryFeedback(.impact(weight: .medium), trigger: pullRefreshes)
+            .background { Palette.backgroundGradient.ignoresSafeArea() }
+            .navigationTitle(showsHero && !isPastHero ? "" : "Home")
+            .navigationTitleStyle(showsHero ? .inline : .large)
+            .catalogPageDestinations()
+            // The soft fade under the navigation bar switches on and off as the hero moves past
+            // it, redrawing over the top of the artwork mid-pull. The artwork needs no fade.
+            .scrollEdgeEffectHidden(showsHero, for: .top)
+            .toolbar {
+                if showsHero {
+                    // The refresh spinner shows in the bar, above the hero's artwork. Always in
+                    // the bar and only faded in, as adding an item mid-pull re-lays out the whole
+                    // bar and flickers the top of the artwork. It takes the title's place, so it
+                    // carries the title too.
+                    ToolbarItem(placement: .principal) {
+                        ZStack {
+                            Text("Home")
+                                .font(Typography.headline)
+                                .opacity(isPastHero && !isRefreshing ? Opacity.opaque : Opacity.hidden)
+                                .accessibilityHidden(!isPastHero)
+                            ProgressView()
+                                .opacity(isRefreshing ? Opacity.opaque : Opacity.hidden)
+                                .accessibilityLabel("Refreshing")
+                                .accessibilityHidden(!isRefreshing)
+                        }
                     }
                 }
-                .padding(.vertical, Spacing.large)
-            }
-            .background { Palette.backgroundGradient.ignoresSafeArea() }
-            .navigationTitle("Home")
-            .catalogPageDestinations()
-            .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     #if os(iOS)
                     Button("Settings", systemImage: "gearshape") {
                         router.isAccountPresented = true
                     }
+                    // Black (white in dark mode) rather than the app color.
+                    .tint(Palette.textPrimary)
                     #else
                     // The Mac opens its standard Settings window (also ⌘,).
                     SettingsLink {
@@ -55,33 +128,95 @@ struct HomeView: View {
             .navigationDestination(isPresented: $isShowingAllRecentlyAdded) {
                 RecentlyAddedView(entries: recentlyAdded.value ?? [])
             }
-            .refreshable { await load(force: true) }
             .task(id: hub.connectionKey) { await load(force: false) }
             .errorAlert($refreshError)
         }
     }
 
+    /// Starts a refresh once a pull passes `Layout.pullToRefreshDistance`, once per pull.
+    private func handlePull(_ pull: CGFloat) {
+        if pull <= 0 {
+            isPullSpent = false
+        } else if pull >= Layout.pullToRefreshDistance, !isPullSpent, !isRefreshing {
+            isPullSpent = true
+            pullRefreshes += 1
+            Task {
+                isRefreshing = true
+                defer { isRefreshing = false }
+                await load(force: true)
+            }
+        }
+    }
+
+    /// Everything below the hero.
+    private var shelves: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxLarge) {
+            if hub.catalog.isConnected {
+                personalContent
+            } else {
+                signedOutContent
+            }
+        }
+        .padding(.bottom, Spacing.xxxLarge)
+    }
+
+    // MARK: Hero
+
+    /// The songs the hero offers, and why: the most recently played song (recorded the moment
+    /// it starts) followed by the ones before it, else a liked song, else the top of the charts.
+    private struct HeroFeature {
+        let eyebrow: LocalizedStringKey
+        let tracks: [Track]
+    }
+
+    private var hero: HeroFeature? {
+        if !recentTracks.isEmpty {
+            return HeroFeature(eyebrow: "Pick Up Where You Left Off", tracks: recentTracks)
+        }
+        if hub.catalog.isConnected, let liked = liked.value, !liked.isEmpty {
+            return HeroFeature(eyebrow: "From Your Liked Music", tracks: liked)
+        }
+        if let trending = trending.value, !trending.isEmpty {
+            return HeroFeature(eyebrow: "Trending Now", tracks: trending)
+        }
+        return nil
+    }
+
+    /// Whether a song for the hero may still arrive, so it holds its place instead of popping in.
+    private var isHeroPending: Bool {
+        (hub.catalog.isConnected && supports(.likedSongs) && isPending(liked)) || isPending(trending)
+    }
+
+    private var showsHero: Bool { hero != nil || isHeroPending }
+
+    /// As tall as the page is wide, but never more than about half of it.
+    private var heroHeight: CGFloat {
+        min(pageSize.width, pageSize.height * Layout.homeHeroMaxHeightFraction)
+    }
+
     // MARK: Signed in
 
     @ViewBuilder private var personalContent: some View {
-        Text(greeting)
-            .font(Typography.greeting)
-            .padding(.horizontal, Spacing.large)
-            .accessibilityAddTraits(.isHeader)
+        if !showsHero {
+            Text(greeting)
+                .font(Typography.greeting)
+                .padding(.horizontal, Spacing.large)
+                .accessibilityAddTraits(.isHeader)
+        }
 
-        JumpBackInShelf(service: hub.current)
+        playlistTiles
 
         if supports(.likedSongs) {
             trackShelf(
                 "Liked Music",
                 subtitle: String(localized: "Songs you've liked on \(hub.current.name)"),
                 state: liked,
-                style: .carousel,
+                style: .columns,
                 retry: { await loadLiked(force: true) }
             )
         }
 
-        playlistsShelf
+        onRepeatShelf
 
         if supports(.recentlyAdded) {
             recentlyAddedShelf
@@ -92,62 +227,75 @@ struct HomeView: View {
                 "New From Your Subscriptions",
                 subtitle: String(localized: "Latest music from channels you follow"),
                 state: subscriptionUploads,
-                style: .list,
+                style: .columns,
                 retry: { await loadSubscriptionUploads(force: true) }
             )
         }
 
-        if hasNoPersonalContent {
-            // A brand-new account has nothing to show yet; keep Home useful in the meantime.
-            trendingPreview
-        }
+        trendingShelf
     }
 
-    private var playlistsShelf: some View {
-        Group {
-            switch library.playlists {
-            case .idle, .loading:
-                VStack(alignment: .leading, spacing: Spacing.medium) {
-                    SectionHeader(title: "Your Playlists")
-                        .padding(.horizontal, Spacing.large)
-                    ShelfLoadingView()
-                }
-            case .failed(let error):
-                VStack(alignment: .leading, spacing: Spacing.medium) {
-                    SectionHeader(title: "Your Playlists")
-                    InlineErrorView(error: error) {
-                        Task { await library.loadPlaylists() }
-                    }
-                }
-                .padding(.horizontal, Spacing.large)
-            case .loaded(let playlists) where playlists.isEmpty:
-                EmptyView()
-            case .loaded(let playlists):
-                VStack(alignment: .leading, spacing: Spacing.medium) {
-                    SectionHeader(title: "Your Playlists", actionTitle: "See All") {
-                        router.selectedTab = .playlists
-                    }
+    /// Shortcuts to the first few playlists, each tile tinted by its own blurred artwork.
+    @ViewBuilder private var playlistTiles: some View {
+        switch library.playlists {
+        case .idle, .loading:
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                SectionHeader(title: "Your Playlists")
                     .padding(.horizontal, Spacing.large)
-                    ScrollView(.horizontal) {
-                        LazyHStack(alignment: .top, spacing: Spacing.large) {
-                            ForEach(playlists) { playlist in
-                                NavigationLink(value: playlist) {
-                                    PlaylistCard(playlist: playlist)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .scrollTargetLayout()
-                    }
-                    .contentMargins(.horizontal, Spacing.large, for: .scrollContent)
-                    .scrollTargetBehavior(.viewAligned)
-                    .scrollIndicators(.hidden)
+                ShelfLoadingView()
+            }
+        case .failed(let error):
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                SectionHeader(title: "Your Playlists")
+                InlineErrorView(error: error) {
+                    Task { await library.loadPlaylists() }
                 }
             }
+            .padding(.horizontal, Spacing.large)
+        case .loaded(let playlists) where playlists.isEmpty:
+            EmptyView()
+        case .loaded(let playlists):
+            let shown = playlists.prefix(isWideLayout ? HomeContent.wideQuickPicks : HomeContent.quickPicks)
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                SectionHeader(title: "Your Playlists", actionTitle: "See All") {
+                    router.selectedTab = .playlists
+                }
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: Layout.quickTileMinWidth), spacing: Spacing.medium)],
+                    spacing: Spacing.medium
+                ) {
+                    ForEach(shown) { playlist in
+                        NavigationLink(value: playlist) {
+                            PlaylistTile(playlist: playlist)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, Spacing.large)
         }
     }
 
-    /// The newest songs across the user's playlists, with how long ago each was added.
+    /// The songs played most often lately.
+    @ViewBuilder private var onRepeatShelf: some View {
+        let tracks = recentPlays
+            .filter { $0.source == hub.current.rawValue && $0.playCount >= HomeContent.onRepeatMinPlays }
+            .sorted { $0.playCount > $1.playCount }
+            .prefix(Layout.songColumnsShown)
+            .map(\.track)
+        if !tracks.isEmpty {
+            trackShelf(
+                "On Repeat",
+                subtitle: String(localized: "Songs you keep coming back to"),
+                state: .loaded(tracks),
+                style: .columns,
+                retry: {}
+            )
+        }
+    }
+
+    /// The newest songs across the user's playlists: the very latest as a featured card, then
+    /// the rest in columns with how long ago each was added.
     @ViewBuilder private var recentlyAddedShelf: some View {
         switch recentlyAdded {
         case .idle, .loading:
@@ -164,54 +312,48 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, Spacing.large)
-        case .loaded(let entries) where entries.isEmpty:
-            EmptyView()
         case .loaded(let entries):
-            let tracks = entries.map(\.track)
-            VStack(alignment: .leading, spacing: Spacing.medium) {
-                // "Show All" only appears when the shelf is hiding some songs.
-                SectionHeader(
-                    title: "Recently Added",
-                    subtitle: hub.current == .appleMusic
-                        ? String(localized: "New in your library")
-                        : String(localized: "New in your playlists"),
-                    actionTitle: "Show All",
-                    action: entries.count > HomeContent.listShelfRows ? { isShowingAllRecentlyAdded = true } : nil
-                )
-                .padding(.horizontal, Spacing.large)
+            if let newest = entries.first {
+                let tracks = entries.map(\.track)
+                let rest = Array(entries.dropFirst().prefix(Layout.songColumnsShown))
+                VStack(alignment: .leading, spacing: Spacing.medium) {
+                    // "Show All" only appears when the shelf is hiding some songs.
+                    SectionHeader(
+                        title: "Recently Added",
+                        subtitle: hub.current == .appleMusic
+                            ? String(localized: "New in your library")
+                            : String(localized: "New in your playlists"),
+                        actionTitle: "Show All",
+                        action: entries.count > rest.count + 1 ? { isShowingAllRecentlyAdded = true } : nil
+                    )
+                    .padding(.horizontal, Spacing.large)
 
-                LazyVGrid(columns: GridColumns.tracks, spacing: Spacing.medium) {
-                    ForEach(Array(entries.prefix(HomeContent.listShelfRows).enumerated()), id: \.element.id) { index, entry in
-                        SongRow(for: entry.track) {
-                            player.play(tracks, startingAt: index)
-                        } label: {
-                            TrackRow(track: entry.track, isCurrent: player.currentTrack?.id == entry.track.id) {
-                                Text(entry.addedAt, format: .relative(presentation: .named))
-                                    .font(Typography.caption)
-                                    .foregroundStyle(Palette.textSecondary)
+                    FeaturedTrackCard(track: newest.track, addedAt: newest.addedAt) {
+                        player.play(tracks)
+                    }
+                    .padding(.horizontal, Spacing.large)
+
+                    if !rest.isEmpty {
+                        SongColumns(tracks: rest.map(\.track), pageWidth: pageSize.width) { index, track in
+                            SongRow(for: track) {
+                                player.play(tracks, startingAt: index + 1)
+                            } label: {
+                                TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id) {
+                                    Text(rest[index].addedAt, format: .relative(presentation: .named))
+                                        .font(Typography.caption)
+                                        .foregroundStyle(Palette.textSecondary)
+                                }
                             }
+                            .pointerHover(.highlight)
                         }
-                        .pointerHover(.highlight)
                     }
                 }
-                .padding(.horizontal, Spacing.large)
             }
         }
     }
 
     private func supports(_ capability: CatalogCapabilities) -> Bool {
         hub.catalog.capabilities.contains(capability)
-    }
-
-    /// Whether every shelf the service supports has finished loading with nothing in it.
-    private var hasNoPersonalContent: Bool {
-        func isEmpty<Value: Collection>(_ state: LoadState<Value>, _ capability: CatalogCapabilities) -> Bool {
-            !supports(capability) || state.value?.isEmpty == true
-        }
-        return isEmpty(liked, .likedSongs)
-            && isEmpty(subscriptionUploads, .newFromSubscriptions)
-            && isEmpty(recentlyAdded, .recentlyAdded)
-            && library.playlists.value?.isEmpty == true
     }
 
     private var greeting: String {
@@ -228,7 +370,12 @@ struct HomeView: View {
     // MARK: Signed out
 
     @ViewBuilder private var signedOutContent: some View {
-        JumpBackInShelf(service: hub.current)
+        if !showsHero {
+            Text(greeting)
+                .font(Typography.greeting)
+                .padding(.horizontal, Spacing.large)
+                .accessibilityAddTraits(.isHeader)
+        }
 
         VStack(alignment: .leading, spacing: Spacing.medium) {
             Label("Make Home Yours", systemImage: "sparkles")
@@ -245,16 +392,16 @@ struct HomeView: View {
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
         .padding(.horizontal, Spacing.large)
 
-        trendingPreview
+        trendingShelf
     }
 
     // MARK: Shared shelves
 
-
-    @ViewBuilder private var trendingPreview: some View {
+    @ViewBuilder private var trendingShelf: some View {
         Group {
-            // Without an API key the connect prompt already explains what's missing.
-            if case .failed(let error) = trending, error.offersAccountConnection {
+            // Signed out without an API key, the connect prompt already explains what's
+            // missing; signed in, the chart is a bonus, so a problem just hides it.
+            if case .failed(let error) = trending, error.offersAccountConnection || hub.catalog.isConnected {
                 EmptyView()
             } else {
                 trackShelf(
@@ -275,7 +422,8 @@ struct HomeView: View {
 
     private enum ShelfStyle {
         case carousel
-        case list
+        /// Four songs to a column, swiped through sideways, like an artist's Top Songs.
+        case columns
     }
 
     /// A titled shelf of tracks. Empty shelves disappear; failures show an inline error.
@@ -317,20 +465,35 @@ struct HomeView: View {
                 switch style {
                 case .carousel:
                     TrackCarousel(tracks: tracks)
-                case .list:
-                    LazyVGrid(columns: GridColumns.tracks, spacing: Spacing.medium) {
-                        ForEach(Array(tracks.prefix(HomeContent.listShelfRows).enumerated()), id: \.offset) { index, track in
-                            SongRow(for: track) {
-                                player.play(tracks, startingAt: index)
-                            } label: {
-                                TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id)
-                            }
-                            .pointerHover(.highlight)
+                case .columns:
+                    SongColumns(tracks: Array(tracks.prefix(Layout.songColumnsShown)), pageWidth: pageSize.width) { index, track in
+                        SongRow(for: track) {
+                            player.play(tracks, startingAt: index)
+                        } label: {
+                            TrackRow(track: track, isCurrent: player.currentTrack?.id == track.id)
                         }
+                        .pointerHover(.highlight)
                     }
-                    .padding(.horizontal, Spacing.large)
                 }
             }
+        }
+    }
+
+    /// The songs played lately on this service, newest first.
+    private var recentTracks: [Track] {
+        Array(
+            recentPlays
+                .lazy
+                .filter { $0.source == hub.current.rawValue }
+                .prefix(HomeContent.recentsLimit)
+                .map(\.track)
+        )
+    }
+
+    private func isPending<Value>(_ state: LoadState<Value>) -> Bool {
+        switch state {
+        case .idle, .loading: true
+        case .loaded, .failed: false
         }
     }
 
@@ -349,10 +512,11 @@ struct HomeView: View {
             async let likedLoad: Void = loadLiked(force: force)
             async let uploadsLoad: Void = loadSubscriptionUploads(force: force)
             async let profileLoad: Void = loadFirstName(force: force)
+            async let trendingLoad: Void = loadTrending(force: force)
             // Recently Added reads the playlists, so it waits for them.
             await loadPlaylists(force: force)
             await loadRecentlyAdded(force: force)
-            _ = await (likedLoad, uploadsLoad, profileLoad)
+            _ = await (likedLoad, uploadsLoad, profileLoad, trendingLoad)
         } else {
             liked = .idle
             subscriptionUploads = .idle
@@ -397,7 +561,9 @@ struct HomeView: View {
 
     private func loadTrending(force: Bool) async {
         guard force || trending.value == nil else { return }
-        if let error = await refreshContent($trending, operation: { try await hub.catalog.trending() }) {
+        // Signed in, the chart is a bonus shelf: a failed refresh stays quiet.
+        let error = await refreshContent($trending, operation: { try await hub.catalog.trending() })
+        if let error, !hub.catalog.isConnected {
             refreshError = error
         }
     }
@@ -406,38 +572,201 @@ struct HomeView: View {
         guard force || firstName == nil else { return }
         firstName = await hub.catalog.profileName()
     }
-
 }
 
-/// The latest songs played on the selected service; hidden until there are some.
-private struct JumpBackInShelf: View {
-    @Query private var recentPlays: [RecentPlay]
+// MARK: - Hero
 
-    init(service: MusicService) {
-        let source = service.rawValue
-        var descriptor = FetchDescriptor<RecentPlay>(
-            predicate: #Predicate { $0.source == source },
-            sortBy: [SortDescriptor(\.lastPlayedAt, order: .reverse)]
-        )
-        descriptor.fetchLimit = HomeContent.recentsLimit
-        _recentPlays = Query(descriptor)
+/// The top of Home, like an artist's header: the featured song's artwork edge to edge, fading
+/// into a blurred, saturated copy of itself that glows down into the page. The greeting sits
+/// over it, with the song on a pane of glass. Pulling down stretches the artwork.
+private struct HomeHero: View {
+    let greeting: String
+    let eyebrow: LocalizedStringKey?
+    /// Nil while the song is still on its way.
+    let track: Track?
+    let height: CGFloat
+    let play: () -> Void
+
+    private var artworkURL: URL? {
+        track.flatMap { $0.largeArtworkURL ?? $0.artworkURL }
     }
 
     var body: some View {
-        if !recentPlays.isEmpty {
-            VStack(alignment: .leading, spacing: Spacing.medium) {
-                SectionHeader(title: "Jump Back In")
-                    .padding(.horizontal, Spacing.large)
-                TrackCarousel(tracks: recentPlays.map(\.track))
+        // The greeting and the song stay inside the safe area; the artwork behind them runs
+        // under the side edges too, like a vertical bar on a folding display.
+        info
+            .frame(maxWidth: .infinity, alignment: .bottom)
+            .frame(height: height, alignment: .bottom)
+            // Fully visible at rest, fading out over the first half of the hero scrolled away.
+            // Measured from the hero's top, which sits at zero until the page scrolls, so a
+            // short hero doesn't start out faded. Before the artwork, which stays opaque.
+            .visualEffect { content, proxy in
+                let scrolled = max(0, -proxy.frame(in: .scrollView).minY)
+                return content.opacity(1 - min(1, scrolled / max(proxy.size.height / 2, 1)))
+            }
+            .heroArtwork(url: artworkURL, height: height, placeholderSymbol: "music.note.house")
+    }
+
+    private var info: some View {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
+            Text(greeting)
+                .font(Typography.heroGreeting)
+                .foregroundStyle(Palette.onPlayer)
+                .lineLimit(Layout.cardTitleLineLimit)
+                .minimumScaleFactor(HomeContent.greetingMinimumScale)
+                .shadow(color: Palette.scrim, radius: Elevation.shadowRadius / 2)
+                .accessibilityAddTraits(.isHeader)
+            if let track {
+                nowCard(for: track)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.large)
+        // Clear of the page's sheet, which rises over the hero's bottom edge.
+        .padding(.bottom, Layout.heroSheetOverlap)
+        .animation(Motion.standard, value: track?.id)
+    }
+
+    private func nowCard(for track: Track) -> some View {
+        HStack(spacing: Spacing.medium) {
+            ArtworkView(url: track.artworkURL, size: ArtworkSize.row, cornerRadius: Radius.small)
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                if let eyebrow {
+                    Text(eyebrow)
+                        .font(Typography.badge)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Palette.textSecondary)
+                }
+                Text(track.title)
+                    .font(Typography.headline)
+                    .lineLimit(1)
+                Text(track.artist)
+                    .font(Typography.rowSubtitle)
+                    .foregroundStyle(Palette.textSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+
+            Button(action: play) {
+                // Just the symbol: the glass card around it is background enough.
+                Image(systemName: "play.fill")
+                    .font(Typography.headerPlay)
+                    .foregroundStyle(Palette.textPrimary)
+                    .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Play \(track.title)")
+        }
+        .padding(Spacing.medium)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
+        .trackContextMenu(for: track)
+        // Light text and dark glass, whatever the appearance, since it always sits on artwork.
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+// MARK: - Cards
+
+/// The newest song added, like an artist's Latest Release, set on its own blurred artwork.
+private struct FeaturedTrackCard: View {
+    let track: Track
+    let addedAt: Date
+    let play: () -> Void
+
+    @Environment(PlayerController.self) private var player
+
+    var body: some View {
+        Button(action: play) {
+            HStack(spacing: Spacing.large) {
+                ArtworkView(
+                    url: track.largeArtworkURL ?? track.artworkURL,
+                    size: ArtworkSize.latestRelease,
+                    cornerRadius: Radius.medium
+                )
+                .shadow(color: Palette.shadow, radius: Elevation.shadowRadius / 2, y: Elevation.shadowOffsetY / 2)
+
+                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                    Text("Newest Addition")
+                        .font(Typography.badge)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Palette.textSecondary)
+                    Text(track.title)
+                        .font(Typography.headline)
+                        .foregroundStyle(player.currentTrack?.id == track.id ? Palette.brand : Palette.textPrimary)
+                        .lineLimit(Layout.cardTitleLineLimit)
+                    Text(track.artist)
+                        .font(Typography.rowSubtitle)
+                        .foregroundStyle(Palette.textSecondary)
+                        .lineLimit(1)
+                    Text(addedAt, format: .relative(presentation: .named))
+                        .font(Typography.caption)
+                        .foregroundStyle(Palette.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Image(systemName: "play.fill")
+                    .font(Typography.headerPlay)
+                    .foregroundStyle(Palette.textPrimary)
+                    .frame(width: TouchTarget.secondary, height: TouchTarget.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(Spacing.large)
+            .background { BlurredArtwork(url: track.artworkURL, radius: BlurRadius.card) }
+            .clipShape(.rect(cornerRadius: Radius.large))
+            .contentShape(.rect(cornerRadius: Radius.large))
+            // Light text, whatever the appearance, since it sits on artwork.
+            .environment(\.colorScheme, .dark)
+        }
+        .buttonStyle(.plain)
+        .pointerHover(.lift)
+        .trackContextMenu(for: track)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Plays the songs added recently")
+    }
+}
+
+/// A playlist shortcut: small artwork and its name on a wash of the artwork's own colors.
+private struct PlaylistTile: View {
+    let playlist: Playlist
+
+    var body: some View {
+        HStack(spacing: Spacing.medium) {
+            ArtworkView(
+                url: playlist.artworkURL,
+                size: ArtworkSize.quickTile,
+                cornerRadius: Radius.small,
+                placeholderSymbol: "music.note.list"
+            )
+            Text(playlist.title)
+                .font(Typography.cardTitle)
+                .foregroundStyle(Palette.textPrimary)
+                .lineLimit(Layout.cardTitleLineLimit)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.small)
+        .background { BlurredArtwork(url: playlist.artworkURL, radius: BlurRadius.tile) }
+        .clipShape(.rect(cornerRadius: Radius.medium))
+        .contentShape(.rect(cornerRadius: Radius.medium))
+        .environment(\.colorScheme, .dark)
+        .pointerHover(.lift)
+        .accessibilityElement(children: .combine)
     }
 }
 
 private enum HomeContent {
+    /// How many recent plays the hero's Play queues up, newest first.
     static let recentsLimit = 12
     static let trendingPreviewCount = 10
-    static let listShelfRows = 8
+    /// Playlist shortcuts: two columns of three on iPhone, more across on iPad.
+    static let quickPicks = 6
+    static let wideQuickPicks = 8
+    /// How many plays put a song On Repeat.
+    static let onRepeatMinPlays = 2
+    /// A long name in the greeting shrinks this far before wrapping.
+    static let greetingMinimumScale: CGFloat = 0.7
     static let morningStartHour = 5
     static let afternoonStartHour = 12
     static let eveningStartHour = 17

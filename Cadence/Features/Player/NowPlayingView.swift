@@ -27,8 +27,13 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isWideLayout) private var isWideLayout
     @Environment(\.openURL) private var openURL
-    @AppStorage(StorageKey.youtubeBackgroundPlay) private var isYouTubeBackgroundPlayEnabled = false
     @State private var coverContainerWidth: CGFloat = 0
+    /// The whole player's size: its width decides whether the lyrics fit beside the column.
+    @State private var playerSize: CGSize?
+    /// The side where the system places a vertical bar on this screen, as on iPhone Duo; nil
+    /// where it never does.
+    @State private var verticalBarEdge: HorizontalEdge?
+    private var playerWidth: CGFloat? { playerSize?.width }
     @State private var openPanel: Panel?
     #if os(macOS)
     @AppStorage(StorageKey.sidePanelMode) private var sidePanelMode = SidePanelMode.upNext
@@ -88,50 +93,59 @@ struct NowPlayingView: View {
         .presentationBackground(Palette.playerBackground)
         .accessibilityAction(.escape) { close() }
         #endif
+        .readsVerticalBar($verticalBarEdge)
         .addToPlaylistSheet(isActive: true)
         .errorAlert($versionError)
     }
 
     private func content(for track: Track) -> some View {
         Group {
-            if isWideLayout && presentation == .fullScreen {
+            if usesWideContent {
                 wideContent(for: track)
             } else {
                 standardContent(for: track)
             }
         }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { size in
+            playerSize = size
+        }
         .background { backdrop(for: track) }
+    }
+
+    /// The column beside the lyrics or Up Next needs room for both. Narrower regular-width
+    /// screens, like iPhone Duo's inner display in portrait or iPad mini, get the iPhone layout,
+    /// where they take the artwork's place instead. Until the width is known, wide windows
+    /// assume it fits.
+    private var usesWideContent: Bool {
+        isWideLayout && presentation == .fullScreen && (playerWidth ?? .infinity) >= Layout.nowPlayingWideMinWidth
+    }
+
+    /// On a screen where the system runs a vertical bar down the side, like both of iPhone
+    /// Duo's, Lyrics, AirPlay and Up Next stack down the side of the controls rather than in a
+    /// row beneath them. The controls lose a row, so the artwork, lyrics and queue gain its
+    /// height, which these screens are short of. Every other iPhone keeps the row. Not when
+    /// the screen is wide enough for two columns, which has room for the row already.
+    private var usesSideAccessories: Bool {
+        presentation == .fullScreen && !usesWideContent && verticalBarEdge != nil
     }
 
     /// iPad, laid out like Apple Music there: the artwork (or video), the song and its controls in
     /// one column, and the lyrics or Up Next filling the rest of the screen beside it. With
-    /// neither open, the column sits alone in the middle.
+    /// neither open, the column sits alone in the middle, or beside the fold of a partly folded
+    /// iPhone Duo.
     private func wideContent(for track: Track) -> some View {
-        HStack(spacing: Spacing.xxxLarge) {
-            VStack(spacing: Spacing.xLarge) {
-                if track.hasOtherVersions {
-                    versionSwitch(for: track)
-                }
-                wideCover(for: track)
-                    .padding(.horizontal, Spacing.xLarge)
-                    // Shrinks to leave the controls their room on short screens.
-                    .frame(maxHeight: .infinity)
-                mainControls(for: track)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: openPanel == nil ? Layout.nowPlayingSoloColumnWidth : Layout.nowPlayingSideColumnWidth)
+        Group {
             if let openPanel {
-                Group {
-                    switch openPanel {
-                    case .lyrics:
-                        LyricsPanel(track: track)
-                    case .queue:
-                        // The song shows in the column beside it, so Up Next needs no header of its own.
-                        queuePanel(scrollingHeaderFor: nil)
-                    }
+                besideEachOther {
+                    wideColumn(for: track)
+                } secondary: {
+                    widePanel(openPanel, for: track)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                wideColumn(for: track)
+                    .modifier(AvoidingFold())
             }
         }
         .padding(.horizontal, Spacing.xxLarge)
@@ -139,6 +153,55 @@ struct NowPlayingView: View {
         .padding(.top, Spacing.xLarge)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(Motion.standard, value: openPanel)
+    }
+
+    /// The artwork or video, the song and its controls.
+    private func wideColumn(for track: Track) -> some View {
+        VStack(spacing: Spacing.xLarge) {
+            if track.hasOtherVersions {
+                versionSwitch(for: track)
+            }
+            wideCover(for: track)
+                .padding(.horizontal, Spacing.xLarge)
+                // Shrinks to leave the controls their room on short screens.
+                .frame(maxHeight: .infinity)
+            mainControls(for: track)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: openPanel == nil ? Layout.nowPlayingSoloColumnWidth : Layout.nowPlayingSideColumnWidth)
+    }
+
+    /// The lyrics or Up Next, beside the column.
+    private func widePanel(_ panel: Panel, for track: Track) -> some View {
+        Group {
+            switch panel {
+            case .lyrics:
+                LyricsPanel(track: track)
+            case .queue:
+                // The song shows in the column beside it, so Up Next needs no header of its own.
+                queuePanel(scrollingHeaderFor: nil)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .transition(.move(edge: .trailing).combined(with: .opacity))
+    }
+
+    /// The column and the panel side by side. Where the system can, an arrangement view lays
+    /// them out, so on a partly folded display each keeps to its own side of the fold.
+    @ViewBuilder private func besideEachOther(
+        @ViewBuilder primary: () -> some View,
+        @ViewBuilder secondary: () -> some View
+    ) -> some View {
+        if #available(iOS 27.1, macOS 27.1, *) {
+            ArrangementView(primary: primary, secondary: secondary)
+                // Always side by side, as before, even in a tall window.
+                .arrangementViewStyle(.split.axes(.horizontal))
+        } else {
+            HStack(spacing: Spacing.xxxLarge) {
+                primary()
+                secondary()
+            }
+        }
     }
 
     /// The artwork square, as on iPad's Apple Music, or the music video at its own shape.
@@ -187,6 +250,7 @@ struct NowPlayingView: View {
                     if !areControlsHidden {
                         playbackControls
                             .padding(.horizontal, Spacing.xLarge)
+                            .modifier(ExtendsBesideVerticalBar(edge: controlsExtensionEdge))
                             .simultaneousGesture(
                                 DragGesture(minimumDistance: 0).updating($isTouchingControls) { _, isTouching, _ in
                                     isTouching = true
@@ -326,7 +390,9 @@ struct NowPlayingView: View {
     private func immersiveArtwork(for track: Track) -> some View {
         ZStack(alignment: .top) {
             artworkSlot(.immersive)
-                .ignoresSafeArea(.container, edges: .top)
+                // Under the status bar, and edge to edge where it runs down the side, as on the
+                // closed screen of a foldable; the controls below stay inside the safe area.
+                .ignoresSafeArea(.container, edges: [.top, .horizontal])
             artworkStatus(for: track)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Full screen, the grabber sits over the top of the artwork.
@@ -370,15 +436,6 @@ struct NowPlayingView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Close")
-    }
-
-    private var pausesWhenClosedNotice: some View {
-        Label(
-            "Playback pauses when you close the player, as YouTube's Terms of Service require.",
-            systemImage: "info.circle"
-        )
-        .font(Typography.caption)
-        .foregroundStyle(Palette.textSecondary)
     }
 
     /// The Song and Video switch, in the middle at the top.
@@ -464,12 +521,10 @@ struct NowPlayingView: View {
                 headerButtons(for: track)
             }
             playbackControls
-            if pausesWhenClosed(track) {
-                pausesWhenClosedNotice
-            }
         }
         .padding(.horizontal, Spacing.xLarge)
         .padding(.bottom, Spacing.large)
+        .modifier(ExtendsBesideVerticalBar(edge: controlsExtensionEdge))
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { height in
@@ -488,15 +543,37 @@ struct NowPlayingView: View {
         }
     }
 
-    /// The same under the artwork and under the lyrics or queue: callers inset it by `Spacing.xLarge`.
-    private var playbackControls: some View {
+    /// With Lyrics, AirPlay and Up Next down the side, the controls run on into the strip kept
+    /// for the system's vertical bar, whose icons sit only at the top of the screen, so the
+    /// strip beside the controls isn't left empty. Nil keeps them inside the safe area.
+    private var controlsExtensionEdge: HorizontalEdge? {
+        usesSideAccessories ? verticalBarEdge : nil
+    }
+
+    /// The same under the artwork and under the lyrics or queue: callers inset it by
+    /// `Spacing.xLarge` and extend it beside the vertical bar with `ExtendsBesideVerticalBar`.
+    @ViewBuilder private var playbackControls: some View {
+        if usesSideAccessories {
+            HStack(alignment: .center, spacing: Spacing.xLarge) {
+                transportStack
+                sideColumn
+            }
+        } else {
+            VStack(spacing: Spacing.xLarge) {
+                transportStack
+                bottomRow
+            }
+        }
+    }
+
+    /// The scrubber, the playback buttons and the volume.
+    private var transportStack: some View {
         VStack(spacing: Spacing.xLarge) {
             NowPlayingScrubber()
             transportControls
             #if os(iOS)
             SystemVolumeSlider()
             #endif
-            bottomRow
         }
     }
 
@@ -536,16 +613,28 @@ struct NowPlayingView: View {
     /// Lyrics, AirPlay and Up Next, grouped in the middle like the row along the bottom of Apple Music.
     private var bottomRow: some View {
         HStack(spacing: Layout.nowPlayingAccessorySpacing) {
-            panelButton(.lyrics, title: "Lyrics", systemImage: "quote.bubble")
-            #if os(iOS)
-            AirPlayButton()
-                .scaleEffect(Layout.airPlayIconScale)
-                .frame(width: Layout.nowPlayingAccessorySide, height: Layout.nowPlayingAccessorySide)
-                .accessibilityLabel("AirPlay")
-            #endif
-            panelButton(.queue, title: "Up Next", systemImage: "list.bullet")
+            accessoryButtons
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The same buttons stacked down the trailing side of the controls, one beside each of the
+    /// scrubber, the playback buttons and the volume.
+    private var sideColumn: some View {
+        VStack(spacing: Spacing.large) {
+            accessoryButtons
+        }
+    }
+
+    @ViewBuilder private var accessoryButtons: some View {
+        panelButton(.lyrics, title: "Lyrics", systemImage: "quote.bubble")
+        #if os(iOS)
+        AirPlayButton()
+            .scaleEffect(Layout.airPlayIconScale)
+            .frame(width: Layout.nowPlayingAccessorySide, height: Layout.nowPlayingAccessorySide)
+            .accessibilityLabel("AirPlay")
+        #endif
+        panelButton(.queue, title: "Up Next", systemImage: "list.bullet")
     }
 
     private func panelButton(_ panel: Panel, title: LocalizedStringKey, systemImage: String) -> some View {
@@ -854,9 +943,6 @@ struct NowPlayingView: View {
             case .upNext:
                 queuePanel(scrollingHeaderFor: nil)
             }
-            if pausesWhenClosed(track) {
-                pausesWhenClosedNotice
-            }
         }
         .padding(Spacing.large)
         .background { backdrop(for: track) }
@@ -876,11 +962,6 @@ struct NowPlayingView: View {
     /// artwork while the player plays from its hidden spot (see `MainTabView`).
     private func showsVideo(for track: Track) -> Bool {
         track.showsVideo
-    }
-
-    /// Without background play, YouTube may only play while Now Playing is open.
-    private func pausesWhenClosed(_ track: Track) -> Bool {
-        track.requiresVisiblePlayer && !isYouTubeBackgroundPlayEnabled
     }
 
     // MARK: Menu and cover
@@ -1060,6 +1141,36 @@ struct NowPlayingView: View {
 /// What restarts the countdown that hides the controls over lyrics.
 private enum VersionSwitchID {
     static let selection = "selection"
+}
+
+/// Keeps a centered view off the fold of a partly folded display by moving it, centered, into
+/// the roomier side. Open flat, or on a display without a fold, it stays where it is.
+private struct AvoidingFold: ViewModifier {
+    @State private var insets = EdgeInsets()
+
+    func body(content: Content) -> some View {
+        content
+            .padding(insets)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: EdgeInsets.self) { proxy in
+                Self.insets(avoiding: proxy.activeFold, width: proxy.size.width)
+            } action: { newInsets in
+                insets = newInsets
+            }
+            // A small move as the device folds, rather than a jump.
+            .animation(Motion.standard, value: insets)
+    }
+
+    /// Nonisolated, so `onGeometryChange` can call it while it measures.
+    nonisolated private static func insets(avoiding fold: CGRect?, width: CGFloat) -> EdgeInsets {
+        // Only a fold running top to bottom splits the column.
+        guard let fold, fold.height >= fold.width, fold.minX > 0, fold.maxX < width else { return EdgeInsets() }
+        let leadingRoom = fold.minX
+        let trailingRoom = width - fold.maxX
+        return leadingRoom >= trailingRoom
+            ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: width - fold.minX)
+            : EdgeInsets(top: 0, leading: fold.maxX, bottom: 0, trailing: 0)
+    }
 }
 
 private struct ControlsCountdown: Equatable {
@@ -1390,5 +1501,44 @@ private extension Image {
             .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
             .contentShape(.circle)
             .glassEffect(.regular.interactive(), in: .circle)
+    }
+}
+
+private extension View {
+    /// Keeps `edge` set to the side where the system places a vertical bar on this screen, as
+    /// on iPhone Duo, or nil where it never does. Always nil before iOS 27.1.
+    @ViewBuilder func readsVerticalBar(_ edge: Binding<HorizontalEdge?>) -> some View {
+        if #available(iOS 27.1, macOS 27.1, *) {
+            modifier(VerticalBarReader(edge: edge))
+        } else {
+            self
+        }
+    }
+}
+
+@available(iOS 27.1, macOS 27.1, *)
+private struct VerticalBarReader: ViewModifier {
+    @Binding var edge: HorizontalEdge?
+    /// Nil wherever the system never places a vertical bar: other iPhones, iPad, the Mac.
+    @Environment(\.toolbarVerticalEdge) private var verticalBarEdge
+
+    func body(content: Content) -> some View {
+        content.onChange(of: verticalBarEdge, initial: true) { _, newEdge in
+            edge = newEdge
+        }
+    }
+}
+
+/// Lets content run on under the safe area on the vertical bar's side, keeping its own margin
+/// from the screen edge. For controls well below the bar's icons, which sit at the top.
+private struct ExtendsBesideVerticalBar: ViewModifier {
+    let edge: HorizontalEdge?
+
+    func body(content: Content) -> some View {
+        switch edge {
+        case .leading: content.ignoresSafeArea(.container, edges: .leading)
+        case .trailing: content.ignoresSafeArea(.container, edges: .trailing)
+        case nil: content
+        }
     }
 }

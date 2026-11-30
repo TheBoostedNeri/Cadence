@@ -118,7 +118,7 @@ struct TrackCollection<Item, ID: Hashable, Header: View, Row: View>: View {
                     header
                         .font(Typography.footnote)
                         .foregroundStyle(Palette.textSecondary)
-                    LazyVGrid(columns: GridColumns.tracks, spacing: Spacing.medium) {
+                    EvenColumnGrid(.tracks) {
                         ForEach(entries) { entry in
                             row(entry.index, entry.item)
                                 .pointerHover(.highlight)

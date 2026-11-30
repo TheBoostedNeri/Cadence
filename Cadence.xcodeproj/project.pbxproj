@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		26161A7D74476F6BDD59CB97 /* VariableBlur.metal in Sources */ = {isa = PBXBuildFile; fileRef = 565F6CF44926F0FCAF9C0B0D /* VariableBlur.metal */; };
+		E4E1AD754327362ADEA581D5 /* AppIcon-Indigo.icon in Resources */ = {isa = PBXBuildFile; fileRef = D5F3314AFAFA7870F16B2229 /* AppIcon-Indigo.icon */; };
+		605C7435BF04F221BA225112 /* AppIcon-Blue.icon in Resources */ = {isa = PBXBuildFile; fileRef = F78E70BDFEDFA8A2AF8FFD98 /* AppIcon-Blue.icon */; };
+		ED403757563631D533BEBD22 /* AppIcon-Teal.icon in Resources */ = {isa = PBXBuildFile; fileRef = 7F03D6AF6F00136C9B1DA727 /* AppIcon-Teal.icon */; };
+		F29C8E9112E8C5D9D50D1458 /* AppIcon-Green.icon in Resources */ = {isa = PBXBuildFile; fileRef = 6117C7FDB263C0375ACB7D96 /* AppIcon-Green.icon */; };
+		5060AA7F6ABA4730BAEA2667 /* AppIcon-Orange.icon in Resources */ = {isa = PBXBuildFile; fileRef = B2F41CB972B2097FF0C5A38A /* AppIcon-Orange.icon */; };
+		54E11EB56CC705C283B9A718 /* AppIcon-Red.icon in Resources */ = {isa = PBXBuildFile; fileRef = 3D98A02DB526E869374A9127 /* AppIcon-Red.icon */; };
+		462AE68561C5FF668F5C9E68 /* AppIcon-Pink.icon in Resources */ = {isa = PBXBuildFile; fileRef = CA91AAAEE0FBF180E964F12F /* AppIcon-Pink.icon */; };
 		0219918CB521DF7A29ECB808 /* MusicGenre.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E2E0F0085E69E7333380C3 /* MusicGenre.swift */; };
 		04139C0848462A6C3339DEC5 /* ServiceConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9AE2F45ED5D3B8E61D87892 /* ServiceConstants.swift */; };
 		0416C8AC768733C5CF5AC6AE /* YouTubeLikes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F22008EB8275B631EBA6E96 /* YouTubeLikes.swift */; };
@@ -140,14 +148,22 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		565F6CF44926F0FCAF9C0B0D /* VariableBlur.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = VariableBlur.metal; sourceTree = "<group>"; };
+		D5F3314AFAFA7870F16B2229 /* AppIcon-Indigo.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Indigo.icon; sourceTree = "<group>"; };
+		F78E70BDFEDFA8A2AF8FFD98 /* AppIcon-Blue.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Blue.icon; sourceTree = "<group>"; };
+		7F03D6AF6F00136C9B1DA727 /* AppIcon-Teal.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Teal.icon; sourceTree = "<group>"; };
+		6117C7FDB263C0375ACB7D96 /* AppIcon-Green.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Green.icon; sourceTree = "<group>"; };
+		B2F41CB972B2097FF0C5A38A /* AppIcon-Orange.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Orange.icon; sourceTree = "<group>"; };
+		3D98A02DB526E869374A9127 /* AppIcon-Red.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Red.icon; sourceTree = "<group>"; };
+		CA91AAAEE0FBF180E964F12F /* AppIcon-Pink.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Pink.icon; sourceTree = "<group>"; };
 		0033FC4C386EE58107FF9C81 /* YouTubeDTOs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeDTOs.swift; sourceTree = "<group>"; };
 		09F51EE0645967D65E7CA3C3 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
-		0BA7AE3421888FA3A6FAF95B /* CadenceMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CadenceMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0BA7AE3421888FA3A6FAF95B /* Cadence.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cadence.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0F38B48A69F629CE56303589 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 		18E2E0F0085E69E7333380C3 /* MusicGenre.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicGenre.swift; sourceTree = "<group>"; };
 		1D35ED01CAC2020A01CA7338 /* YouTubeMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMatcher.swift; sourceTree = "<group>"; };
 		1D47431EE51929AE8536B053 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
-		2747B5C0BD75EFECA1D2569B /* Cadence.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Cadence.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2747B5C0BD75EFECA1D2569B /* Cadence.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cadence.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2B02B767B601F9BBB8ABF4AB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2CD9867CCF7232981A61F86A /* SongColumns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongColumns.swift; sourceTree = "<group>"; };
 		3093EAC324B8D493088B118C /* PlayerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerController.swift; sourceTree = "<group>"; };
@@ -285,6 +301,7 @@
 			isa = PBXGroup;
 			children = (
 				6932638D97FACA3D27BF75D0 /* ArtworkView.swift */,
+				565F6CF44926F0FCAF9C0B0D /* VariableBlur.metal */,
 				C4A7AE5E5CE4AF918B694FA6 /* ConnectAccountButton.swift */,
 				AAD9CAC4918C691B38787B97 /* EdgeFade.swift */,
 				EAB9E148D9ADF80F6C97C799 /* ServiceOptionRow.swift */,
@@ -386,7 +403,7 @@
 			isa = PBXGroup;
 			children = (
 				2747B5C0BD75EFECA1D2569B /* Cadence.app */,
-				0BA7AE3421888FA3A6FAF95B /* CadenceMac.app */,
+				0BA7AE3421888FA3A6FAF95B /* Cadence.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -395,6 +412,13 @@
 			isa = PBXGroup;
 			children = (
 				09F51EE0645967D65E7CA3C3 /* AppIcon.icon */,
+				D5F3314AFAFA7870F16B2229 /* AppIcon-Indigo.icon */,
+				F78E70BDFEDFA8A2AF8FFD98 /* AppIcon-Blue.icon */,
+				7F03D6AF6F00136C9B1DA727 /* AppIcon-Teal.icon */,
+				6117C7FDB263C0375ACB7D96 /* AppIcon-Green.icon */,
+				B2F41CB972B2097FF0C5A38A /* AppIcon-Orange.icon */,
+				3D98A02DB526E869374A9127 /* AppIcon-Red.icon */,
+				CA91AAAEE0FBF180E964F12F /* AppIcon-Pink.icon */,
 				A749C288E5597F383050F5CC /* Assets.xcassets */,
 				8AE62042321A3CE49AEBA939 /* Info-macOS.plist */,
 				2B02B767B601F9BBB8ABF4AB /* Info.plist */,
@@ -531,7 +555,7 @@
 			packageProductDependencies = (
 			);
 			productName = CadenceMac;
-			productReference = 0BA7AE3421888FA3A6FAF95B /* CadenceMac.app */;
+			productReference = 0BA7AE3421888FA3A6FAF95B /* Cadence.app */;
 			productType = "com.apple.product-type.application";
 		};
 		1D9D0CF3C214130166213D80 /* Cadence */ = {
@@ -559,7 +583,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					11E3B751AA62E963A49758B8 = {
 						DevelopmentTeam = "";
@@ -606,6 +630,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				BCBDB295506A9BDE833C0C7C /* AppIcon.icon in Resources */,
+				E4E1AD754327362ADEA581D5 /* AppIcon-Indigo.icon in Resources */,
+				605C7435BF04F221BA225112 /* AppIcon-Blue.icon in Resources */,
+				ED403757563631D533BEBD22 /* AppIcon-Teal.icon in Resources */,
+				F29C8E9112E8C5D9D50D1458 /* AppIcon-Green.icon in Resources */,
+				5060AA7F6ABA4730BAEA2667 /* AppIcon-Orange.icon in Resources */,
+				54E11EB56CC705C283B9A718 /* AppIcon-Red.icon in Resources */,
+				462AE68561C5FF668F5C9E68 /* AppIcon-Pink.icon in Resources */,
 				2F4FBDE851D54B016CEF3F69 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -629,6 +660,7 @@
 				FF8759119F241F2688629711 /* AppleMusicPlaybackEngine.swift in Sources */,
 				18D38588C60A2F0EC57DD56F /* ArtistView.swift in Sources */,
 				9F859583B617450EEEE83535 /* ArtworkView.swift in Sources */,
+				26161A7D74476F6BDD59CB97 /* VariableBlur.metal in Sources */,
 				43A6653D967FC59ABC91624E /* CadenceApp.swift in Sources */,
 				7E851388EC55532B7F0DA7A1 /* CatalogBrowser.swift in Sources */,
 				0A33483DBDB8A2BFCFD4C30E /* CatalogPages.swift in Sources */,
@@ -761,6 +793,7 @@
 			baseConfigurationReference = 89A437F22FFA184106CCD0FC /* Base.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Indigo AppIcon-Blue AppIcon-Teal AppIcon-Green AppIcon-Orange AppIcon-Red AppIcon-Pink";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
@@ -789,6 +822,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				DEAD_CODE_STRIPPING = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Cadence/Resources/Info-macOS.plist";
@@ -814,6 +848,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				DEAD_CODE_STRIPPING = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Cadence/Resources/Info-macOS.plist";
@@ -836,6 +871,7 @@
 			baseConfigurationReference = 89A437F22FFA184106CCD0FC /* Base.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Indigo AppIcon-Blue AppIcon-Teal AppIcon-Green AppIcon-Orange AppIcon-Red AppIcon-Pink";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
@@ -890,9 +926,11 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -905,6 +943,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
@@ -945,9 +984,11 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -967,6 +1008,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;

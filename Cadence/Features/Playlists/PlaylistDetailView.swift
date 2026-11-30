@@ -30,14 +30,8 @@ struct PlaylistDetailView: View {
         .background { Palette.backgroundGradient.ignoresSafeArea() }
         .navigationTitle(current.title)
         .navigationTitleStyle(.inline)
-        .toolbar {
-            if canEdit {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu("More", systemImage: "ellipsis") {
-                        PlaylistEditMenuItems(playlist: current, renaming: $renaming, deleting: $deleting)
-                    }
-                }
-            }
+        .playlistActions(isEnabled: canEdit) {
+            PlaylistEditMenuItems(playlist: current, renaming: $renaming, deleting: $deleting)
         }
         // A deleted playlist's page closes. In the Mac sidebar its entry disappears, and the
         // window moves on to All Playlists.
@@ -145,6 +139,37 @@ struct PlaylistDetailView: View {
                 entries = .loaded(current)
             }
             actionError = AppError(error)
+        }
+    }
+}
+
+private extension View {
+    /// Rename and Delete. From iOS 27 they join the system's own overflow menu in the toolbar,
+    /// so they sit with any other overflowed items in one place; before that, and on the Mac,
+    /// they have a ⋯ menu of their own.
+    @ViewBuilder
+    func playlistActions(isEnabled: Bool, @ViewBuilder items: () -> some View) -> some View {
+        #if os(iOS)
+        if #available(iOS 27.0, *) {
+            toolbarOverflowMenu {
+                if isEnabled { items() }
+            }
+        } else {
+            ownMoreMenu(isEnabled: isEnabled, items: items)
+        }
+        #else
+        ownMoreMenu(isEnabled: isEnabled, items: items)
+        #endif
+    }
+
+    private func ownMoreMenu(isEnabled: Bool, @ViewBuilder items: () -> some View) -> some View {
+        let items = items()
+        return toolbar {
+            if isEnabled {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu("More", systemImage: "ellipsis") { items }
+                }
+            }
         }
     }
 }

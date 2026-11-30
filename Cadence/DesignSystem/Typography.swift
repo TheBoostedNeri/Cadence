@@ -43,6 +43,8 @@ enum Typography {
     static let trackNumber = Font.body.monospacedDigit()
     static let badge = Font.caption2.weight(.semibold)
     static let greeting = Font.title2.weight(.bold)
+    /// The greeting over Home's hero artwork: a step below an artist's name.
+    static let heroGreeting = Font.title.weight(.bold)
     static let sectionAction = Font.subheadline.weight(.semibold)
     /// Synced lyrics: large and bold, like Apple Music's.
     static let lyric = Font.largeTitle.weight(.bold)
