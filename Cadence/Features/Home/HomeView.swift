@@ -63,8 +63,11 @@ struct HomeView: View {
             }
             // The hero runs up under the navigation bar and the status bar.
             .ignoresSafeArea(.container, edges: showsHero ? .top : [])
+            // The full height, bars included: the tab bar shrinks as the page scrolls down, and
+            // measuring inside it would resize the hero mid-scroll and jump the page under it.
             .onGeometryChange(for: CGSize.self) { proxy in
-                proxy.size
+                let insets = proxy.safeAreaInsets
+                return CGSize(width: proxy.size.width, height: proxy.size.height + insets.top + insets.bottom)
             } action: { size in
                 pageSize = size
             }
@@ -75,14 +78,17 @@ struct HomeView: View {
             }
             // Pull to refresh, by hand: the system's version changes the page's top inset as
             // it starts, and the hero's stretched artwork flickers as the page jumps to match.
+            // Zero while scrolling normally, so this only runs during a pull.
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                -(geometry.contentOffset.y + geometry.contentInsets.top)
+                max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
             } action: { _, pull in
                 handlePull(pull)
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: pullRefreshes)
             .background { Palette.backgroundGradient.ignoresSafeArea() }
-            .navigationTitle(showsHero && !isPastHero ? "" : "Home")
+            // Fixed, so the bar isn't rebuilt as the hero scrolls past: with the hero, the
+            // principal item below draws the title and fades it in instead.
+            .navigationTitle("Home")
             .navigationTitleStyle(showsHero ? .inline : .large)
             .catalogPageDestinations()
             // The soft fade under the navigation bar switches on and off as the hero moves past

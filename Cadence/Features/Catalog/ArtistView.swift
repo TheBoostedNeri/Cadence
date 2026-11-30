@@ -76,8 +76,11 @@ struct ArtistView: View {
         }
         // The header runs up under the navigation bar and the status bar.
         .ignoresSafeArea(.container, edges: .top)
+        // The full height, bars included, so the tab bar shrinking on scroll doesn't resize
+        // the header and jump the page (see HomeView).
         .onGeometryChange(for: CGSize.self) { proxy in
-            proxy.size
+            let insets = proxy.safeAreaInsets
+            return CGSize(width: proxy.size.width, height: proxy.size.height + insets.top + insets.bottom)
         } action: { size in
             pageSize = size
         }

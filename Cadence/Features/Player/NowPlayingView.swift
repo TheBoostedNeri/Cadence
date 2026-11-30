@@ -63,23 +63,18 @@ struct NowPlayingView: View {
 
     var body: some View {
         Group {
-            if let track = player.currentTrack {
-                #if os(macOS)
-                if presentation == .sidePanel {
-                    sidePanelContent(for: track)
-                } else {
-                    content(for: track)
-                }
-                #else
-                content(for: track)
-                #endif
-            } else {
-                EmptyStateView(
-                    title: "Nothing Playing",
-                    systemImage: "music.note",
-                    message: "Pick a song from Home, Playlists or Search."
-                )
+            #if os(iOS)
+            // Only for the vertical bar: where the system runs one, as on iPhone Duo, the star
+            // and ⋯ go in it as toolbar items, which it keeps below its icons, even as a Live
+            // Activity lengthens them. Elsewhere there's no bar, so the layout is unchanged.
+            NavigationStack {
+                page
+                    .toolbar { verticalBarItems }
+                    .toolbar(usesSideAccessories ? .visible : .hidden, for: .navigationBar)
             }
+            #else
+            page
+            #endif
         }
         #if os(iOS)
         // White on the artwork's colors in light mode too, like Apple Music.
@@ -97,6 +92,45 @@ struct NowPlayingView: View {
         .addToPlaylistSheet(isActive: true)
         .errorAlert($versionError)
     }
+
+    @ViewBuilder private var page: some View {
+        if let track = player.currentTrack {
+            #if os(macOS)
+            if presentation == .sidePanel {
+                sidePanelContent(for: track)
+            } else {
+                content(for: track)
+            }
+            #else
+            content(for: track)
+            #endif
+        } else {
+            EmptyStateView(
+                title: "Nothing Playing",
+                systemImage: "music.note",
+                message: "Pick a song from Home, Playlists or Search."
+            )
+        }
+    }
+
+    #if os(iOS)
+    /// The star and ⋯ in the vertical bar, each its own glass circle like Home's Settings
+    /// button, instead of crowding the song's title.
+    @ToolbarContentBuilder private var verticalBarItems: some ToolbarContent {
+        if usesSideAccessories, let track = player.currentTrack {
+            // White, like the rest of Now Playing, rather than the app color toolbar items take.
+            ToolbarItem(placement: .primaryAction) {
+                LikeButton(track: track, style: .toolbar)
+                    .tint(Palette.textPrimary)
+            }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) {
+                moreMenu(for: track, style: .toolbar)
+                    .tint(Palette.textPrimary)
+            }
+        }
+    }
+    #endif
 
     private func content(for track: Track) -> some View {
         Group {
@@ -520,11 +554,14 @@ struct NowPlayingView: View {
 
                 headerButtons(for: track)
             }
+            // Inside the safe area, clear of the vertical bar's strip and its buttons.
+            .padding(.horizontal, Spacing.xLarge)
             playbackControls
+                .padding(.horizontal, Spacing.xLarge)
+                // Only the controls run on beside the vertical bar, for the side column.
+                .modifier(ExtendsBesideVerticalBar(edge: controlsExtensionEdge))
         }
-        .padding(.horizontal, Spacing.xLarge)
         .padding(.bottom, Spacing.large)
-        .modifier(ExtendsBesideVerticalBar(edge: controlsExtensionEdge))
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { height in
@@ -715,11 +752,14 @@ struct NowPlayingView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The star, which likes the song on YouTube, and the ⋯ menu.
-    private func headerButtons(for track: Track) -> some View {
-        HStack(spacing: Spacing.none) {
-            LikeButton(track: track)
-            moreMenu(for: track)
+    /// The star, which likes the song on YouTube, and the ⋯ menu, beside the song. Nothing
+    /// where they sit in the vertical bar instead (`verticalBarItems`).
+    @ViewBuilder private func headerButtons(for track: Track) -> some View {
+        if !usesSideAccessories {
+            HStack(spacing: Spacing.none) {
+                LikeButton(track: track, style: .inline)
+                moreMenu(for: track, style: .inline)
+            }
         }
     }
 
@@ -966,7 +1006,7 @@ struct NowPlayingView: View {
 
     // MARK: Menu and cover
 
-    private func moreMenu(for track: Track) -> some View {
+    private func moreMenu(for track: Track, style: HeaderButtonStyle) -> some View {
         Menu {
             Button("Add to Playlist…", systemImage: "text.badge.plus") {
                 router.addToPlaylist([track])
@@ -1002,11 +1042,11 @@ struct NowPlayingView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .headerIconButton()
+                .headerIcon(style)
         }
         .accessibilityLabel("More")
         #if os(macOS)
-        // The Mac draws pull-down chrome around a menu's label; the glass circle is the button.
+        // The Mac draws pull-down chrome around a menu's label; the circle is the button.
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
@@ -1452,6 +1492,7 @@ private struct QueueModeButton: View {
 /// a YouTube video, with an account connected.
 private struct LikeButton: View {
     let track: Track
+    let style: HeaderButtonStyle
     @Environment(YouTubeLikes.self) private var likes
     @State private var likeError: AppError?
 
@@ -1468,10 +1509,10 @@ private struct LikeButton: View {
                 }
             } label: {
                 Image(systemName: isLiked ? "star.fill" : "star")
-                    .headerIconButton()
+                    .headerIcon(style)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(.plain)
+            .headerButtonStyle(style)
             .accessibilityLabel(isLiked ? "Remove Like" : "Like on YouTube")
             .sensoryFeedback(.selection, trigger: isLiked)
             .task(id: track.id) { await likes.load(track) }
@@ -1480,31 +1521,44 @@ private struct LikeButton: View {
     }
 }
 
-private extension Image {
-    /// Apple Music's small filled circle, for the star and ⋯ beside the song, in a full-size
-    /// tap area.
-    func headerIconButton() -> some View {
-        self
-            .font(Typography.headerIcon)
-            .foregroundStyle(Palette.textPrimary)
-            .frame(width: Layout.headerIconSide, height: Layout.headerIconSide)
-            .background(Circle().fill(Palette.controlFill))
-            .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
-            .contentShape(.circle)
-    }
+/// How the star and ⋯ are drawn.
+private enum HeaderButtonStyle {
+    /// Small filled circles beside the song, like Apple Music's.
+    case inline
+    /// Just the symbol, as a toolbar item in iPhone Duo's vertical bar, which draws the glass.
+    case toolbar
+}
 
-    /// A 44 pt Liquid Glass circle, the standard tap size for Now Playing's round buttons.
-    func glassIconButton() -> some View {
-        self
-            .font(Typography.headline)
-            .foregroundStyle(Palette.textPrimary)
-            .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
-            .contentShape(.circle)
-            .glassEffect(.regular.interactive(), in: .circle)
+private extension Image {
+    /// The star's or ⋯'s symbol on its circle. Drawn by the label itself, so the star's button
+    /// and the ⋯'s menu, which lay out their labels differently, come out the same size. In
+    /// the toolbar, the bar draws it.
+    @ViewBuilder func headerIcon(_ style: HeaderButtonStyle) -> some View {
+        switch style {
+        case .inline:
+            self
+                .font(Typography.headerIcon)
+                .foregroundStyle(Palette.textPrimary)
+                .frame(width: Layout.headerIconSide, height: Layout.headerIconSide)
+                .background(Circle().fill(Palette.controlFill))
+                .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
+                .contentShape(.circle)
+        case .toolbar:
+            self
+        }
     }
 }
 
 private extension View {
+    /// The star's press feedback: the small circle dims like a plain button; in the toolbar,
+    /// the bar's own glass reacts. A menu keeps its own.
+    @ViewBuilder func headerButtonStyle(_ style: HeaderButtonStyle) -> some View {
+        switch style {
+        case .inline: buttonStyle(.plain)
+        case .toolbar: self
+        }
+    }
+
     /// Keeps `edge` set to the side where the system places a vertical bar on this screen, as
     /// on iPhone Duo, or nil where it never does. Always nil before iOS 27.1.
     @ViewBuilder func readsVerticalBar(_ edge: Binding<HorizontalEdge?>) -> some View {
