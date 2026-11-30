@@ -151,6 +151,7 @@ enum StorageKey {
     static let playerVolume = "playerVolume"
     static let sidePanelMode = "sidePanelMode"
     static let autoplay = "autoplay"
+    static let appAccent = "appAccent"
 }
 
 extension View {

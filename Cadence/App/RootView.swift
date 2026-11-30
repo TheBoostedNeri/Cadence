@@ -26,7 +26,6 @@ struct MainTabView: View {
     @Environment(\.isWideLayout) private var isWideLayout
     @Environment(ServiceHub.self) private var hub
     @Environment(LibraryStore.self) private var library
-    @AppStorage(StorageKey.youtubeBackgroundPlay) private var isYouTubeBackgroundPlayEnabled = false
     @Namespace private var nowPlayingTransition
 
     #if os(macOS)
@@ -40,13 +39,15 @@ struct MainTabView: View {
         @Bindable var router = router
 
         windowContent
-        // The sidebar of the Mac and iPad lists every playlist by name, so they load with the
-        // window. The iPhone has no sidebar, so it waits for the Playlists tab.
+        // The Mac's sidebar lists every playlist by name, so they load with the window.
+        // Elsewhere they wait for the Playlists tab.
+        #if os(macOS)
         .task(id: SidebarLibrary(service: hub.current, isConnected: hub.catalog.isConnected, hasSidebar: isWideLayout)) {
             if isWideLayout && hub.catalog.isConnected && library.playlists.value == nil {
                 await library.loadPlaylists()
             }
         }
+        #endif
         .onChange(of: library.playlists.value?.map(\.id)) { _, ids in
             // A deleted playlist, or one from another service, can't stay selected.
             if case .playlist(let id) = router.selectedTab, ids?.contains(id) != true {
@@ -54,33 +55,16 @@ struct MainTabView: View {
             }
         }
         #if os(iOS)
-        .onChange(of: isWideLayout) { _, isWide in
-            // A narrowed iPad window swaps the sidebar for the tab bar, which lists no playlists.
-            if !isWide, case .playlist = router.selectedTab {
-                router.selectedTab = .playlists
-            }
-        }
-        #endif
-        #if os(iOS)
         // Full screen, status bar included, like Apple Music. The zoom from the mini player also
         // gives it the swipe down to close.
         .fullScreenCover(
             isPresented: Binding(
                 get: { player.isNowPlayingPresented },
                 set: { player.isNowPlayingPresented = $0 }
-            ),
-            onDismiss: {
-                // Reopened before the dismissal finished, it's still showing.
-                if !player.isNowPlayingPresented { player.handleNowPlayingDismissed() }
-            }
+            )
         ) {
             NowPlayingView()
                 .navigationTransition(.zoom(sourceID: NowPlayingTransition.sourceID, in: nowPlayingTransition))
-        }
-        #else
-        .onChange(of: player.isNowPlayingPresented) { _, isPresented in
-            // The full-screen player reports its own dismissal; the panel is reported here.
-            if !isPresented { player.handleNowPlayingDismissed() }
         }
         #endif
         #if os(iOS)
@@ -103,9 +87,6 @@ struct MainTabView: View {
                     .accessibilityHidden(true)
             }
         }
-        .onChange(of: isYouTubeBackgroundPlayEnabled) {
-            player.backgroundPlaySettingChanged()
-        }
         #if os(iOS)
         // On the Mac, watching the paths here stops every tab but the one shown at launch from
         // opening pages (a SwiftUI quirk), and Now Playing is always the panel there anyway.
@@ -121,6 +102,8 @@ struct MainTabView: View {
             default: break
             }
         }
+        // The app color chosen in Settings, for system controls and everything presented from here.
+        .tint(Palette.brand)
     }
 
     /// The Mac's Now Playing panel is a plain column rather than an inspector: the inspector tries
@@ -169,19 +152,6 @@ struct MainTabView: View {
             }
             Tab(value: AppTab.search, role: .search) {
                 SearchView()
-            }
-            // Like Apple Music on iPad: every playlist by name in the sidebar. The tab bar
-            // keeps to the five tabs above.
-            if !sidebarPlaylists.isEmpty {
-                TabSection("Your Playlists") {
-                    ForEach(sidebarPlaylists) { playlist in
-                        Tab(playlist.title, systemImage: "music.note.list", value: AppTab.playlist(playlist.id)) {
-                            SidebarPlaylistView(playlist: playlist)
-                        }
-                        .defaultVisibility(.hidden, for: .tabBar)
-                    }
-                }
-                .defaultVisibility(.hidden, for: .tabBar)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
