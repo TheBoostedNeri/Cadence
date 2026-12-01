@@ -46,8 +46,8 @@ targets:
       path: Cadence/Resources/Info.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.2"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "0.3"
+        CFBundleVersion: "3"
         UILaunchScreen: {}
         # One window only: the app has a single player, which can't be shown in two places.
         UIApplicationSceneManifest:
