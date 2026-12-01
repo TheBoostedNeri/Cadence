@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import com.nerijus.cadence.app.LocalBottomBarSpace
 import com.nerijus.cadence.app.LocalAppContainer
 import com.nerijus.cadence.app.LocalPlayer
 import com.nerijus.cadence.app.LocalRouter
@@ -93,7 +94,7 @@ fun DiscoverScreen() {
                     ((maxWidth - Spacing.large * 2 + Spacing.medium) / (Layout.genreTileMinWidth + Spacing.medium)).toInt(),
                 )
                 LazyColumn(
-                    contentPadding = PaddingValues(vertical = Spacing.large),
+                    contentPadding = PaddingValues(top = Spacing.large, bottom = Spacing.large + LocalBottomBarSpace.current),
                     verticalArrangement = Arrangement.spacedBy(Spacing.medium),
                 ) {
                     item { TrendingSection(model) }
@@ -270,7 +271,7 @@ fun SelectableSongPage(title: String, tracks: List<Track>, ranked: Boolean, head
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(contentPadding = PaddingValues(bottom = if (isSelecting) Layout.selectionBarSpace else Spacing.none)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = (if (isSelecting) Layout.selectionBarSpace else Spacing.none) + LocalBottomBarSpace.current)) {
                 item { header() }
                 itemsIndexed(tracks, key = { index, track -> "$index#${track.id}" }) { index, track ->
                     val isSelected = index in selection
@@ -304,7 +305,8 @@ fun SelectableSongPage(title: String, tracks: List<Track>, ranked: Boolean, head
             SelectionBar(
                 isSelecting = isSelecting,
                 count = selection.size,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                // Above the floating mini player and tab bar.
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomBarSpace.current),
                 onAdd = {
                     router.addToPlaylist(tracks.filterIndexed { index, _ -> index in selection })
                     endSelecting()

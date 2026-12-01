@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,15 +38,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import com.nerijus.cadence.app.LocalBottomBarSpace
 import com.nerijus.cadence.app.LocalAppContainer
+import androidx.compose.ui.unit.Dp
 import com.nerijus.cadence.app.LocalPlayer
 import com.nerijus.cadence.app.LocalRouter
 import com.nerijus.cadence.app.Route
@@ -60,6 +70,9 @@ import com.nerijus.cadence.designsystem.components.ArtworkImage
 import com.nerijus.cadence.designsystem.components.EmptyState
 import com.nerijus.cadence.designsystem.components.ErrorState
 import com.nerijus.cadence.designsystem.components.LoadingState
+import com.nerijus.cadence.designsystem.components.Hero
+import com.nerijus.cadence.designsystem.components.HeroSheet
+import com.nerijus.cadence.designsystem.components.LightStatusBarIconsOverHero
 import com.nerijus.cadence.designsystem.components.PlayShuffleButtons
 import com.nerijus.cadence.designsystem.components.SectionHeader
 import com.nerijus.cadence.designsystem.components.SongColumns
@@ -100,7 +113,7 @@ private fun AlbumContent(album: Album, openedFrom: Track) {
     val player = LocalPlayer.current
     val router = LocalRouter.current
     val tracks = album.tracks
-    LazyColumn(contentPadding = PaddingValues(bottom = Spacing.large)) {
+    LazyColumn(contentPadding = PaddingValues(bottom = Spacing.large + LocalBottomBarSpace.current)) {
         item {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.large),
@@ -165,40 +178,52 @@ fun ArtistScreen(track: Track) {
 private fun ArtistContent(artist: Artist, openedFrom: Track) {
     val player = LocalPlayer.current
     val router = LocalRouter.current
+    val listState = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize().background(backgroundGradient())) {
         // As tall as the page is wide, but never more than half of it.
         val headerHeight = minOf(maxWidth, maxHeight * Layout.artistHeaderMaxHeightFraction)
-        LazyColumn(
-            contentPadding = PaddingValues(bottom = Spacing.xxxLarge),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xxLarge),
-        ) {
-            item { ArtistHeader(artist, Modifier.fillMaxWidth().height(headerHeight)) }
-            artist.latestRelease?.let { latest -> item { LatestRelease(latest, openedFrom) } }
-            if (artist.tracks.isNotEmpty()) {
-                item {
-                    val shown = artist.tracks.take(Layout.songColumnsShown)
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.medium)) {
-                        SectionHeader(
-                            "Top Songs",
-                            Modifier.padding(start = Spacing.large, end = Spacing.small),
-                            actionTitle = if (artist.tracks.size > shown.size) "See All" else null,
-                            onAction = { router.push(Route.ArtistSongs(artist, openedFrom)) },
-                        )
-                        SongColumns(shown) { index, song ->
-                            TrackRow(
-                                song,
-                                isCurrent = song.isSameSong(player.currentTrack),
-                                onClick = { player.play(artist.tracks, index) },
-                                subtitle = song.albumAndYear,
-                                showsArtist = false,
-                            )
+        val pageHeight = maxHeight
+        val headerHeightPx = with(LocalDensity.current) { headerHeight.toPx() }
+        val isOverHeader by remember {
+            derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < headerHeightPx / 2 }
+        }
+        LightStatusBarIconsOverHero(isOver = isOverHeader)
+        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = LocalBottomBarSpace.current)) {
+            item { ArtistHeader(artist, headerHeight) }
+            // The rest on a sheet rising over the header's bottom edge, as on Home.
+            item {
+                HeroSheet(Modifier.defaultMinSize(minHeight = pageHeight), color = MaterialTheme.colorScheme.background) {
+                    Column(
+                        Modifier.padding(top = Spacing.xLarge, bottom = Spacing.xxxLarge),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xxLarge),
+                    ) {
+                        artist.latestRelease?.let { latest -> LatestRelease(latest, openedFrom) }
+                        if (artist.tracks.isNotEmpty()) {
+                            val shown = artist.tracks.take(Layout.songColumnsShown)
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.medium)) {
+                                SectionHeader(
+                                    "Top Songs",
+                                    Modifier.padding(start = Spacing.large, end = Spacing.small),
+                                    actionTitle = if (artist.tracks.size > shown.size) "See All" else null,
+                                    onAction = { router.push(Route.ArtistSongs(artist, openedFrom)) },
+                                )
+                                SongColumns(shown) { index, song ->
+                                    TrackRow(
+                                        song,
+                                        isCurrent = song.isSameSong(player.currentTrack),
+                                        onClick = { player.play(artist.tracks, index) },
+                                        subtitle = song.albumAndYear,
+                                        showsArtist = false,
+                                    )
+                                }
+                            }
                         }
+                        ReleaseShelf("Albums", artist.albums, openedFrom)
+                        ReleaseShelf("Singles & EPs", artist.singles, openedFrom)
+                        ReleaseShelf("Appears On", artist.appearsOn, openedFrom)
                     }
                 }
             }
-            item { ReleaseShelf("Albums", artist.albums, openedFrom) }
-            item { ReleaseShelf("Singles & EPs", artist.singles, openedFrom) }
-            item { ReleaseShelf("Appears On", artist.appearsOn, openedFrom) }
         }
         // Back floats over the header, which runs up under the status bar.
         IconButton(
@@ -214,41 +239,44 @@ private fun ArtistContent(artist: Artist, openedFrom: Track) {
     }
 }
 
-/** Apple's catalog has no artist photos, so the cover of their most popular song stands in. */
+/** Apple's catalog has no artist photos, so the cover of their most popular song stands in: edge
+ *  to edge, blurring progressively behind the name, as on iPhone. */
 @Composable
-private fun ArtistHeader(artist: Artist, modifier: Modifier) {
+private fun ArtistHeader(artist: Artist, height: Dp) {
     val player = LocalPlayer.current
     val cover = artist.tracks.firstOrNull()
-    Box(modifier) {
-        ArtworkImage(cover?.largeArtworkUrl ?: cover?.artworkUrl, Modifier.fillMaxSize())
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Palette.playerBackground.copy(alpha = Opacity.scrim)))),
-        )
+    Hero(cover?.largeArtworkUrl ?: cover?.artworkUrl, height) {
         Row(
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(Spacing.large),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Spacing.large)
+                // Clear of the page's sheet, which rises over the header's bottom edge.
+                .padding(bottom = Layout.heroSheetOverlap),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
         ) {
             Text(
                 artist.name,
                 modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.displaySmall.merge(
+                    TextStyle(shadow = Shadow(Palette.playerBackground.copy(alpha = Opacity.scrim), blurRadius = 24f)),
+                ),
                 color = Palette.onPlayer,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            // Just the symbol, with a shadow to stay visible on light covers.
             IconButton(
                 onClick = { player.play(artist.tracks) },
                 enabled = artist.tracks.isNotEmpty(),
-                modifier = Modifier.size(TouchTarget.secondary),
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
+                modifier = Modifier.size(TouchTarget.minimum),
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${artist.name}")
+                Icon(
+                    Icons.Filled.PlayArrow,
+                    contentDescription = "Play ${artist.name}",
+                    tint = Palette.onPlayer,
+                    modifier = Modifier.size(Layout.heroPlayIconSide),
+                )
             }
         }
     }
@@ -319,7 +347,7 @@ fun ArtistSongsScreen(artist: Artist) {
     val player = LocalPlayer.current
     val tracks = artist.tracks
     SubPage("Top Songs") {
-        LazyColumn {
+        LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarSpace.current)) {
             itemsIndexed(tracks, key = { index, song -> "$index#${song.id}" }) { index, song ->
                 TrackRow(
                     song,

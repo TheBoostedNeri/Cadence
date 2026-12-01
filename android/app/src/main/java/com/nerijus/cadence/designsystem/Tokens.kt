@@ -54,6 +54,10 @@ object ArtworkSize {
     val latestRelease = 96.dp
     /** The song's artwork beside it over the lyrics and Up Next, when there's no video. */
     val compactHeader = 56.dp
+    /** Home's playlist shortcut tiles. */
+    val quickTile = 56.dp
+    /** The song's artwork in the mini player, round like iOS 26's. */
+    val miniPlayer = 40.dp
 }
 
 /** Minimum touch targets. */
@@ -66,6 +70,10 @@ object TouchTarget {
 /** How far raised surfaces, like the mini player, stand off the page. */
 object Elevation {
     val raised = 4.dp
+    /** The floating tab bar and mini player, like iOS 26's. */
+    val floatingBar = 16.dp
+    /** The page's sheet over a hero's artwork. */
+    val sheet = 12.dp
 }
 
 object Opacity {
@@ -93,6 +101,23 @@ object Opacity {
     const val scrim = 0.6f
     /** Genre tiles deepen toward the bottom, like the iPhone app's color gradients. */
     const val genreTileBottom = 0.75f
+    /** The bottom of a hero, under the sheet's edge: lighter than behind its text. */
+    const val heroBottomDim = 0.3f
+    /** Over blurred artwork behind tiles and cards, so white text reads. */
+    const val blurredArtworkDim = 0.3f
+    /** A soft circle behind a button over artwork, standing in for the iPhone app's glass. */
+    const val glassFill = 0.7f
+    /** The dark pane behind the song over a hero, and its faint edge. */
+    const val glassPane = 0.35f
+    const val glassEdge = 0.15f
+    /** The floating tab bar and mini player: nearly opaque, with a faint edge and soft shadow. */
+    const val glassBar = 0.92f
+    /** The same over the blurred page, light enough to let its colors through. */
+    const val glassOverBlur = 0.6f
+    const val glassBorder = 0.08f
+    const val floatingShadow = 0.18f
+    /** The soft pill behind the chosen tab. */
+    const val tabPill = 0.08f
 }
 
 /** How much Now Playing's background blurs the artwork. Android 12 and later only; earlier
@@ -103,6 +128,13 @@ object BlurRadius {
      *  stay readable. */
     val lyricStep = 0.8.dp
     val lyricMaximum = 3.dp
+    /** The page blurred behind the floating tab bar and mini player. */
+    val bar = 24.dp
+    /** Blurred artwork behind a featured card, and behind a small tile. */
+    val card = 40.dp
+    val tile = 24.dp
+    /** How much a hero's progressive blur deepens the artwork's colors at full blur. */
+    const val heroSaturationBoost = 0.5f
 }
 
 object Motion {
@@ -144,7 +176,14 @@ object LyricMotion {
 
 object Layout {
     /** The mini player above the tabs. */
-    val miniPlayerHeight = 64.dp
+    val miniPlayerHeight = 56.dp
+    /** The floating tab bar, and the Search circle beside it, like iOS 26's. */
+    val tabBarHeight = 62.dp
+    /** The chosen tab's pill sits this far inside the bar. */
+    val tabBarPillInset = 4.dp
+    val tabIconSide = 24.dp
+    /** Tabs shrink a little while pressed. */
+    const val pressedTabScale = 0.92f
     /** The thin line along the mini player's bottom showing how far the song has played. */
     val miniPlayerProgressHeight = 2.dp
     /** Text and buttons in empty and error states never stretch wider than this. */
@@ -162,8 +201,10 @@ object Layout {
     val chartRankWidth = 28.dp
     /** Now Playing's content never stretches wider than this, so it stays readable on tablets. */
     val nowPlayingMaxWidth = 560.dp
-    /** Swiping Now Playing down this far closes it. */
+    /** Swiping Now Playing down this far closes it, and so does flicking it down this fast, per
+     *  second. */
     val nowPlayingDismissDistance = 160.dp
+    val nowPlayingDismissVelocity = 1_000.dp
     /** The handle at the top of Now Playing, like the system's grabber. */
     val grabberWidth = 36.dp
     val grabberHeight = 5.dp
@@ -213,9 +254,30 @@ object Layout {
     const val pausedArtworkScale = 0.85f
     /** An artist's header is as tall as the page is wide, up to this share of its height. */
     const val artistHeaderMaxHeightFraction = 0.5f
+    /** Home's hero is as tall as the page is wide, up to this share of its height. */
+    const val homeHeroMaxHeightFraction = 0.7f
+    /** Where a hero's progressive blur starts and reaches full strength, as fractions of its
+     *  height. */
+    const val heroSharpFadeStart = 0.4f
+    const val heroSharpFadeEnd = 0.9f
+    /** Where the darkening behind a hero's text is strongest, as a fraction of its height. */
+    const val heroScrimPeak = 0.75f
+    /** How far the page's sheet rises over the bottom of a hero: its corner radius, so the
+     *  corners curve over the artwork. */
+    val heroSheetOverlap: Dp = Radius.xLarge
+    /** Home's playlist shortcuts: as many across as fit at this width. */
+    val quickTileMinWidth = 160.dp
+    /** The play symbol on Home's hero and featured card, with no circle behind it. */
+    val heroPlayIconSide = 32.dp
+    /** A thin edge around a pane. */
+    val hairline = 1.dp
     /** Up Next fades out over this much at an edge with more songs past it. */
     val queueEdgeFade = 32.dp
     val dragHandleSide = 24.dp
+    /** The app color swatches in Settings, and the ring around the chosen one. */
+    val colorSwatchSide = 32.dp
+    val colorSwatchRingGap = 4.dp
+    val colorSwatchRingWidth = 2.dp
     val stepIndicatorDot = 8.dp
     val stepIndicatorActiveWidth = 24.dp
 }

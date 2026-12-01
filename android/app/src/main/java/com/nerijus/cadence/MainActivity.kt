@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                 LocalImageLoader provides container.imageLoader,
                 LocalPlayer provides container.player,
             ) {
-                CadenceTheme {
+                CadenceTheme(accent = container.settings.accent) {
                     CadenceApp()
                 }
             }
@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         container.backgroundPlayback.isAppVisible = true
+        container.player.handleAppForegrounded()
     }
 
     /** YouTube's player may not play while the app is off screen, unless background play is on. */

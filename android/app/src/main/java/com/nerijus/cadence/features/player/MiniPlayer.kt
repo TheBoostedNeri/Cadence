@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Pause
@@ -23,12 +23,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.nerijus.cadence.app.glassCapsule
 import androidx.compose.ui.text.style.TextOverflow
 import com.nerijus.cadence.app.LocalPlayer
 import com.nerijus.cadence.designsystem.ArtworkSize
-import com.nerijus.cadence.designsystem.Elevation
 import com.nerijus.cadence.designsystem.Layout
-import com.nerijus.cadence.designsystem.Radius
 import com.nerijus.cadence.designsystem.Spacing
 import com.nerijus.cadence.designsystem.components.ArtworkImage
 
@@ -39,26 +40,27 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val player = LocalPlayer.current
     val track = player.currentTrack
 
+    // A floating capsule like the tab bar under it, as on iOS 26.
     Surface(
         onClick = player::presentNowPlaying,
         enabled = track != null,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.medium, vertical = Spacing.small)
-            .height(Layout.miniPlayerHeight),
-        shape = RoundedCornerShape(Radius.large),
-        tonalElevation = Elevation.raised,
-        shadowElevation = Elevation.raised,
+            .padding(horizontal = Spacing.large, vertical = Spacing.small)
+            .height(Layout.miniPlayerHeight)
+            .glassCapsule(),
+        shape = CircleShape,
+        color = Color.Transparent,
     ) {
         Box {
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .padding(horizontal = Spacing.medium),
+                    .padding(start = Spacing.small, end = Spacing.xSmall),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
             ) {
-                ArtworkImage(track?.artworkUrl, Modifier.size(ArtworkSize.row), cornerRadius = Radius.small)
+                ArtworkImage(track?.artworkUrl, Modifier.size(ArtworkSize.miniPlayer).clip(CircleShape))
                 Column(Modifier.weight(1f)) {
                     Text(
                         track?.title ?: "Not Playing",
@@ -90,9 +92,11 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
             }
             if (track != null && player.duration > 0) {
                 val fraction = (player.currentTime / player.duration).toFloat().coerceIn(0f, 1f)
+                // Inset from the capsule's rounded ends.
                 Box(
                     Modifier
                         .align(Alignment.BottomStart)
+                        .padding(horizontal = Layout.miniPlayerHeight / 2)
                         .fillMaxWidth(fraction)
                         .height(Layout.miniPlayerProgressHeight)
                         .background(MaterialTheme.colorScheme.primary),

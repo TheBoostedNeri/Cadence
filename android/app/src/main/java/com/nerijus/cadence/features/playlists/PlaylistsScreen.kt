@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import com.nerijus.cadence.app.LocalBottomBarSpace
 import com.nerijus.cadence.app.LocalAppContainer
 import com.nerijus.cadence.app.LocalPlayer
 import com.nerijus.cadence.app.LocalRouter
@@ -119,7 +120,7 @@ fun PlaylistsScreen() {
                             }
                         },
                     ) {
-                        LazyColumn {
+                        LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarSpace.current)) {
                             items(state.value, key = { it.id }) { playlist ->
                                 EditablePlaylistRow(
                                     playlist,
@@ -210,7 +211,7 @@ fun PlaylistDetailScreen(playlist: Playlist) {
         },
     ) {
         Refreshable(isRefreshing = entries.isRefreshing, onRefresh = entries::reload) {
-            LazyColumn(contentPadding = PaddingValues(bottom = Spacing.large)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = Spacing.large + LocalBottomBarSpace.current)) {
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.large),

@@ -109,6 +109,13 @@ class PlayerController(context: Context, private val config: AppConfig, private 
 
     private val isBackgroundPlayEnabled: Boolean get() = settings.isBackgroundPlayEnabled
 
+    /** Whether the app is off screen: stopped, or behind another app. */
+    private var isAppInBackground = false
+
+    /** YouTube plays while the app is on screen, Now Playing open or not, and in the background
+     *  only under background play. */
+    private val isPlaybackAllowed: Boolean get() = !isAppInBackground || isBackgroundPlayEnabled
+
     private val mainThread = Handler(Looper.getMainLooper())
     private val scope = MainScope()
 
@@ -180,7 +187,8 @@ class PlayerController(context: Context, private val config: AppConfig, private 
 
     // Queue
 
-    /** Replaces the queue, starts playing and opens Now Playing. */
+    /** Replaces the queue and starts playing, leaving Now Playing closed: the song shows in the
+     *  mini player. */
     fun play(tracks: List<Track>, startIndex: Int = 0) {
         if (startIndex !in tracks.indices) return
         autoplayCount = 0
@@ -194,7 +202,6 @@ class PlayerController(context: Context, private val config: AppConfig, private 
         } else {
             tracks
         }
-        isNowPlayingPresented = true
         load(start)
     }
 
@@ -386,11 +393,9 @@ class PlayerController(context: Context, private val config: AppConfig, private 
         if (status.isActive) pause() else resume()
     }
 
-    /** Resumes, replays or retries the current song. Without background play, Now Playing opens
-     *  first, since the video must show while it plays. */
+    /** Resumes, replays or retries the current song. */
     fun resume() {
         val index = currentIndex ?: return
-        if (!isBackgroundPlayEnabled) isNowPlayingPresented = true
         when (status) {
             PlaybackStatus.Ended, PlaybackStatus.Idle, is PlaybackStatus.Failed -> load(index)
             else -> evaluate(PlayerBridge.PLAY)
@@ -440,22 +445,25 @@ class PlayerController(context: Context, private val config: AppConfig, private 
         if (currentTrack != null) isNowPlayingPresented = true
     }
 
-    /** The player may not play while hidden, unless background play is on. */
+    /** The song carries on in the mini player. */
     fun dismissNowPlaying() {
         isNowPlayingPresented = false
-        if (!isBackgroundPlayEnabled) pause()
     }
 
-    /** Called when the app leaves the screen. */
+    /** Called when the app leaves the screen. Without background play, YouTube stops. */
     fun handleAppBackgrounded() {
+        isAppInBackground = true
         if (!isBackgroundPlayEnabled) pause()
     }
 
-    /** Turning background play off brings back YouTube's rule: no playback while Now Playing is
-     *  closed. */
+    /** Called when the app is back on screen. */
+    fun handleAppForegrounded() {
+        isAppInBackground = false
+    }
+
+    /** The app is on screen while this changes, so nothing needs pausing. */
     fun backgroundPlaySettingChanged() {
         webView.keepsPlayingWhenHidden = isBackgroundPlayEnabled
-        if (!isBackgroundPlayEnabled && !isNowPlayingPresented) pause()
     }
 
     fun release() {
@@ -494,7 +502,7 @@ class PlayerController(context: Context, private val config: AppConfig, private 
             return
         }
         if (isPlayerReady) {
-            evaluate(PlayerBridge.load(track.id, autoplay = isNowPlayingPresented || isBackgroundPlayEnabled, startingAt = startingAt))
+            evaluate(PlayerBridge.load(track.id, autoplay = isPlaybackAllowed, startingAt = startingAt))
         } else {
             pendingVideoId = track.id
             pendingStartTime = startingAt
@@ -543,7 +551,7 @@ class PlayerController(context: Context, private val config: AppConfig, private 
                 evaluate(PlayerBridge.setVideoHidden(!showsVideoInNowPlaying))
                 pendingVideoId?.let { videoId ->
                     pendingVideoId = null
-                    evaluate(PlayerBridge.load(videoId, autoplay = isNowPlayingPresented || isBackgroundPlayEnabled, startingAt = pendingStartTime))
+                    evaluate(PlayerBridge.load(videoId, autoplay = isPlaybackAllowed, startingAt = pendingStartTime))
                     pendingStartTime = 0.0
                 }
             }
@@ -564,8 +572,8 @@ class PlayerController(context: Context, private val config: AppConfig, private 
             PlayerBridge.State.Unstarted -> Unit
             PlayerBridge.State.Buffering -> status = PlaybackStatus.Buffering
             PlayerBridge.State.Playing -> {
-                if (!isNowPlayingPresented && !isBackgroundPlayEnabled) {
-                    // Policy: without background play, never keep playing with Now Playing closed.
+                if (!isPlaybackAllowed) {
+                    // Without background play, never keep playing once the app has left the screen.
                     evaluate(PlayerBridge.PAUSE)
                     return
                 }
