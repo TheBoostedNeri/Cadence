@@ -239,6 +239,27 @@ enum LyricMotion {
     static let sweepEdgeGlyphs: Double = 3
 }
 
+/// Now Playing's background, like Apple Music's: the artwork's colors drifting slowly behind
+/// the blur while music plays, rather than reacting to the sound.
+enum LivingBackdrop {
+    /// Zoomed in past the screen's edges, so the drifting layers never show a corner.
+    static let baseScale: CGFloat = 1.6
+    /// One full turn of the back layer, and of the front layer the other way.
+    static let backTurn: TimeInterval = 90
+    static let frontTurn: TimeInterval = 70
+    /// How far the front layer wanders from the center, as a share of the size, and how long
+    /// one loop of its wandering takes.
+    static let wander: CGFloat = 0.12
+    static let wanderPeriod: TimeInterval = 40
+    /// The front layer, a mirrored copy of the artwork, lets the back one show through.
+    static let frontOpacity: Double = 0.65
+    /// A slow breath: the whole background swells this much and back.
+    static let breath: CGFloat = 0.04
+    static let breathPeriod: TimeInterval = 9
+    /// Redrawn up to this often: the motion is slow, and the blur is costly to redraw.
+    static let frameInterval: TimeInterval = 1.0 / 30
+}
+
 /// Color treatments applied to images.
 enum ColorAdjustment {
     /// Now Playing's background deepens the artwork's colors, like Apple Music.
