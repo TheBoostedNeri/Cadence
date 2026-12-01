@@ -5,6 +5,20 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.nerijus.cadence.designsystem.AppAccent
+import com.nerijus.cadence.designsystem.Layout
+import com.nerijus.cadence.designsystem.TouchTarget
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -153,7 +167,7 @@ fun SettingsScreen() {
                 }
             }
             Section(
-                footer = "Unofficial and for personal use only: keeps YouTube playing with the player closed or the phone locked, with controls in a notification. That breaks YouTube's API Terms and could get your Google Cloud project suspended.",
+                footer = "Unofficial and for personal use only: keeps YouTube playing in the background or with the phone locked, with controls in a notification.",
             ) {
                 ToggleRow("YouTube Background Play", Icons.Filled.PhonelinkLock, settings.isBackgroundPlayEnabled) { isOn ->
                     settings.isBackgroundPlayEnabled = isOn
@@ -185,6 +199,10 @@ fun SettingsScreen() {
                     settings.hasCompletedOnboarding = false
                 }
             }
+
+            Section("App Color", footer = "Used for buttons, highlights, the song that's playing and the app icon.") {
+                AccentPicker(settings.accent, onChoose = settings::chooseAccent)
+            }
         }
     }
 
@@ -206,6 +224,42 @@ fun SettingsScreen() {
 
 @Composable
 private fun clear() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+/** A swatch for each app color; the chosen one wears a ring and a checkmark. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AccentPicker(chosen: AppAccent, onChoose: (AppAccent) -> Unit) {
+    val isDark = isSystemInDarkTheme()
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.medium, vertical = Spacing.small),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xSmall),
+    ) {
+        AppAccent.entries.forEach { accent ->
+            val color = accent.color(isDark)
+            val isSelected = accent == chosen
+            Box(
+                modifier = Modifier
+                    .size(TouchTarget.minimum)
+                    .clip(CircleShape)
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onChoose(accent) })
+                    .semantics { contentDescription = accent.title },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSelected) {
+                    Box(Modifier.size(Layout.colorSwatchSide + Layout.colorSwatchRingGap * 2).border(Layout.colorSwatchRingWidth, color, CircleShape))
+                }
+                Box(
+                    Modifier.size(Layout.colorSwatchSide).background(color, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = Palette.onBrand, modifier = Modifier.size(Layout.inlineIconSide + Spacing.xSmall))
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun Section(title: String? = null, footer: String? = null, content: @Composable () -> Unit) {

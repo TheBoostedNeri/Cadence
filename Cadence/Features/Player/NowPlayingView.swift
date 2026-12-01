@@ -4,27 +4,17 @@ import SwiftUI
 /// the song, a scrubber, playback buttons, volume, and Lyrics, AirPlay and Up Next along the
 /// bottom. It's always dark and tinted by the artwork, like Apple Music. YouTube's video stays at
 /// least 200×200 and is never covered while it plays.
+/// Full screen, like Apple Music; wide, as on iPad and the Mac, it splits into two columns.
 struct NowPlayingView: View {
-    /// Full screen on iPhone and iPad, like Apple Music; wide, it splits into two columns.
-    enum Presentation {
-        case fullScreen
-        /// The Mac's panel, like Apple Music's: the player bar has the controls, so it holds just
-        /// the video and, under it, the lyrics or Up Next.
-        case sidePanel
-    }
-
     /// What takes the artwork's place, from the buttons along the bottom.
     private enum Panel {
         case lyrics
         case queue
     }
 
-    var presentation: Presentation = .fullScreen
-
     @Environment(PlayerController.self) private var player
     @Environment(LyricsService.self) private var lyricsService
     @Environment(AppRouter.self) private var router
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.isWideLayout) private var isWideLayout
     @Environment(\.openURL) private var openURL
     @State private var coverContainerWidth: CGFloat = 0
@@ -35,9 +25,6 @@ struct NowPlayingView: View {
     @State private var verticalBarEdge: HorizontalEdge?
     private var playerWidth: CGFloat? { playerSize?.width }
     @State private var openPanel: Panel?
-    #if os(macOS)
-    @AppStorage(StorageKey.sidePanelMode) private var sidePanelMode = SidePanelMode.upNext
-    #endif
     /// Now Playing's size inside the safe area, which sets how tall the full-bleed artwork is.
     @State private var contentSize: CGSize = .zero
     /// True while the artwork glides between full size and the small header. Up Next's header
@@ -63,39 +50,60 @@ struct NowPlayingView: View {
 
     var body: some View {
         Group {
-            if let track = player.currentTrack {
-                #if os(macOS)
-                if presentation == .sidePanel {
-                    sidePanelContent(for: track)
-                } else {
-                    content(for: track)
-                }
-                #else
-                content(for: track)
-                #endif
-            } else {
-                EmptyStateView(
-                    title: "Nothing Playing",
-                    systemImage: "music.note",
-                    message: "Pick a song from Home, Playlists or Search."
-                )
+            // Only for the vertical bar: where the system runs one, as on iPhone Duo, the star
+            // and ⋯ go in it as toolbar items, which it keeps below its icons, even as a Live
+            // Activity lengthens them. Elsewhere there's no bar, so the layout is unchanged.
+            NavigationStack {
+                page
+                    .toolbar { verticalBarItems }
+                    .toolbar(usesSideAccessories ? .visible : .hidden, for: .navigationBar)
             }
         }
-        #if os(iOS)
         // White on the artwork's colors in light mode too, like Apple Music.
         .environment(\.colorScheme, .dark)
         .overlay(alignment: .top) {
-            if presentation == .fullScreen { grabber }
+            grabber
         }
         // The full-screen player is its own presentation, so it can turn the status bar white
         // over its dark background.
+        #if !targetEnvironment(macCatalyst)
+        // Not on the Mac, where it's an overlay in the window and would turn the whole app dark.
         .preferredColorScheme(.dark)
+        #endif
         .presentationBackground(Palette.playerBackground)
         .accessibilityAction(.escape) { close() }
-        #endif
         .readsVerticalBar($verticalBarEdge)
         .addToPlaylistSheet(isActive: true)
         .errorAlert($versionError)
+    }
+
+    @ViewBuilder private var page: some View {
+        if let track = player.currentTrack {
+            content(for: track)
+        } else {
+            EmptyStateView(
+                title: "Nothing Playing",
+                systemImage: "music.note",
+                message: "Pick a song from Home, Playlists or Search."
+            )
+        }
+    }
+
+    /// The star and ⋯ in the vertical bar, each its own glass circle like Home's Settings
+    /// button, instead of crowding the song's title.
+    @ToolbarContentBuilder private var verticalBarItems: some ToolbarContent {
+        if usesSideAccessories, let track = player.currentTrack {
+            // White, like the rest of Now Playing, rather than the app color toolbar items take.
+            ToolbarItem(placement: .primaryAction) {
+                LikeButton(track: track, style: .toolbar)
+                    .tint(Palette.textPrimary)
+            }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) {
+                moreMenu(for: track, style: .toolbar)
+                    .tint(Palette.textPrimary)
+            }
+        }
     }
 
     private func content(for track: Track) -> some View {
@@ -119,7 +127,7 @@ struct NowPlayingView: View {
     /// where they take the artwork's place instead. Until the width is known, wide windows
     /// assume it fits.
     private var usesWideContent: Bool {
-        isWideLayout && presentation == .fullScreen && (playerWidth ?? .infinity) >= Layout.nowPlayingWideMinWidth
+        isWideLayout && (playerWidth ?? .infinity) >= Layout.nowPlayingWideMinWidth
     }
 
     /// On a screen where the system runs a vertical bar down the side, like both of iPhone
@@ -128,7 +136,7 @@ struct NowPlayingView: View {
     /// height, which these screens are short of. Every other iPhone keeps the row. Not when
     /// the screen is wide enough for two columns, which has room for the row already.
     private var usesSideAccessories: Bool {
-        presentation == .fullScreen && !usesWideContent && verticalBarEdge != nil
+        !usesWideContent && verticalBarEdge != nil
     }
 
     /// iPad, laid out like Apple Music there: the artwork (or video), the song and its controls in
@@ -435,6 +443,8 @@ struct NowPlayingView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        // Esc closes it too, where there's a keyboard: the Mac, or an iPad with one.
+        .keyboardShortcut(.cancelAction)
         .accessibilityLabel("Close")
     }
 
@@ -520,11 +530,14 @@ struct NowPlayingView: View {
 
                 headerButtons(for: track)
             }
+            // Inside the safe area, clear of the vertical bar's strip and its buttons.
+            .padding(.horizontal, Spacing.xLarge)
             playbackControls
+                .padding(.horizontal, Spacing.xLarge)
+                // Only the controls run on beside the vertical bar, for the side column.
+                .modifier(ExtendsBesideVerticalBar(edge: controlsExtensionEdge))
         }
-        .padding(.horizontal, Spacing.xLarge)
         .padding(.bottom, Spacing.large)
-        .modifier(ExtendsBesideVerticalBar(edge: controlsExtensionEdge))
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { height in
@@ -571,7 +584,9 @@ struct NowPlayingView: View {
         VStack(spacing: Spacing.xLarge) {
             NowPlayingScrubber()
             transportControls
-            #if os(iOS)
+            #if targetEnvironment(macCatalyst)
+            AppVolumeSlider()
+            #else
             SystemVolumeSlider()
             #endif
         }
@@ -628,12 +643,10 @@ struct NowPlayingView: View {
 
     @ViewBuilder private var accessoryButtons: some View {
         panelButton(.lyrics, title: "Lyrics", systemImage: "quote.bubble")
-        #if os(iOS)
         AirPlayButton()
             .scaleEffect(Layout.airPlayIconScale)
             .frame(width: Layout.nowPlayingAccessorySide, height: Layout.nowPlayingAccessorySide)
             .accessibilityLabel("AirPlay")
-        #endif
         panelButton(.queue, title: "Up Next", systemImage: "list.bullet")
     }
 
@@ -665,18 +678,13 @@ struct NowPlayingView: View {
     /// artwork back, like Apple Music.
     private func compactHeader(for track: Track) -> some View {
         HStack(spacing: Spacing.medium) {
-            if presentation == .sidePanel {
-                // The Mac's panel has no artwork view to go back to; the player bar switches views.
+            Button {
+                showPanel(nil)
+            } label: {
                 compactSummary(for: track)
-            } else {
-                Button {
-                    showPanel(nil)
-                } label: {
-                    compactSummary(for: track)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Shows the artwork")
             }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the artwork")
             headerButtons(for: track)
         }
     }
@@ -685,21 +693,17 @@ struct NowPlayingView: View {
     private func compactSummary(for track: Track) -> some View {
         HStack(spacing: Spacing.medium) {
             if !showsVideo(for: track) {
-                if presentation == .sidePanel {
-                    ArtworkView(url: track.artworkURL, size: ArtworkSize.row, cornerRadius: Radius.small)
-                } else {
-                    // Drawn by `movingArtwork`, so it glides here from the full-size artwork.
-                    artworkSlot(.compact)
-                        .frame(width: ArtworkSize.row, height: ArtworkSize.row)
-                        .overlay {
-                            if openPanel == .queue {
-                                // Loads during the glide (same image, so it's cached), then takes
-                                // over so it can scroll away with Up Next's header.
-                                ArtworkView(url: track.largeArtworkURL ?? track.artworkURL, cornerRadius: Radius.small)
-                                    .opacity(isArtworkGliding ? Opacity.hidden : Opacity.opaque)
-                            }
+                // Drawn by `movingArtwork`, so it glides here from the full-size artwork.
+                artworkSlot(.compact)
+                    .frame(width: ArtworkSize.row, height: ArtworkSize.row)
+                    .overlay {
+                        if openPanel == .queue {
+                            // Loads during the glide (same image, so it's cached), then takes
+                            // over so it can scroll away with Up Next's header.
+                            ArtworkView(url: track.largeArtworkURL ?? track.artworkURL, cornerRadius: Radius.small)
+                                .opacity(isArtworkGliding ? Opacity.hidden : Opacity.opaque)
                         }
-                }
+                    }
             }
             VStack(alignment: .leading, spacing: Spacing.xxSmall) {
                 Text(track.title)
@@ -715,17 +719,21 @@ struct NowPlayingView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The star, which likes the song on YouTube, and the ⋯ menu.
-    private func headerButtons(for track: Track) -> some View {
-        HStack(spacing: Spacing.none) {
-            LikeButton(track: track)
-            moreMenu(for: track)
+    /// The star, which likes the song on YouTube, and the ⋯ menu, beside the song. Nothing
+    /// where they sit in the vertical bar instead (`verticalBarItems`).
+    @ViewBuilder private func headerButtons(for track: Track) -> some View {
+        if !usesSideAccessories {
+            HStack(spacing: Spacing.none) {
+                LikeButton(track: track, style: .inline)
+                moreMenu(for: track, style: .inline)
+            }
         }
     }
 
     /// Up Next like Apple Music's queue: the song, then Shuffle, Repeat and Autoplay, then the
     /// songs with handles for dragging them into a new order. Everything above the songs scrolls
-    /// away with them. The Mac's panel keeps its song header fixed, so it passes no track.
+    /// away with them. Beside the column in the wide layout, which shows the song already,
+    /// there's no track and so no header.
     private func queuePanel(scrollingHeaderFor track: Track?) -> some View {
         let header = VStack(alignment: .leading, spacing: Spacing.medium) {
             if let track {
@@ -755,17 +763,6 @@ struct NowPlayingView: View {
                     .frame(maxHeight: .infinity)
                 }
             } else {
-                #if os(macOS)
-                // The Mac's list ignores a top margin for a header to sit over, which would leave
-                // the header covering the first songs, so it scrolls as the list's first row.
-                upNextList(header: header)
-                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                        geometry.contentOffset.y + geometry.contentInsets.top
-                    } action: { _, offset in
-                        queueScroll.offset = offset
-                    }
-                    .scrollEdgeFade()
-                #else
                 ScrollAwayHeaderList {
                     header
                 } list: {
@@ -773,7 +770,6 @@ struct NowPlayingView: View {
                 } onScroll: { offset in
                     queueScroll.offset = offset
                 }
-                #endif
             }
         }
     }
@@ -821,10 +817,6 @@ struct NowPlayingView: View {
                     .queueRow()
             }
             .onMove(perform: moveUpNext)
-            #if os(macOS)
-            // Delete removes the selected song, as in Apple Music on the Mac.
-            .onDelete(perform: removeUpNext)
-            #endif
 
             if showsAutoplaySection {
                 autoplayHeader
@@ -837,10 +829,8 @@ struct NowPlayingView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        #if os(iOS)
         // Keeps the handles showing, as in Apple Music, without the delete buttons.
         .environment(\.editMode, .constant(player.canEditQueue ? .active : .inactive))
-        #endif
     }
 
     /// A hairline, then the ∞ and what Autoplay is playing, like Apple Music's.
@@ -889,12 +879,8 @@ struct NowPlayingView: View {
     /// Tapping plays from that song; the menu moves it up or takes it out.
     private func upNextRow(_ item: QueueItem) -> some View {
         Button { player.jump(to: item.index) } label: {
-            #if os(iOS)
             // The drag handle takes the length's place, as in Apple Music.
             TrackRow(track: item.track) { EmptyView() }
-            #else
-            TrackRow(track: item.track)
-            #endif
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -922,39 +908,9 @@ struct NowPlayingView: View {
 
     // MARK: Mac panel
 
-    #if os(macOS)
-    /// Laid out like the iPhone's lyrics and queue views: the video (YouTube's rules keep it on
-    /// screen), the song with its star and ⋯, then the lyrics or Up Next. The player bar's
-    /// Lyrics and Up Next buttons switch between them, and it's dark and tinted by the artwork
-    /// whatever the Mac's appearance.
-    private func sidePanelContent(for track: Track) -> some View {
-        VStack(spacing: Spacing.large) {
-            if track.hasOtherVersions {
-                versionSwitch(for: track)
-            }
-            if showsVideo(for: track) {
-                cover(for: track)
-                    .modifier(CollapsingVideo(scroll: queueScroll, isActive: sidePanelMode == .upNext))
-            }
-            compactHeader(for: track)
-            switch sidePanelMode {
-            case .lyrics:
-                LyricsPanel(track: track)
-            case .upNext:
-                queuePanel(scrollingHeaderFor: nil)
-            }
-        }
-        .padding(Spacing.large)
-        .background { backdrop(for: track) }
-        .environment(\.colorScheme, .dark)
-    }
-    #endif
 
     /// Whether the lyrics are on screen, so the ⋯ menu offers their timing.
     private var areLyricsShowing: Bool {
-        #if os(macOS)
-        if presentation == .sidePanel { return sidePanelMode == .lyrics }
-        #endif
         return isShowingLyrics
     }
 
@@ -966,7 +922,7 @@ struct NowPlayingView: View {
 
     // MARK: Menu and cover
 
-    private func moreMenu(for track: Track) -> some View {
+    private func moreMenu(for track: Track, style: HeaderButtonStyle) -> some View {
         Menu {
             Button("Add to Playlist…", systemImage: "text.badge.plus") {
                 router.addToPlaylist([track])
@@ -1002,16 +958,9 @@ struct NowPlayingView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .headerIconButton()
+                .headerIcon(style)
         }
         .accessibilityLabel("More")
-        #if os(macOS)
-        // The Mac draws pull-down chrome around a menu's label; the glass circle is the button.
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        #endif
     }
 
     /// The official player at the video's own 16:9 shape, so YouTube draws no letterbox bars.
@@ -1123,11 +1072,9 @@ struct NowPlayingView: View {
         .allowsHitTesting(false)
     }
 
+    /// Closes the full-screen cover on iPhone and iPad, and the overlay on the Mac.
     private func close() {
-        switch presentation {
-        case .fullScreen: dismiss()
-        case .sidePanel: player.isNowPlayingPresented = false
-        }
+        player.isNowPlayingPresented = false
     }
 
     private func openExternally(_ track: Track) {
@@ -1452,6 +1399,7 @@ private struct QueueModeButton: View {
 /// a YouTube video, with an account connected.
 private struct LikeButton: View {
     let track: Track
+    let style: HeaderButtonStyle
     @Environment(YouTubeLikes.self) private var likes
     @State private var likeError: AppError?
 
@@ -1468,10 +1416,10 @@ private struct LikeButton: View {
                 }
             } label: {
                 Image(systemName: isLiked ? "star.fill" : "star")
-                    .headerIconButton()
+                    .headerIcon(style)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(.plain)
+            .headerButtonStyle(style)
             .accessibilityLabel(isLiked ? "Remove Like" : "Like on YouTube")
             .sensoryFeedback(.selection, trigger: isLiked)
             .task(id: track.id) { await likes.load(track) }
@@ -1480,31 +1428,44 @@ private struct LikeButton: View {
     }
 }
 
-private extension Image {
-    /// Apple Music's small filled circle, for the star and ⋯ beside the song, in a full-size
-    /// tap area.
-    func headerIconButton() -> some View {
-        self
-            .font(Typography.headerIcon)
-            .foregroundStyle(Palette.textPrimary)
-            .frame(width: Layout.headerIconSide, height: Layout.headerIconSide)
-            .background(Circle().fill(Palette.controlFill))
-            .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
-            .contentShape(.circle)
-    }
+/// How the star and ⋯ are drawn.
+private enum HeaderButtonStyle {
+    /// Small filled circles beside the song, like Apple Music's.
+    case inline
+    /// Just the symbol, as a toolbar item in iPhone Duo's vertical bar, which draws the glass.
+    case toolbar
+}
 
-    /// A 44 pt Liquid Glass circle, the standard tap size for Now Playing's round buttons.
-    func glassIconButton() -> some View {
-        self
-            .font(Typography.headline)
-            .foregroundStyle(Palette.textPrimary)
-            .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
-            .contentShape(.circle)
-            .glassEffect(.regular.interactive(), in: .circle)
+private extension Image {
+    /// The star's or ⋯'s symbol on its circle. Drawn by the label itself, so the star's button
+    /// and the ⋯'s menu, which lay out their labels differently, come out the same size. In
+    /// the toolbar, the bar draws it.
+    @ViewBuilder func headerIcon(_ style: HeaderButtonStyle) -> some View {
+        switch style {
+        case .inline:
+            self
+                .font(Typography.headerIcon)
+                .foregroundStyle(Palette.textPrimary)
+                .frame(width: Layout.headerIconSide, height: Layout.headerIconSide)
+                .background(Circle().fill(Palette.controlFill))
+                .frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
+                .contentShape(.circle)
+        case .toolbar:
+            self
+        }
     }
 }
 
 private extension View {
+    /// The star's press feedback: the small circle dims like a plain button; in the toolbar,
+    /// the bar's own glass reacts. A menu keeps its own.
+    @ViewBuilder func headerButtonStyle(_ style: HeaderButtonStyle) -> some View {
+        switch style {
+        case .inline: buttonStyle(.plain)
+        case .toolbar: self
+        }
+    }
+
     /// Keeps `edge` set to the side where the system places a vertical bar on this screen, as
     /// on iPhone Duo, or nil where it never does. Always nil before iOS 27.1.
     @ViewBuilder func readsVerticalBar(_ edge: Binding<HorizontalEdge?>) -> some View {

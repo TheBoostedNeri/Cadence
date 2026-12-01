@@ -1,5 +1,3 @@
-// iPhone and iPad only: macOS has no MediaPlayer library, so the Mac app plays YouTube only.
-#if os(iOS)
 import AuthenticationServices
 import MediaPlayer
 import Observation
@@ -225,4 +223,3 @@ final class AppleMusicCatalog: MusicCatalog {
         }
     }
 }
-#endif

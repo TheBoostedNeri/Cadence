@@ -5,7 +5,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -50,7 +50,6 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -152,6 +151,7 @@ import com.nerijus.cadence.playback.PlayerController
 import com.nerijus.cadence.playback.YouTubePlayerHost
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** What takes the artwork's place: the lyrics or Up Next. */
@@ -172,8 +172,13 @@ fun NowPlayingScreen(player: PlayerController) {
     val track = player.currentTrack ?: return
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
-    val dragOffset = remember { Animatable(0f) }
+    // How far Now Playing has been pulled down. Set straight from the finger, never from a
+    // queued task, so nothing lands after the release and cancels the spring back.
+    var dragOffset by remember { mutableFloatStateOf(0f) }
     val dismissDistance = with(LocalDensity.current) { Layout.nowPlayingDismissDistance.toPx() }
+    val dismissVelocity = with(LocalDensity.current) { Layout.nowPlayingDismissVelocity.toPx() }
+    // The spring back after a pull that didn't close it; a new pull stops it where it is.
+    val springBack = remember { arrayOfNulls<Job>(1) }
     var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
     // Music videos show their video, as the Song and Video switch chooses; songs show artwork.
     val showsVideo = track.showsVideo
@@ -188,19 +193,26 @@ fun NowPlayingScreen(player: PlayerController) {
     LightSystemBarIcons()
 
     // Now Playing is dark whatever the system's appearance, like Apple Music's.
-    CadenceTheme(darkTheme = true) {
+    CadenceTheme(accent = container.settings.accent, darkTheme = true) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+                .offset { IntOffset(0, dragOffset.roundToInt()) }
                 .background(Palette.playerBackground)
                 .draggable(
-                    state = rememberDraggableState { delta ->
-                        scope.launch { dragOffset.snapTo(maxOf(0f, dragOffset.value + delta)) }
-                    },
+                    state = rememberDraggableState { delta -> dragOffset = maxOf(0f, dragOffset + delta) },
                     orientation = Orientation.Vertical,
-                    onDragStopped = {
-                        if (dragOffset.value > dismissDistance) player.dismissNowPlaying() else dragOffset.animateTo(0f)
+                    // A new pull catches the sheet wherever the spring back has got to.
+                    onDragStarted = { springBack[0]?.cancel() },
+                    onDragStopped = { velocity ->
+                        // Far enough, or flicked down, closes it, like iOS; otherwise it springs back.
+                        if (dragOffset > dismissDistance || velocity > dismissVelocity) {
+                            player.dismissNowPlaying()
+                        } else {
+                            springBack[0] = scope.launch {
+                                animate(dragOffset, 0f, velocity, Motion.standard()) { value, _ -> dragOffset = value }
+                            }
+                        }
                     },
                 )
                 .onPlaced { artworkSlot.screen = it },
@@ -278,8 +290,6 @@ fun NowPlayingScreen(player: PlayerController) {
                             player = player,
                             panel = panel,
                             onSelectPanel = { panel = if (panel == it) null else it },
-                            // Without background play, YouTube may only play while this is open.
-                            showsPauseNotice = !container.settings.isBackgroundPlayEnabled && panel == null,
                             modifier = Modifier.trackingTouches { controls.isTouching = it },
                         )
                     }
@@ -688,7 +698,6 @@ private fun PlaybackControls(
     player: PlayerController,
     panel: Panel?,
     onSelectPanel: (Panel) -> Unit,
-    showsPauseNotice: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xLarge)) {
@@ -703,21 +712,6 @@ private fun PlaybackControls(
                 onSelectPanel(Panel.Lyrics)
             }
             PanelButton("Up Next", Icons.AutoMirrored.Filled.PlaylistPlay, panel == Panel.Queue) { onSelectPanel(Panel.Queue) }
-        }
-        if (showsPauseNotice) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                Icon(
-                    Icons.Filled.Info,
-                    contentDescription = null,
-                    modifier = Modifier.size(Layout.inlineIconSide),
-                    tint = Palette.onPlayer.copy(alpha = Opacity.secondaryOnMedia),
-                )
-                Text(
-                    "Playback pauses when you close the player, as YouTube's Terms of Service require.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.onPlayer.copy(alpha = Opacity.secondaryOnMedia),
-                )
-            }
         }
     }
 }

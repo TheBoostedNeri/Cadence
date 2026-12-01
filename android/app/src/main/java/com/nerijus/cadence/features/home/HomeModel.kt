@@ -36,11 +36,6 @@ class HomeModel(private val api: YouTubeApiClient, private val library: LibraryS
     private var job: Job? = null
     private var hasLoaded = false
 
-    /** Whether every personal shelf has finished loading with nothing in it. */
-    val hasNoPersonalContent: Boolean
-        get() = liked.isEmptyList() && subscriptionUploads.isEmptyList() && recentlyAdded.isEmptyList() &&
-            (library.playlists as? LoadState.Loaded)?.value?.isEmpty() == true
-
     fun loadIfNeeded() {
         if (!hasLoaded) load(force = false)
     }
@@ -94,6 +89,4 @@ class HomeModel(private val api: YouTubeApiClient, private val library: LibraryS
             if (hasContent) refreshError = AppError.from(error) else set(LoadState.Failed(AppError.from(error)))
         }
     }
-
-    private fun <T> LoadState<List<T>>.isEmptyList() = (this as? LoadState.Loaded)?.value?.isEmpty() == true
 }

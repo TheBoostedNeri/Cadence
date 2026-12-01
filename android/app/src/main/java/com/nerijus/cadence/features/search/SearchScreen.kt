@@ -1,5 +1,6 @@
 package com.nerijus.cadence.features.search
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import com.nerijus.cadence.app.LocalBottomBarSpace
 import com.nerijus.cadence.app.LocalAppContainer
 import com.nerijus.cadence.app.LocalPlayer
 import com.nerijus.cadence.designsystem.Radius
@@ -76,7 +78,7 @@ fun SearchScreen() {
                     message = "Try a different song or artist.",
                 )
             } else {
-                LazyColumn {
+                LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarSpace.current)) {
                     itemsIndexed(state.value, key = { index, track -> "$index#${track.id}" }) { index, track ->
                         TrackRow(
                             track = track,

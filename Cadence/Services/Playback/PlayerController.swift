@@ -2,11 +2,7 @@ import AVFoundation
 import Foundation
 import Observation
 import WebKit
-#if os(iOS)
 import UIKit
-#else
-import AppKit
-#endif
 
 /// Owns the play queue and routes playback to the right service: the embedded YouTube player or
 /// the system Apple Music player. A queue always plays through a single service.
@@ -40,8 +36,9 @@ final class PlayerController {
     private(set) var status: Status = .idle
     private(set) var currentTime: TimeInterval = 0
     private(set) var duration: TimeInterval = 0
-    /// The YouTube player's own volume, from 0 to 1. The Mac sets it from the toolbar; iPhone and
-    /// iPad leave it full and use the device volume.
+    /// Cadence's own volume, from 0 to 1, for YouTube. On the Mac it has its own slider and is
+    /// kept between launches, separate from the system volume, like Apple Music's on the Mac.
+    /// iPhone and iPad leave it full and use the device volume.
     private(set) var volume = PlaybackPolicy.fullVolume
     private(set) var isShuffled = false
     private(set) var repeatMode = RepeatMode.off
@@ -94,17 +91,17 @@ final class PlayerController {
 
     init(config: AppConfig) {
         self.config = config
+        #if targetEnvironment(macCatalyst)
         volume = UserDefaults.standard.object(forKey: StorageKey.playerVolume) as? Double ?? PlaybackPolicy.fullVolume
+        #endif
         isAutoplayEnabled = UserDefaults.standard.bool(forKey: StorageKey.autoplay)
         let configuration = WKWebViewConfiguration()
-        #if os(iOS)
         configuration.allowsInlineMediaPlayback = true
         configuration.allowsPictureInPictureMediaPlayback = false
-        #endif
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        #if os(macOS)
-        // Closing the Mac window hides it, and WebKit suspends a page whose window is hidden,
-        // freezing the song mid-play. The player's page keeps running instead.
+        #if targetEnvironment(macCatalyst)
+        // WebKit suspends a page whose Mac window is hidden or minimized, freezing the song
+        // mid-play. The player's page keeps running instead.
         configuration.preferences.inactiveSchedulingPolicy = .none
         #endif
         configuration.userContentController.add(coordinator, name: PlayerBridge.messageHandlerName)
@@ -121,12 +118,10 @@ final class PlayerController {
         ))
 
         webView = WKWebView(frame: .zero, configuration: configuration)
-        #if os(iOS)
         webView.isOpaque = false
         webView.backgroundColor = UIColor(Palette.playerBackground)
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        #endif
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
         #if DEBUG
@@ -135,13 +130,11 @@ final class PlayerController {
 
         coordinator.controller = self
         loadPlayerPage()
-        #if os(iOS)
         // Music keeps playing with the silent switch on, and in the background when allowed.
         // Cadence never activates this session for YouTube: WebKit plays the video in its own
         // process with its own audio session, and on a real device activating this one interrupts
         // it, pausing the song.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-        #endif
         appleMusic.onEvent = { [weak self] event in
             self?.handleAppleMusic(event)
         }
@@ -162,6 +155,10 @@ final class PlayerController {
     var hasPrevious: Bool { currentIndex != nil }
 
     private var isAppleMusicQueue: Bool { currentTrack?.source == .appleMusic }
+
+    /// Cadence's own volume only reaches YouTube: MusicKit's player has no volume to set, so
+    /// Apple Music follows the system volume.
+    var supportsAppVolume: Bool { !isAppleMusicQueue }
 
     /// Shuffle and repeat work on YouTube queues; the system Apple Music player keeps its own order.
     var supportsShuffleAndRepeat: Bool { currentTrack != nil && !isAppleMusicQueue }
@@ -249,7 +246,6 @@ final class PlayerController {
         if source == .appleMusic {
             cancelMatch()
             evaluate(PlayerBridge.pause)
-            #if os(iOS)
             // Let the system Apple Music player own audio.
             if #available(iOS 27.0, *) {
                 AVAudioSession.sharedInstance().deactivate(options: .notifyOthersOnDeactivation) { _, _ in }
@@ -259,7 +255,6 @@ final class PlayerController {
                     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
                 }
             }
-            #endif
             prepareForTrack(at: start)
             appleMusic.start(queue: queue, at: start)
         } else {
@@ -579,13 +574,15 @@ final class PlayerController {
         evaluate(PlayerBridge.setVideoHidden(!showsVideoInNowPlaying))
     }
 
+    /// Sets Cadence's own volume, from 0 to 1, and keeps it for next time.
     func setVolume(_ newVolume: Double) {
-        volume = newVolume
-        UserDefaults.standard.set(newVolume, forKey: StorageKey.playerVolume)
-        evaluate(PlayerBridge.setVolume(newVolume))
+        volume = min(max(newVolume, 0), PlaybackPolicy.fullVolume)
+        UserDefaults.standard.set(volume, forKey: StorageKey.playerVolume)
+        evaluate(PlayerBridge.setVolume(volume))
     }
 
-    /// A fresh player page starts at full volume with the video showing.
+    /// A fresh player page starts at Cadence's own volume (full, except on the Mac) with the
+    /// video showing.
     private func configureNewPlayer() {
         isPlayerReady = true
         applyVideoVisibility()
@@ -934,9 +931,8 @@ private final class PlayerWebViewCoordinator: NSObject, WKScriptMessageHandler, 
     }
 }
 
-/// The app-level calls the player needs, which differ between UIKit and AppKit.
+/// The app-level calls the player needs.
 private enum AppActivity {
-    #if os(iOS)
     typealias BackgroundTask = UIBackgroundTaskIdentifier
 
     static var isActive: Bool { UIApplication.shared.applicationState == .active }
@@ -946,16 +942,4 @@ private enum AppActivity {
     static func endBackgroundTask(_ task: BackgroundTask) { UIApplication.shared.endBackgroundTask(task) }
 
     static func open(_ url: URL) async { await UIApplication.shared.open(url) }
-    #else
-    /// Mac apps keep running in the background, so there's nothing to hold open.
-    struct BackgroundTask {}
-
-    static var isActive: Bool { NSApplication.shared.isActive }
-
-    static func beginBackgroundTask() -> BackgroundTask { BackgroundTask() }
-
-    static func endBackgroundTask(_ task: BackgroundTask) {}
-
-    static func open(_ url: URL) async { NSWorkspace.shared.open(url) }
-    #endif
 }

@@ -1,5 +1,7 @@
 package com.nerijus.cadence.features.recents
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.nerijus.cadence.app.LocalBottomBarSpace
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -49,7 +51,7 @@ fun RecentsScreen() {
                 Button(onClick = { router.select(AppTab.Home) }) { Text("Browse Home") }
             }
         } else {
-            LazyColumn {
+            LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarSpace.current)) {
                 itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
                     TrackRow(
                         track,

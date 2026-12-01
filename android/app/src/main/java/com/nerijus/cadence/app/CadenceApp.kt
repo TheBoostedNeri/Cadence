@@ -14,20 +14,34 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.nerijus.cadence.designsystem.Layout
 import com.nerijus.cadence.designsystem.Motion
+import com.nerijus.cadence.designsystem.Spacing
+import com.nerijus.cadence.designsystem.components.isWideWindow
 import com.nerijus.cadence.features.catalog.AlbumScreen
 import com.nerijus.cadence.features.catalog.ArtistScreen
 import com.nerijus.cadence.features.catalog.ArtistSongsScreen
@@ -47,18 +61,22 @@ import com.nerijus.cadence.features.search.SearchScreen
 import com.nerijus.cadence.features.settings.SettingsScreen
 import com.nerijus.cadence.playback.YouTubePlayerHost
 
-/** The tabs and the mini player, with Now Playing sliding up over them. Phones get a bottom bar;
- *  tablets and wide windows get a side rail, like the iPad app's sidebar. */
+/** The tabs and the mini player, with Now Playing sliding up over them. Phones get a floating
+ *  tab bar like the iPhone app's; tablets and wide windows get a side rail, like the iPad app's
+ *  sidebar. */
 @Composable
 fun CadenceApp() {
     val container = LocalAppContainer.current
     val router = container.router
     val player = container.player
     val tabStates = rememberSaveableStateHolder()
+    val isWide = isWideWindow()
 
     CompositionLocalProvider(LocalRouter provides router) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             NavigationSuiteScaffold(
+                // Phones draw their own tab bar below, like iOS 26's.
+                layoutType = if (isWide) NavigationSuiteType.NavigationRail else NavigationSuiteType.None,
                 navigationSuiteItems = {
                     AppTab.entries.forEach { tab ->
                         item(
@@ -70,14 +88,40 @@ fun CadenceApp() {
                     }
                 },
             ) {
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f)) {
-                        // Each tab keeps its pages and scroll positions while another is shown.
-                        tabStates.SaveableStateProvider(router.selectedTab.name) {
-                            TabStack(router.selectedTab)
+                if (isWide) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) { Tabs(tabStates, router.selectedTab) }
+                        MiniPlayer()
+                    }
+                } else {
+                    // Like iOS 26: the page runs to the bottom of the screen and the mini player and
+                    // tab bar float over it, blurring what's behind them. Lists end clear of them.
+                    val backdrop = rememberBarBackdrop()
+                    val density = LocalDensity.current
+                    var barsHeight by remember { mutableStateOf(0.dp) }
+                    Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().barBackdropSource(backdrop)) {
+                            CompositionLocalProvider(LocalBottomBarSpace provides barsHeight) {
+                                Tabs(tabStates, router.selectedTab)
+                            }
+                        }
+                        CompositionLocalProvider(LocalBarBackdrop provides backdrop) {
+                            Column(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .onSizeChanged { barsHeight = with(density) { it.height.toDp() } },
+                            ) {
+                                MiniPlayer()
+                                FloatingTabBar(
+                                    selected = router.selectedTab,
+                                    onSelect = router::select,
+                                    modifier = Modifier
+                                        .windowInsetsPadding(WindowInsets.navigationBars)
+                                        .padding(bottom = Spacing.small),
+                                )
+                            }
                         }
                     }
-                    MiniPlayer()
                 }
             }
 
@@ -114,6 +158,14 @@ fun CadenceApp() {
         router.pendingPlaylistAddition?.let { tracks ->
             AddToPlaylistSheet(tracks, onDismiss = { router.pendingPlaylistAddition = null })
         }
+    }
+}
+
+/** The chosen tab's pages. Each tab keeps its pages and scroll positions while another is shown. */
+@Composable
+private fun Tabs(tabStates: SaveableStateHolder, selected: AppTab) {
+    tabStates.SaveableStateProvider(selected.name) {
+        TabStack(selected)
     }
 }
 

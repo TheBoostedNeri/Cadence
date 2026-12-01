@@ -33,8 +33,7 @@ struct PlaylistDetailView: View {
         .playlistActions(isEnabled: canEdit) {
             PlaylistEditMenuItems(playlist: current, renaming: $renaming, deleting: $deleting)
         }
-        // A deleted playlist's page closes. In the Mac sidebar its entry disappears, and the
-        // window moves on to All Playlists.
+        // A deleted playlist's page closes.
         .playlistEditor(renaming: $renaming, deleting: $deleting) { dismiss() }
         .task {
             if entries.value == nil { await load() }
@@ -145,11 +144,10 @@ struct PlaylistDetailView: View {
 
 private extension View {
     /// Rename and Delete. From iOS 27 they join the system's own overflow menu in the toolbar,
-    /// so they sit with any other overflowed items in one place; before that, and on the Mac,
-    /// they have a ⋯ menu of their own.
+    /// so they sit with any other overflowed items in one place; before that, they have a ⋯
+    /// menu of their own.
     @ViewBuilder
     func playlistActions(isEnabled: Bool, @ViewBuilder items: () -> some View) -> some View {
-        #if os(iOS)
         if #available(iOS 27.0, *) {
             toolbarOverflowMenu {
                 if isEnabled { items() }
@@ -157,9 +155,6 @@ private extension View {
         } else {
             ownMoreMenu(isEnabled: isEnabled, items: items)
         }
-        #else
-        ownMoreMenu(isEnabled: isEnabled, items: items)
-        #endif
     }
 
     private func ownMoreMenu(isEnabled: Bool, @ViewBuilder items: () -> some View) -> some View {
