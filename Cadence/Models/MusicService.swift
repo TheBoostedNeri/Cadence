@@ -53,7 +53,11 @@ nonisolated enum MusicService: String, CaseIterable, Identifiable, Codable, Send
         switch self {
         case .youtube: nil
         case .appleMusic:
+            #if os(iOS)
             nil
+            #else
+            String(localized: "iPhone & iPad Only")
+            #endif
         case .spotify: String(localized: "Needs Setup")
         }
     }

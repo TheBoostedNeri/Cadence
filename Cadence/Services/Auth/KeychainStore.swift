@@ -21,7 +21,10 @@ nonisolated struct KeychainStore: Sendable {
     func set(_ data: Data, for account: String) throws {
         let query = baseQuery(for: account)
         var attributes: [String: Any] = [kSecValueData as String: data]
+        #if os(iOS)
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        #endif
+        // The Mac app isn't sandboxed, so it uses the login keychain, which has no such setting.
         var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if status == errSecItemNotFound {
             status = SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil)

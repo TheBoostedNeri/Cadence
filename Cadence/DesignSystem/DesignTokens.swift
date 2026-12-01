@@ -35,6 +35,8 @@ enum IconSize {
 /// Square artwork sizes.
 enum ArtworkSize {
     static let mini: CGFloat = 32
+    /// The song's artwork in the Mac player bar.
+    static let playerBar: CGFloat = 40
     static let row: CGFloat = 52
     static let card: CGFloat = 156
     /// Cards in regular-width windows, like iPad, where people view the screen from further away.
@@ -122,6 +124,8 @@ enum Layout {
     static let carouselPeek: CGFloat = 32
     /// Song columns in regular-width windows, where several fit side by side.
     static let wideSongColumnWidth: CGFloat = 360
+    /// The Now Playing panel beside the app on the Mac.
+    static let nowPlayingPanelWidth: CGFloat = 380
     /// Wide full-screen Now Playing's column of artwork and controls: alone in the middle, or
     /// beside the lyrics or Up Next, as on iPad's Apple Music.
     static let nowPlayingSoloColumnWidth: CGFloat = 560
@@ -132,10 +136,23 @@ enum Layout {
     /// the narrowest panel and the margins either side.
     static let nowPlayingWideMinWidth: CGFloat =
         nowPlayingSideColumnWidth + Spacing.xxxLarge + nowPlayingSidePanelMinWidth + Spacing.xxLarge * 2
-    /// The Mac window at its smallest still fits the sidebar beside the page, and Now Playing's
-    /// artwork beside its lyrics or Up Next.
+    /// The Mac window fits the sidebar, the player bar at its narrowest and the Now Playing panel.
     static let macWindowMinWidth: CGFloat = 1_040
     static let macWindowMinHeight: CGFloat = 640
+    static let macWindowDefaultWidth: CGFloat = 1_280
+    static let macWindowDefaultHeight: CGFloat = 820
+    static let macSettingsWidth: CGFloat = 520
+    static let macSettingsHeight: CGFloat = 640
+    /// The Mac's floating player bar, like Apple Music's.
+    static let macPlayerBarHeight: CGFloat = 56
+    /// The song in the middle of the Mac player bar, at most; it narrows with the window, and
+    /// Shuffle and Repeat step aside before it gets narrower than the minimum.
+    static let macDisplayWidth: CGFloat = 400
+    static let macDisplayMinWidth: CGFloat = 200
+    static let displayProgressHeight: CGFloat = 3
+    /// The progress bar is thin, but takes clicks a little above and below it.
+    static let displayProgressHitHeight: CGFloat = 8
+    static let macVolumeSliderWidth: CGFloat = 96
     static let buttonMaxWidth: CGFloat = 320
     static let stateMinimumHeight: CGFloat = 320
     static let placeholderSymbolScale: CGFloat = 0.4
@@ -238,8 +255,6 @@ enum BlurRadius {
 enum Motion {
     static let standard: Animation = .spring(duration: 0.4, bounce: 0.15)
     static let quick: Animation = .easeOut(duration: 0.2)
-    /// Now Playing sliding up over the Mac window, like an iPad full-screen cover.
-    static let cover: Animation = .spring(duration: 0.5, bounce: 0)
     /// The lyrics glide to the next line on a soft, slightly longer spring.
     static let lyricFollow: Animation = .spring(duration: 0.6, bounce: 0.12)
     /// How long a success checkmark stays visible before a sheet closes.

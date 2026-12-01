@@ -5,7 +5,9 @@ import SwiftUI
 final class AppEnvironment {
     let auth: GoogleAuthService
     let api: YouTubeAPIClient
+    #if os(iOS)
     let appleMusic: AppleMusicCatalog
+    #endif
     let hub: ServiceHub
     let library: LibraryStore
     let player: PlayerController
@@ -19,8 +21,12 @@ final class AppEnvironment {
         self.modelContainer = modelContainer
         auth = GoogleAuthService(config: config)
         api = YouTubeAPIClient(config: config, auth: auth)
+        #if os(iOS)
         appleMusic = AppleMusicCatalog(config: config)
         hub = ServiceHub(youtube: api, appleMusic: appleMusic)
+        #else
+        hub = ServiceHub(youtube: api)
+        #endif
         library = LibraryStore(hub: hub)
         router = AppRouter()
         player = PlayerController(config: config)
@@ -130,7 +136,7 @@ enum AppTab: Hashable {
     case playlists
     case recents
     case search
-    /// One of the user's playlists, listed by name in the sidebar on iPad and the Mac.
+    /// One of the user's playlists, listed by name in the sidebar on the Mac and iPad.
     case playlist(Playlist.ID)
 }
 
@@ -143,6 +149,7 @@ enum StorageKey {
     static let youtubeMatches = "youtubeMatches"
     static let songVersions = "songVersions"
     static let playerVolume = "playerVolume"
+    static let sidePanelMode = "sidePanelMode"
     static let autoplay = "autoplay"
     static let appAccent = "appAccent"
 }
@@ -152,7 +159,9 @@ extension View {
         self
             .environment(environment.auth)
             .environment(environment.api)
+            #if os(iOS)
             .environment(environment.appleMusic)
+            #endif
             .environment(environment.hub)
             .environment(environment.library)
             .environment(environment.player)

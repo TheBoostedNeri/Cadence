@@ -24,8 +24,6 @@
 	<string>$(GOOGLE_CLIENT_ID)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>LSApplicationCategoryType</key>
-	<string>public.app-category.music</string>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Cadence uses your Apple Music library to show your playlists and recently added songs, and to play Apple Music songs.</string>
 	<key>UIApplicationSceneManifest</key>
@@ -42,8 +40,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

@@ -43,12 +43,16 @@ struct ConnectAccountButton: View {
             set: { if !$0 { error = nil } }
         ), presenting: error) { error in
             // Library access that was turned off can only be turned back on in the Settings app.
+            #if os(iOS)
             if error == .appleMusicAccessDenied, let settingsURL = URL(string: UIApplication.openSettingsURLString) {
                 Button("Open Settings") { openURL(settingsURL) }
                 Button("Cancel", role: .cancel) {}
             } else {
                 Button("OK", role: .cancel) {}
             }
+            #else
+            Button("OK", role: .cancel) {}
+            #endif
         } message: { error in
             Text(error.message)
         }

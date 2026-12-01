@@ -114,11 +114,18 @@ struct HomeView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
+                    #if os(iOS)
                     Button("Settings", systemImage: "gearshape") {
                         router.isAccountPresented = true
                     }
                     // Black (white in dark mode) rather than the app color.
                     .tint(Palette.textPrimary)
+                    #else
+                    // The Mac opens its standard Settings window (also ⌘,).
+                    SettingsLink {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                    #endif
                 }
             }
             .navigationDestination(for: Playlist.self) { playlist in
