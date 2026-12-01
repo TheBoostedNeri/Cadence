@@ -95,6 +95,17 @@ struct HomeView: View {
             // it, redrawing over the top of the artwork mid-pull. The artwork needs no fade.
             .scrollEdgeEffectHidden(showsHero, for: .top)
             .toolbar {
+                #if os(macOS)
+                // The window's toolbar shows the title already, and would draw an empty glass
+                // button around a faded-out item, so the spinner is only there while it spins.
+                if isRefreshing {
+                    ToolbarItem(placement: .principal) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel("Refreshing")
+                    }
+                }
+                #else
                 if showsHero {
                     // The refresh spinner shows in the bar, above the hero's artwork. Always in
                     // the bar and only faded in, as adding an item mid-pull re-lays out the whole
@@ -113,6 +124,7 @@ struct HomeView: View {
                         }
                     }
                 }
+                #endif
                 ToolbarItem(placement: .primaryAction) {
                     #if os(iOS)
                     Button("Settings", systemImage: "gearshape") {
