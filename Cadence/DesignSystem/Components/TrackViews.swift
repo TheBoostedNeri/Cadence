@@ -304,10 +304,6 @@ struct TrackMenuButton: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
-        #if os(macOS)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        #endif
         .accessibilityLabel("More")
     }
 }

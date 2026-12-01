@@ -6,6 +6,11 @@ struct AppCommands: Commands {
     let router: AppRouter
 
     var body: some Commands {
+        // ⌘, opens Settings, as in any Mac app, and on iPad with a keyboard.
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { router.isAccountPresented = true }
+                .keyboardShortcut(",")
+        }
         CommandMenu("Playback") {
             // Text fields still get the space bar while someone is typing.
             Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }
@@ -14,6 +19,16 @@ struct AppCommands: Commands {
                 .keyboardShortcut(.rightArrow)
             Button("Previous Song") { player.previous() }
                 .keyboardShortcut(.leftArrow)
+            #if targetEnvironment(macCatalyst)
+            // Cadence's own volume, like Music's on the Mac.
+            Divider()
+            Button("Increase Volume") { player.setVolume(player.volume + PlaybackPolicy.volumeStep) }
+                .keyboardShortcut(.upArrow)
+                .disabled(!player.supportsAppVolume)
+            Button("Decrease Volume") { player.setVolume(player.volume - PlaybackPolicy.volumeStep) }
+                .keyboardShortcut(.downArrow)
+                .disabled(!player.supportsAppVolume)
+            #endif
             Divider()
             Button(player.isShuffled ? "Turn Off Shuffle" : "Shuffle") { player.toggleShuffle() }
                 .disabled(!player.supportsShuffleAndRepeat)

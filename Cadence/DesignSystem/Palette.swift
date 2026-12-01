@@ -1,9 +1,5 @@
 import SwiftUI
-#if os(iOS)
 import UIKit
-#else
-import AppKit
-#endif
 
 /// Semantic colors. Every token resolves separately for light and dark appearance.
 enum Palette {
@@ -15,7 +11,6 @@ enum Palette {
     static let textPrimary = Color.primary
     static let textSecondary = Color.secondary
     static let backgroundTop = Color(light: 0xF3F0FF, dark: 0x17132B)
-    #if os(iOS)
     static let backgroundBottom = Color(uiColor: .systemBackground)
     static let surface = Color(uiColor: .systemBackground)
     static let artworkPlaceholder = Color(uiColor: .tertiarySystemFill)
@@ -23,13 +18,6 @@ enum Palette {
     static let cardFill = Color(uiColor: .tertiarySystemFill)
     /// Controls with nothing to act on, like the mini player's buttons with nothing playing.
     static let textDisabled = Color(uiColor: .tertiaryLabel)
-    #else
-    static let backgroundBottom = Color(nsColor: .windowBackgroundColor)
-    static let surface = Color(nsColor: .windowBackgroundColor)
-    static let artworkPlaceholder = Color(nsColor: .tertiarySystemFill)
-    static let cardFill = Color(nsColor: .tertiarySystemFill)
-    static let textDisabled = Color(nsColor: .tertiaryLabelColor)
-    #endif
     static let playerBackground = Color.black
     static let onPlayer = Color.white
     static let scrim = Color.black.opacity(Opacity.scrim)
@@ -120,7 +108,6 @@ final class AppearanceSettings {
     /// confirms an icon change with its own alert, so this only runs when the person picks.
     func choose(_ accent: AppAccent) {
         self.accent = accent
-        #if os(iOS)
         let application = UIApplication.shared
         guard application.supportsAlternateIcons, application.alternateIconName != accent.iconName else { return }
         Task {
@@ -128,30 +115,19 @@ final class AppearanceSettings {
             // there's nothing worth interrupting for.
             try? await application.setAlternateIconName(accent.iconName)
         }
-        #endif
     }
 }
 
 extension Color {
     /// A color that switches between two sRGB hex values based on the current appearance.
     init(light: UInt32, dark: UInt32) {
-        #if os(iOS)
         self.init(uiColor: UIColor { traits in
             UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
         })
-        #else
-        self.init(nsColor: NSColor(name: nil) { appearance in
-            NSColor(hex: appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light)
-        })
-        #endif
     }
 }
 
-#if os(iOS)
 private typealias PlatformColor = UIColor
-#else
-private typealias PlatformColor = NSColor
-#endif
 
 private extension PlatformColor {
     convenience init(hex: UInt32) {

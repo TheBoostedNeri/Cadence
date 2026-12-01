@@ -5,9 +5,7 @@ struct AccountView: View {
     @Environment(YouTubeAPIClient.self) private var api
     @Environment(LibraryStore.self) private var library
     @Environment(ServiceHub.self) private var hub
-    #if os(iOS)
     @Environment(AppleMusicCatalog.self) private var appleMusic
-    #endif
     @Environment(\.dismiss) private var dismiss
     @AppStorage(StorageKey.hasCompletedOnboarding) private var hasCompletedOnboarding = true
     @AppStorage(StorageKey.wordByWordLyrics) private var isWordSweepEnabled = false
@@ -22,11 +20,7 @@ struct AccountView: View {
                 switch hub.current {
                 case .youtube, .spotify: accountSection
                 case .appleMusic:
-                    #if os(iOS)
                     appleMusicSection
-                    #else
-                    accountSection
-                    #endif
                 }
                 experimentalSection
                 if hub.current == .youtube {
@@ -38,15 +32,12 @@ struct AccountView: View {
             .formStyle(.grouped)
             .navigationTitle("Settings")
             .navigationTitleStyle(.inline)
-            #if os(iOS)
-            // On the Mac, Settings is its own window with a close button.
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
             .task { appleMusic.refreshAuthorization() }
-            #endif
             .task(id: auth.isSignedIn) { await loadProfile() }
             .confirmationDialog(
                 "Disconnect your YouTube account?",
@@ -93,7 +84,6 @@ struct AccountView: View {
         }
     }
 
-    #if os(iOS)
     private var appleMusicSection: some View {
         Section {
             if appleMusic.isConnected {
@@ -114,7 +104,6 @@ struct AccountView: View {
             Text("Playing songs needs an Apple Music subscription on this iPhone. Apple Music can't play in the Simulator.")
         }
     }
-    #endif
 
     private var accountSection: some View {
         Section {

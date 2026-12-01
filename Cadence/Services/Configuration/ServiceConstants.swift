@@ -138,6 +138,8 @@ nonisolated enum PlaybackPolicy {
     static let backgroundPauseWindow: TimeInterval = 3
     static let upNextPreviewLimit = 20
     static let fullVolume: Double = 1
+    /// How far ⌘↑ and ⌘↓ move Cadence's own volume on the Mac.
+    static let volumeStep: Double = 0.1
     /// Songs Autoplay adds at a time.
     static let autoplayBatchSize = 10
     /// Autoplay plays this many similar songs by other artists for each one by the same artist.

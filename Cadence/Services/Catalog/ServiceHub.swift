@@ -8,26 +8,16 @@ final class ServiceHub {
     private(set) var current: MusicService
 
     @ObservationIgnored let youtube: YouTubeAPIClient
-    #if os(iOS)
     @ObservationIgnored let appleMusic: AppleMusicCatalog
-    #endif
     @ObservationIgnored var onServiceChanged: (() -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
 
-    #if os(iOS)
     init(youtube: YouTubeAPIClient, appleMusic: AppleMusicCatalog, defaults: UserDefaults = .standard) {
         self.youtube = youtube
         self.appleMusic = appleMusic
         self.defaults = defaults
         current = Self.storedService(in: defaults)
     }
-    #else
-    init(youtube: YouTubeAPIClient, defaults: UserDefaults = .standard) {
-        self.youtube = youtube
-        self.defaults = defaults
-        current = Self.storedService(in: defaults)
-    }
-    #endif
 
     private static func storedService(in defaults: UserDefaults) -> MusicService {
         let stored = defaults.string(forKey: StorageKey.musicService).flatMap(MusicService.init(rawValue:))
@@ -38,11 +28,7 @@ final class ServiceHub {
         switch current {
         case .youtube, .spotify: youtube
         case .appleMusic:
-            #if os(iOS)
             appleMusic
-            #else
-            youtube
-            #endif
         }
     }
 

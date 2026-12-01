@@ -1,5 +1,4 @@
 // iPhone and iPad only: macOS has no MPVolumeView, and Mac volume lives in the menu bar and keyboard.
-#if os(iOS)
 import MediaPlayer
 import SwiftUI
 
@@ -41,4 +40,3 @@ private final class CenteredVolumeView: MPVolumeView {
         return rect
     }
 }
-#endif

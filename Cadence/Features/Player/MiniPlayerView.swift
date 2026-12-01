@@ -1,5 +1,3 @@
-// iPhone and iPad only: the Mac's player is in the window toolbar (see `MacPlayerToolbar`).
-#if os(iOS)
 import SwiftUI
 
 /// The mini player in the tab bar's bottom accessory, like Apple Music's. With nothing to play it
@@ -8,6 +6,7 @@ import SwiftUI
 struct MiniPlayerView: View {
     @Environment(PlayerController.self) private var player
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @Environment(\.isWideLayout) private var isWideLayout
 
     private var isExpanded: Bool { placement == .expanded }
 
@@ -40,6 +39,13 @@ struct MiniPlayerView: View {
 
     private func controls(hasTrack: Bool) -> some View {
         HStack(spacing: Spacing.none) {
+            // On iPad and the Mac, where the bar is wide; iPhone keeps just Play and Next,
+            // like Apple Music.
+            if isExpanded && isWideLayout {
+                MiniPlayerButton("Previous", systemImage: "backward.fill", isEnabled: player.hasPrevious) {
+                    player.previous()
+                }
+            }
             MiniPlayerButton(
                 player.isPlaying ? "Pause" : "Play",
                 systemImage: player.isPlaying ? "pause.fill" : "play.fill",
@@ -90,4 +96,3 @@ private struct MiniPlayerButton: View {
         .pointerHover(.highlight)
     }
 }
-#endif

@@ -28,12 +28,6 @@ struct MainTabView: View {
     @Environment(LibraryStore.self) private var library
     @Namespace private var nowPlayingTransition
 
-    #if os(macOS)
-    /// Mac windows show Now Playing in a panel beside the app instead of covering it, so people
-    /// can keep browsing while it plays (and YouTube's video stays visible). iPhone and iPad
-    /// cover the app with it, as Apple Music does.
-    private var isPanelOpen: Bool { player.isNowPlayingPresented }
-    #endif
 
     var body: some View {
         @Bindable var router = router
@@ -41,20 +35,25 @@ struct MainTabView: View {
         windowContent
         // The Mac's sidebar lists every playlist by name, so they load with the window.
         // Elsewhere they wait for the Playlists tab.
-        #if os(macOS)
-        .task(id: SidebarLibrary(service: hub.current, isConnected: hub.catalog.isConnected, hasSidebar: isWideLayout)) {
-            if isWideLayout && hub.catalog.isConnected && library.playlists.value == nil {
-                await library.loadPlaylists()
-            }
-        }
-        #endif
         .onChange(of: library.playlists.value?.map(\.id)) { _, ids in
             // A deleted playlist, or one from another service, can't stay selected.
             if case .playlist(let id) = router.selectedTab, ids?.contains(id) != true {
                 router.selectedTab = .playlists
             }
         }
-        #if os(iOS)
+        #if targetEnvironment(macCatalyst)
+        // On the Mac a full-screen cover stops short of the strip behind the window buttons,
+        // and its content loses the app's environment. Now Playing slides up over the whole
+        // window instead, as the cover does on iPad.
+        .overlay {
+            if player.isNowPlayingPresented {
+                NowPlayingView()
+                    .background(Palette.playerBackground.ignoresSafeArea())
+                    .transition(.move(edge: .bottom))
+            }
+        }
+        .animation(Motion.cover, value: player.isNowPlayingPresented)
+        #else
         // Full screen, status bar included, like Apple Music. The zoom from the mini player also
         // gives it the swipe down to close.
         .fullScreenCover(
@@ -67,12 +66,9 @@ struct MainTabView: View {
                 .navigationTransition(.zoom(sourceID: NowPlayingTransition.sourceID, in: nowPlayingTransition))
         }
         #endif
-        #if os(iOS)
-        // The Mac shows Settings in its own window instead.
         .sheet(isPresented: $router.isAccountPresented) {
             AccountView()
         }
-        #endif
         .addToPlaylistSheet(isActive: !player.isNowPlayingPresented)
         .background(alignment: .bottomLeading) {
             // The YouTube player lives here whenever Now Playing isn't showing a music video:
@@ -87,14 +83,10 @@ struct MainTabView: View {
                     .accessibilityHidden(true)
             }
         }
-        #if os(iOS)
-        // On the Mac, watching the paths here stops every tab but the one shown at launch from
-        // opening pages (a SwiftUI quirk), and Now Playing is always the panel there anyway.
         .onChange(of: router.paths) {
             // "Go to Album" and "Go to Artist" open in the tab, so the full-screen player makes way.
             player.isNowPlayingPresented = false
         }
-        #endif
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active: player.handleAppDidBecomeActive()
@@ -110,30 +102,13 @@ struct MainTabView: View {
     /// to grow the window as it opens, and near a screen edge gives up partway, shoving the sidebar
     /// sideways until the animation ends. The column just narrows the content beside it.
     @ViewBuilder private var windowContent: some View {
-        #if os(macOS)
-        HStack(spacing: Spacing.none) {
-            tabs
-            if isPanelOpen {
-                NowPlayingView(presentation: .sidePanel)
-                    .frame(width: Layout.nowPlayingPanelWidth)
-                    .transition(.move(edge: .trailing))
-            }
-        }
-        .animation(Motion.standard, value: isPanelOpen)
-        #else
         tabs
-        #endif
     }
 
     @ViewBuilder private var tabs: some View {
-        #if os(iOS)
         phoneAndPadTabs
-        #else
-        macTabs
-        #endif
     }
 
-    #if os(iOS)
     private var phoneAndPadTabs: some View {
         @Bindable var router = router
 
@@ -158,63 +133,11 @@ struct MainTabView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .miniPlayerAccessory(transition: nowPlayingTransition)
     }
-    #else
-    /// Apple Music's sidebar: search at the top, then the service, the library, and every
-    /// playlist by name. Each page gets the floating player bar, so it covers the content and
-    /// not the sidebar.
-    private var macTabs: some View {
-        @Bindable var router = router
-        let playlists = sidebarPlaylists
-
-        return TabView(selection: $router.selectedTab) {
-            Tab(value: AppTab.search, role: .search) {
-                SearchView()
-                    .macPlayerBar()
-            }
-            TabSection(hub.current.name) {
-                Tab("Home", systemImage: "house", value: AppTab.home) {
-                    HomeView()
-                        .macPlayerBar()
-                }
-                Tab("Discover", systemImage: "square.grid.2x2", value: AppTab.discover) {
-                    DiscoverView()
-                        .macPlayerBar()
-                }
-            }
-            TabSection("Library") {
-                Tab("Recently Played", systemImage: "clock", value: AppTab.recents) {
-                    RecentsView()
-                        .macPlayerBar()
-                }
-            }
-            TabSection("Playlists") {
-                Tab("All Playlists", systemImage: "square.grid.2x2", value: AppTab.playlists) {
-                    PlaylistsView()
-                        .macPlayerBar()
-                }
-                ForEach(playlists) { playlist in
-                    Tab(playlist.title, systemImage: "music.note.list", value: AppTab.playlist(playlist.id)) {
-                        SidebarPlaylistView(playlist: playlist)
-                            .macPlayerBar()
-                    }
-                }
-            }
-        }
-        .tabViewStyle(.sidebarAdaptable)
-    }
-    #endif
 
     /// The playlists listed by name in the sidebar.
     private var sidebarPlaylists: [Playlist] {
         hub.catalog.isConnected ? library.playlists.value ?? [] : []
     }
-}
-
-/// What the sidebar's playlists depend on.
-private struct SidebarLibrary: Hashable {
-    let service: MusicService
-    let isConnected: Bool
-    let hasSidebar: Bool
 }
 
 /// A playlist picked in the sidebar, with its own navigation stack.
@@ -234,7 +157,6 @@ private enum NowPlayingTransition {
     static let sourceID = "now-playing"
 }
 
-#if os(iOS)
 private extension View {
     /// The mini player in the tab bar's bottom accessory.
     func miniPlayerAccessory(transition: Namespace.ID) -> some View {
@@ -244,7 +166,6 @@ private extension View {
         }
     }
 }
-#endif
 
 #Preview {
     RootView()
