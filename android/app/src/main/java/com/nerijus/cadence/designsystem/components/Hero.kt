@@ -48,21 +48,27 @@ import com.nerijus.cadence.designsystem.Radius
  * A hero header: the artwork edge to edge, sharp at the top and blurring progressively toward
  * the bottom, where `content` (a greeting, an artist's name) sits on a darkening. The page below
  * goes in a `HeroSheet`, which rises over the hero's bottom edge, so keep `content` clear of the
- * bottom by `Layout.heroSheetOverlap`.
+ * bottom by `Layout.heroSheetOverlap`. `scrolledPx` is how far the hero has scrolled up; the
+ * artwork holds back by `parallaxRate` of it, so the sheet slides up over the artwork.
  */
 @Composable
 fun Hero(
     artworkUrl: String?,
     height: Dp,
     modifier: Modifier = Modifier,
+    scrolledPx: () -> Float = { 0f },
+    parallaxRate: Float = 0f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier.fillMaxWidth().height(height)) {
-        ProgressivelyBlurredArtwork(artworkUrl, Modifier.matchParentSize())
+        // Read while drawing, so scrolling moves the artwork without recomposing the hero.
+        val parallax = Modifier.graphicsLayer { translationY = scrolledPx().coerceAtLeast(0f) * parallaxRate }
+        ProgressivelyBlurredArtwork(artworkUrl, Modifier.matchParentSize().then(parallax))
         // Darkest behind the text, then easing off toward the sheet's edge.
         Box(
             Modifier
                 .matchParentSize()
+                .then(parallax)
                 .background(
                     Brush.verticalGradient(
                         Layout.heroSharpFadeStart to Color.Transparent,

@@ -202,7 +202,13 @@ private fun HeroPage(
             // Ends clear of the floating mini player and tab bar.
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomBarSpace.current)) {
                 item {
-                    Hero(hero?.tracks?.firstOrNull()?.let { it.largeArtworkUrl ?: it.artworkUrl }, heroHeight) {
+                    Hero(
+                        hero?.tracks?.firstOrNull()?.let { it.largeArtworkUrl ?: it.artworkUrl },
+                        heroHeight,
+                        // The hero is the first item, so its offset is how far it has scrolled.
+                        scrolledPx = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 0f },
+                        parallaxRate = Layout.heroParallaxRate,
+                    ) {
                         HeroInfo(
                             greeting = greeting(firstName),
                             eyebrow = hero?.eyebrow,

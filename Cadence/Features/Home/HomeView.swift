@@ -86,14 +86,22 @@ struct HomeView: View {
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: pullRefreshes)
             .background { Palette.backgroundGradient.ignoresSafeArea() }
+            #if os(macOS)
+            // No bar over the hero: the artwork runs up to the window's top edge, and the title
+            // and the toolbar's background come back once the hero scrolls away.
+            .navigationTitle(isOverHero ? "" : "Home")
+            .toolbarBackgroundVisibility(isOverHero ? .hidden : .automatic, for: .windowToolbar)
+            .scrollEdgeEffectHidden(isOverHero, for: .top)
+            #else
             // Fixed, so the bar isn't rebuilt as the hero scrolls past: with the hero, the
             // principal item below draws the title and fades it in instead.
             .navigationTitle("Home")
             .navigationTitleStyle(showsHero ? .inline : .large)
-            .catalogPageDestinations()
             // The soft fade under the navigation bar switches on and off as the hero moves past
             // it, redrawing over the top of the artwork mid-pull. The artwork needs no fade.
             .scrollEdgeEffectHidden(showsHero, for: .top)
+            #endif
+            .catalogPageDestinations()
             .toolbar {
                 #if os(macOS)
                 // The window's toolbar shows the title already, and would draw an empty glass
@@ -206,6 +214,9 @@ struct HomeView: View {
     }
 
     private var showsHero: Bool { hero != nil || isHeroPending }
+
+    /// Whether the hero is under the window's toolbar, which then draws no bar.
+    private var isOverHero: Bool { showsHero && !isPastHero }
 
     /// As tall as the page is wide, but never more than about half of it.
     private var heroHeight: CGFloat {
@@ -596,7 +607,8 @@ struct HomeView: View {
 
 /// The top of Home, like an artist's header: the featured song's artwork edge to edge, fading
 /// into a blurred, saturated copy of itself that glows down into the page. The greeting sits
-/// over it, with the song on a pane of glass. Pulling down stretches the artwork.
+/// over it, with the song on a pane of glass. Pulling down stretches the artwork; scrolling
+/// down, the artwork lags behind so the page's sheet slides up over it.
 private struct HomeHero: View {
     let greeting: String
     let eyebrow: LocalizedStringKey?
@@ -622,7 +634,12 @@ private struct HomeHero: View {
                 let scrolled = max(0, -proxy.frame(in: .scrollView).minY)
                 return content.opacity(1 - min(1, scrolled / max(proxy.size.height / 2, 1)))
             }
-            .heroArtwork(url: artworkURL, height: height, placeholderSymbol: "music.note.house")
+            .heroArtwork(
+                url: artworkURL,
+                height: height,
+                placeholderSymbol: "music.note.house",
+                parallaxRate: Layout.heroParallaxRate
+            )
     }
 
     private var info: some View {

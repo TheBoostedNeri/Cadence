@@ -24,7 +24,8 @@ extension View {
 /// buttons grey out and the middle shows a music note.
 ///
 /// It fits whatever width the window leaves it rather than pushing the window wider: as it
-/// narrows, the song display shrinks, then Shuffle and Repeat step aside.
+/// narrows, the song display shrinks, then Shuffle and Repeat step aside, then the song's
+/// title and progress, leaving its artwork.
 private struct MacPlayerBar: View {
     @Environment(PlayerController.self) private var player
     @AppStorage(StorageKey.sidePanelMode) private var panelMode = SidePanelMode.upNext
@@ -57,6 +58,12 @@ private struct MacPlayerBar: View {
         return min(Layout.macDisplayWidth, max(ArtworkSize.playerBar + Spacing.medium, available))
     }
 
+    /// Whether the display has room for the title and progress beside the artwork; squeezed
+    /// any narrower, they'd shrink to a "…" and a stub of a bar.
+    private var showsSongDetails: Bool {
+        displayWidth - ArtworkSize.playerBar - Spacing.medium >= Layout.macDisplayTextMinWidth
+    }
+
     /// The sides take whatever the display doesn't, so the buttons sit at the ends of the capsule.
     private var sideWidth: CGFloat {
         max(minimumSideWidth, (width - Self.chrome - displayWidth) / 2)
@@ -66,7 +73,7 @@ private struct MacPlayerBar: View {
         HStack(spacing: Spacing.large) {
             playbackButtons
                 .frame(width: sideWidth, alignment: .leading)
-            NowPlayingDisplay()
+            NowPlayingDisplay(showsDetails: showsSongDetails)
                 .frame(width: displayWidth)
             panelButtons
                 .frame(width: sideWidth, alignment: .trailing)
@@ -207,9 +214,13 @@ private struct BarButton: View {
 
 /// The song playing: artwork, title, "Artist — Album" and a thin progress bar that shows the
 /// times while the pointer is over it. Clicking the artwork shows or hides the panel with the
-/// video. With nothing playing, a music note stands in.
+/// video. With nothing playing, a music note stands in. Without `showsDetails`, only the
+/// artwork shows, centered.
 private struct NowPlayingDisplay: View {
     @Environment(PlayerController.self) private var player
+    let showsDetails: Bool
+
+    private var isCentered: Bool { player.currentTrack == nil || !showsDetails }
 
     var body: some View {
         Group {
@@ -224,19 +235,21 @@ private struct NowPlayingDisplay: View {
                     .help(player.isNowPlayingPresented ? "Hide Player" : "Show Player")
                     .accessibilityLabel(player.isNowPlayingPresented ? "Hide Player" : "Show Player")
 
-                    VStack(alignment: .leading, spacing: Spacing.none) {
-                        Text(track.title)
-                            .font(Typography.displayTitle)
-                        Text(subtitle(for: track))
-                            .font(Typography.displaySubtitle)
-                            .foregroundStyle(Palette.textSecondary)
-                        DisplayProgressBar(
-                            position: player.currentTime,
-                            duration: player.duration,
-                            onSeek: player.seek(to:)
-                        )
+                    if showsDetails {
+                        VStack(alignment: .leading, spacing: Spacing.none) {
+                            Text(track.title)
+                                .font(Typography.displayTitle)
+                            Text(subtitle(for: track))
+                                .font(Typography.displaySubtitle)
+                                .foregroundStyle(Palette.textSecondary)
+                            DisplayProgressBar(
+                                position: player.currentTime,
+                                duration: player.duration,
+                                onSeek: player.seek(to:)
+                            )
+                        }
+                        .lineLimit(1)
                     }
-                    .lineLimit(1)
                 }
             } else {
                 Image(systemName: "music.note")
@@ -245,8 +258,9 @@ private struct NowPlayingDisplay: View {
                     .accessibilityLabel("Not Playing")
             }
         }
-        // The bar sets the width; the text truncates to fit. The music note sits in the middle.
-        .frame(maxWidth: .infinity, alignment: player.currentTrack == nil ? .center : .leading)
+        // The bar sets the width; the text truncates to fit. The music note, or the artwork on
+        // its own, sits in the middle.
+        .frame(maxWidth: .infinity, alignment: isCentered ? .center : .leading)
         .clipped()
     }
 

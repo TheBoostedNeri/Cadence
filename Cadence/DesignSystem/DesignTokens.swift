@@ -106,6 +106,9 @@ enum Layout {
     /// How far the page's sheet rises over the bottom of a hero: its corner radius, so the
     /// corners curve over the artwork.
     static let heroSheetOverlap: CGFloat = Radius.xLarge
+    /// How much a parallax hero's artwork holds back as the page scrolls: at 0.5 it moves at
+    /// half the page's speed, so the sheet below slides up over it.
+    static let heroParallaxRate: CGFloat = 0.5
     /// How far Home is pulled down before it refreshes, about where the system's own does.
     static let pullToRefreshDistance: CGFloat = 110
     /// How far a hero's blurred backdrop reaches above it: more than any pull-down, refresh
@@ -149,6 +152,9 @@ enum Layout {
     /// Shuffle and Repeat step aside before it gets narrower than the minimum.
     static let macDisplayWidth: CGFloat = 400
     static let macDisplayMinWidth: CGFloat = 200
+    /// The least room the Mac player bar's song title and progress get; narrower, only the
+    /// artwork shows.
+    static let macDisplayTextMinWidth: CGFloat = 120
     static let displayProgressHeight: CGFloat = 3
     /// The progress bar is thin, but takes clicks a little above and below it.
     static let displayProgressHitHeight: CGFloat = 8
