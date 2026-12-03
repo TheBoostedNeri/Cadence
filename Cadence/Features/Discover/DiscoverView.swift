@@ -30,9 +30,11 @@ struct DiscoverView: View {
             .catalogPageDestinations()
             .navigationDestination(for: MusicGenre.self) { genre in
                 GenreView(genre: genre)
+                    .pushedPage()
             }
             .navigationDestination(isPresented: $isShowingChart) {
                 TrendingChartView(tracks: chart.value ?? [])
+                    .pushedPage()
             }
             .refreshable { await loadChart() }
             .task(id: hub.current) {

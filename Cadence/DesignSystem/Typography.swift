@@ -16,6 +16,12 @@ enum Typography {
     static let miniPlayerTitle = Font.subheadline.weight(.semibold)
     static let miniPlayerSubtitle = Font.caption
     static let miniPlayerControl = Font.title3
+    /// The Mac player bar: Play stands out, Shuffle and Repeat recede.
+    static let barPrimaryControl = Font.title
+    static let barControl = Font.title2
+    static let barSecondaryControl = Font.body
+    static let displayTitle = Font.headline
+    static let displaySubtitle = Font.subheadline
     static let transportPrimary = Font.system(size: IconSize.transportPrimary)
     static let transportSecondary = Font.system(size: IconSize.transportSecondary)
     /// Now Playing's song and artist, like Apple Music's.

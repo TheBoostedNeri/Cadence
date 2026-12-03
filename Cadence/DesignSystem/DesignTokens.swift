@@ -35,6 +35,8 @@ enum IconSize {
 /// Square artwork sizes.
 enum ArtworkSize {
     static let mini: CGFloat = 32
+    /// The song's artwork in the Mac player bar.
+    static let playerBar: CGFloat = 40
     static let row: CGFloat = 52
     static let card: CGFloat = 156
     /// Cards in regular-width windows, like iPad, where people view the screen from further away.
@@ -104,6 +106,9 @@ enum Layout {
     /// How far the page's sheet rises over the bottom of a hero: its corner radius, so the
     /// corners curve over the artwork.
     static let heroSheetOverlap: CGFloat = Radius.xLarge
+    /// How much a parallax hero's artwork holds back as the page scrolls: at 0.5 it moves at
+    /// half the page's speed, so the sheet below slides up over it.
+    static let heroParallaxRate: CGFloat = 0.5
     /// How far Home is pulled down before it refreshes, about where the system's own does.
     static let pullToRefreshDistance: CGFloat = 110
     /// How far a hero's blurred backdrop reaches above it: more than any pull-down, refresh
@@ -122,6 +127,8 @@ enum Layout {
     static let carouselPeek: CGFloat = 32
     /// Song columns in regular-width windows, where several fit side by side.
     static let wideSongColumnWidth: CGFloat = 360
+    /// The Now Playing panel beside the app on the Mac.
+    static let nowPlayingPanelWidth: CGFloat = 380
     /// Wide full-screen Now Playing's column of artwork and controls: alone in the middle, or
     /// beside the lyrics or Up Next, as on iPad's Apple Music.
     static let nowPlayingSoloColumnWidth: CGFloat = 560
@@ -132,10 +139,26 @@ enum Layout {
     /// the narrowest panel and the margins either side.
     static let nowPlayingWideMinWidth: CGFloat =
         nowPlayingSideColumnWidth + Spacing.xxxLarge + nowPlayingSidePanelMinWidth + Spacing.xxLarge * 2
-    /// The Mac window at its smallest still fits the sidebar beside the page, and Now Playing's
-    /// artwork beside its lyrics or Up Next.
+    /// The Mac window fits the sidebar, the player bar at its narrowest and the Now Playing panel.
     static let macWindowMinWidth: CGFloat = 1_040
     static let macWindowMinHeight: CGFloat = 640
+    static let macWindowDefaultWidth: CGFloat = 1_280
+    static let macWindowDefaultHeight: CGFloat = 820
+    static let macSettingsWidth: CGFloat = 520
+    static let macSettingsHeight: CGFloat = 640
+    /// The Mac's floating player bar, like Apple Music's.
+    static let macPlayerBarHeight: CGFloat = 56
+    /// The song in the middle of the Mac player bar, at most; it narrows with the window, and
+    /// Shuffle and Repeat step aside before it gets narrower than the minimum.
+    static let macDisplayWidth: CGFloat = 400
+    static let macDisplayMinWidth: CGFloat = 200
+    /// The least room the Mac player bar's song title and progress get; narrower, only the
+    /// artwork shows.
+    static let macDisplayTextMinWidth: CGFloat = 120
+    static let displayProgressHeight: CGFloat = 3
+    /// The progress bar is thin, but takes clicks a little above and below it.
+    static let displayProgressHitHeight: CGFloat = 8
+    static let macVolumeSliderWidth: CGFloat = 96
     static let buttonMaxWidth: CGFloat = 320
     static let stateMinimumHeight: CGFloat = 320
     static let placeholderSymbolScale: CGFloat = 0.4
@@ -216,6 +239,27 @@ enum LyricMotion {
     static let sweepEdgeGlyphs: Double = 3
 }
 
+/// Now Playing's background, like Apple Music's: the artwork's colors drifting slowly behind
+/// the blur while music plays, rather than reacting to the sound.
+enum LivingBackdrop {
+    /// Zoomed in past the screen's edges, so the drifting layers never show a corner.
+    static let baseScale: CGFloat = 1.6
+    /// One full turn of the back layer, and of the front layer the other way.
+    static let backTurn: TimeInterval = 90
+    static let frontTurn: TimeInterval = 70
+    /// How far the front layer wanders from the center, as a share of the size, and how long
+    /// one loop of its wandering takes.
+    static let wander: CGFloat = 0.12
+    static let wanderPeriod: TimeInterval = 40
+    /// The front layer, a mirrored copy of the artwork, lets the back one show through.
+    static let frontOpacity: Double = 0.65
+    /// A slow breath: the whole background swells this much and back.
+    static let breath: CGFloat = 0.04
+    static let breathPeriod: TimeInterval = 9
+    /// Redrawn up to this often: the motion is slow, and the blur is costly to redraw.
+    static let frameInterval: TimeInterval = 1.0 / 30
+}
+
 /// Color treatments applied to images.
 enum ColorAdjustment {
     /// Now Playing's background deepens the artwork's colors, like Apple Music.
@@ -238,8 +282,6 @@ enum BlurRadius {
 enum Motion {
     static let standard: Animation = .spring(duration: 0.4, bounce: 0.15)
     static let quick: Animation = .easeOut(duration: 0.2)
-    /// Now Playing sliding up over the Mac window, like an iPad full-screen cover.
-    static let cover: Animation = .spring(duration: 0.5, bounce: 0)
     /// The lyrics glide to the next line on a soft, slightly longer spring.
     static let lyricFollow: Animation = .spring(duration: 0.6, bounce: 0.12)
     /// How long a success checkmark stays visible before a sheet closes.

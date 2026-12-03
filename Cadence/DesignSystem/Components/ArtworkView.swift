@@ -56,15 +56,33 @@ extension View {
     /// A hero header's artwork behind this view, as on Home and an artist's page: edge to edge,
     /// fading into a blurred, saturated copy of itself. The artwork runs under the side safe
     /// areas, such as a folding display's vertical bar, while this view's content stays inside
-    /// them. Pulling down stretches the artwork.
+    /// them; on the Mac it fills the page beside the sidebar and is mirrored under it. Pulling down stretches the artwork. With a `parallaxRate`, scrolling down holds the
+    /// artwork back by that fraction of the distance, so the sheet slides up over it.
     ///
     /// Put it on a view `height` tall at the top of a scroll view that ignores the top safe
     /// area, with the rest of the page below it in a `heroSheet()`. Keep its content
     /// `Layout.heroSheetOverlap` clear of the bottom, which the sheet covers.
-    func heroArtwork(url: URL?, height: CGFloat, placeholderSymbol: String = "music.note") -> some View {
+    func heroArtwork(
+        url: URL?,
+        height: CGFloat,
+        placeholderSymbol: String = "music.note",
+        parallaxRate: CGFloat = 0
+    ) -> some View {
         background(alignment: .top) {
             HeroArtwork(url: url, height: height, placeholderSymbol: placeholderSymbol)
+                // Only while scrolling down; a pull keeps the stretch's own movement.
+                .visualEffect { content, proxy in
+                    let scrolled = max(0, -proxy.frame(in: .scrollView).minY)
+                    return content.offset(y: scrolled * parallaxRate)
+                }
+                .allowsHitTesting(false)
+                #if os(macOS)
+                // Fills the page beside the sidebar, so it's centered there; under the sidebar
+                // the system extends it as a mirrored, blurred copy.
+                .backgroundExtensionEffect()
+                #else
                 .ignoresSafeArea(.container, edges: .horizontal)
+                #endif
         }
     }
 

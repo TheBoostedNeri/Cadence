@@ -39,8 +39,9 @@ final class YouTubeAPIClient {
         return response.items.map(\.track)
     }
 
-    /// Embeddable music videos matching `query`, plain songs ahead of their music videos.
-    /// Costs ~101 quota units, so only call on submit.
+    /// Embeddable music videos matching `query`: the artists' official song uploads first, then
+    /// the rest with plain songs ahead of their music videos. A search that asks for a video
+    /// keeps YouTube's order. Costs ~101 quota units, so only call on submit.
     func search(_ query: String) async throws -> [Track] {
         // A search costs the same at any size, and a full page of details is still 1 unit, so
         // fetch extra results to find plain uploads YouTube ranks below the music video.
@@ -53,7 +54,9 @@ final class YouTubeAPIClient {
             "maxResults": String(YouTubeAPILimits.maxPageSize),
         ])
         let results = try await videoDetails(ids: response.items.compactMap(\.id.videoId))
-        let ranked = VideoTitle.asksForVideo(query) ? results : Self.preferringPlainSongs(results)
+        let ranked = VideoTitle.asksForVideo(query)
+            ? results
+            : SearchRanking.officialUploadsFirst(Self.preferringPlainSongs(results), isOfficialUpload: \.isOfficialSongUpload)
         return ranked.prefix(YouTubeAPILimits.pageSize).map(\.track)
     }
 

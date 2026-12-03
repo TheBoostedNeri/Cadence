@@ -265,6 +265,9 @@ object Layout {
     /** How far the page's sheet rises over the bottom of a hero: its corner radius, so the
      *  corners curve over the artwork. */
     val heroSheetOverlap: Dp = Radius.xLarge
+    /** How much a parallax hero's artwork holds back as the page scrolls: at 0.5 it moves at
+     *  half the page's speed, so the sheet below slides up over it. */
+    const val heroParallaxRate = 0.5f
     /** Home's playlist shortcuts: as many across as fit at this width. */
     val quickTileMinWidth = 160.dp
     /** The play symbol on Home's hero and featured card, with no circle behind it. */

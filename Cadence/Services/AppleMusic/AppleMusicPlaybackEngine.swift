@@ -1,4 +1,5 @@
 import Foundation
+#if os(iOS)
 import MediaPlayer
 
 /// Plays Apple Music catalog songs through the system's application queue player.
@@ -169,3 +170,27 @@ final class AppleMusicPlaybackEngine {
         progressTimer = nil
     }
 }
+#else
+/// macOS has no MediaPlayer queue player, and the Mac app never queues Apple Music songs, so
+/// this stand-in only keeps `PlayerController` the same on both platforms.
+final class AppleMusicPlaybackEngine {
+    enum Event {
+        case status(PlayerController.Status)
+        case progress(current: TimeInterval, duration: TimeInterval)
+        case currentIndex(Int)
+    }
+
+    var onEvent: ((Event) -> Void)?
+
+    func start(queue: [Track], at index: Int) {}
+    func play() {}
+    func pause() {}
+    func seek(to time: TimeInterval) {}
+    func skipToNext() {}
+    func skipToPrevious() {}
+    func insertNext(_ track: Track) {}
+    func insert(_ track: Track, at index: Int) {}
+    func append(_ track: Track) {}
+    func stop() {}
+}
+#endif

@@ -1,3 +1,5 @@
+// iPhone and iPad only: the Mac picks speakers from the menu bar.
+#if os(iOS)
 import AVKit
 import SwiftUI
 
@@ -15,3 +17,4 @@ struct AirPlayButton: UIViewRepresentable {
         picker.activeTintColor = UIColor(Palette.brand)
     }
 }
+#endif

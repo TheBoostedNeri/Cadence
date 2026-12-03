@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Cadence for Mac</title>
+    <link>https://raw.githubusercontent.com/TheBoostedNeri/Cadence/main/appcast.xml</link>
+    <language>en</language>
+    <!-- Newest first. scripts/release-mac.sh adds each release here. -->
+  </channel>
+</rss>

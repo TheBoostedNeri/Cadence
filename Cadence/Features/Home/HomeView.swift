@@ -86,15 +86,34 @@ struct HomeView: View {
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: pullRefreshes)
             .background { Palette.backgroundGradient.ignoresSafeArea() }
+            #if os(macOS)
+            // No bar over the hero: the artwork runs up to the window's top edge, and the title
+            // and the toolbar's background come back once the hero scrolls away.
+            .navigationTitle(isOverHero ? "" : "Home")
+            .toolbarBackgroundVisibility(isOverHero ? .hidden : .automatic, for: .windowToolbar)
+            .scrollEdgeEffectHidden(isOverHero, for: .top)
+            #else
             // Fixed, so the bar isn't rebuilt as the hero scrolls past: with the hero, the
             // principal item below draws the title and fades it in instead.
             .navigationTitle("Home")
             .navigationTitleStyle(showsHero ? .inline : .large)
-            .catalogPageDestinations()
             // The soft fade under the navigation bar switches on and off as the hero moves past
             // it, redrawing over the top of the artwork mid-pull. The artwork needs no fade.
             .scrollEdgeEffectHidden(showsHero, for: .top)
+            #endif
+            .catalogPageDestinations()
             .toolbar {
+                #if os(macOS)
+                // The window's toolbar shows the title already, and would draw an empty glass
+                // button around a faded-out item, so the spinner is only there while it spins.
+                if isRefreshing {
+                    ToolbarItem(placement: .principal) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel("Refreshing")
+                    }
+                }
+                #else
                 if showsHero {
                     // The refresh spinner shows in the bar, above the hero's artwork. Always in
                     // the bar and only faded in, as adding an item mid-pull re-lays out the whole
@@ -113,19 +132,29 @@ struct HomeView: View {
                         }
                     }
                 }
+                #endif
                 ToolbarItem(placement: .primaryAction) {
+                    #if os(iOS)
                     Button("Settings", systemImage: "gearshape") {
                         router.isAccountPresented = true
                     }
                     // Black (white in dark mode) rather than the app color.
                     .tint(Palette.textPrimary)
+                    #else
+                    // The Mac opens its standard Settings window (also ⌘,).
+                    SettingsLink {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                    #endif
                 }
             }
             .navigationDestination(for: Playlist.self) { playlist in
                 PlaylistDetailView(playlist: playlist)
+                    .pushedPage()
             }
             .navigationDestination(isPresented: $isShowingAllRecentlyAdded) {
                 RecentlyAddedView(entries: recentlyAdded.value ?? [])
+                    .pushedPage()
             }
             .task(id: hub.connectionKey) { await load(force: false) }
             .errorAlert($refreshError)
@@ -187,6 +216,9 @@ struct HomeView: View {
     }
 
     private var showsHero: Bool { hero != nil || isHeroPending }
+
+    /// Whether the hero is under the window's toolbar, which then draws no bar.
+    private var isOverHero: Bool { showsHero && !isPastHero }
 
     /// As tall as the page is wide, but never more than about half of it.
     private var heroHeight: CGFloat {
@@ -577,7 +609,8 @@ struct HomeView: View {
 
 /// The top of Home, like an artist's header: the featured song's artwork edge to edge, fading
 /// into a blurred, saturated copy of itself that glows down into the page. The greeting sits
-/// over it, with the song on a pane of glass. Pulling down stretches the artwork.
+/// over it, with the song on a pane of glass. Pulling down stretches the artwork; scrolling
+/// down, the artwork lags behind so the page's sheet slides up over it.
 private struct HomeHero: View {
     let greeting: String
     let eyebrow: LocalizedStringKey?
@@ -603,7 +636,12 @@ private struct HomeHero: View {
                 let scrolled = max(0, -proxy.frame(in: .scrollView).minY)
                 return content.opacity(1 - min(1, scrolled / max(proxy.size.height / 2, 1)))
             }
-            .heroArtwork(url: artworkURL, height: height, placeholderSymbol: "music.note.house")
+            .heroArtwork(
+                url: artworkURL,
+                height: height,
+                placeholderSymbol: "music.note.house",
+                parallaxRate: Layout.heroParallaxRate
+            )
     }
 
     private var info: some View {
