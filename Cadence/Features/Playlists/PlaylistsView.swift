@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PlaylistsView: View {
     @Environment(ServiceHub.self) private var hub
-    @Environment(AppRouter.self) private var router
     @Environment(LibraryStore.self) private var library
     @Environment(\.isWideLayout) private var isWideLayout
     @State private var isCreatingPlaylist = false
@@ -14,7 +13,7 @@ struct PlaylistsView: View {
     var body: some View {
         @Bindable var library = library
 
-        NavigationStack(path: router.path(for: .playlists)) {
+        TabNavigationStack(.playlists) {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { Palette.backgroundGradient.ignoresSafeArea() }

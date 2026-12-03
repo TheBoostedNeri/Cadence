@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SearchView: View {
     @Environment(ServiceHub.self) private var hub
-    @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
     @State private var query = ""
     @State private var results: LoadState<[Track]> = .idle
@@ -21,7 +20,7 @@ struct SearchView: View {
     }
 
     var body: some View {
-        NavigationStack(path: router.path(for: .search)) {
+        TabNavigationStack(.search) {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { Palette.backgroundGradient.ignoresSafeArea() }

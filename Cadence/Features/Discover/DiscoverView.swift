@@ -12,7 +12,7 @@ struct DiscoverView: View {
     @State private var isShowingChart = false
 
     var body: some View {
-        NavigationStack(path: router.path(for: .discover)) {
+        TabNavigationStack(.discover) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.xxLarge) {
                     trendingSection

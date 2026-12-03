@@ -172,3 +172,27 @@ extension View {
             .modelContainer(environment.modelContainer)
     }
 }
+
+/// A tab's navigation stack, kept in `AppRouter.paths` so "Go to Album" and "Go to Artist" can
+/// open pages in it. On the Mac the window's detail column holds the one navigation stack (see
+/// `MacWindowContent`), so a tab's page is just its root there.
+struct TabNavigationStack<Root: View>: View {
+    let tab: AppTab
+    @ViewBuilder let root: Root
+    @Environment(AppRouter.self) private var router
+
+    init(_ tab: AppTab, @ViewBuilder root: () -> Root) {
+        self.tab = tab
+        self.root = root()
+    }
+
+    var body: some View {
+        #if os(iOS)
+        NavigationStack(path: router.path(for: tab)) {
+            root
+        }
+        #else
+        root
+        #endif
+    }
+}
