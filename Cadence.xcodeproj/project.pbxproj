@@ -49,7 +49,9 @@
 		50B11BB14F8EA9DC99C15ED3 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0D65A5287A71AF5CD4306DA /* RootView.swift */; };
 		50CE8DE799E34D5993DCEA56 /* EventDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C696C0ADFB30BA8DC5D18D4 /* EventDiagnostics.swift */; };
 		5216EE17F4FE6C92ED0B6C74 /* ServiceHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3CC345823DCAD572CEA3DAB /* ServiceHub.swift */; };
+		565C8266A1B6E6D4574A2F57 /* MacUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 134803E1300E5C56E389AD08 /* MacUpdater.swift */; };
 		597636B27D0F10AA0A558585 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F38B48A69F629CE56303589 /* NowPlayingView.swift */; };
+		5AB3A2308B2BF10C330C6ED5 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = E0D2114E665A4ACB4DF10ADE /* Sparkle */; };
 		5D998A7052DB5DB5C78DA7A7 /* ServiceHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3CC345823DCAD572CEA3DAB /* ServiceHub.swift */; };
 		5E8C3C5D6C32055ADC273875 /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B84C9C4FB5C1152F7515167 /* LyricsService.swift */; };
 		5F3CED47CEE3633F2591099B /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 09F51EE0645967D65E7CA3C3 /* AppIcon.icon */; };
@@ -119,6 +121,7 @@
 		CDCF37D60FA7724E776D4447 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6F8661669553B77427053E0 /* AppConfig.swift */; };
 		CF932C287795ADF6777D528F /* YouTubeLikes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F22008EB8275B631EBA6E96 /* YouTubeLikes.swift */; };
 		D2E576FE467BF80192EBB684 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D22E63DFBE72A87375A2220 /* LibraryStore.swift */; };
+		D3D59F119D621472C925470F /* MacUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 134803E1300E5C56E389AD08 /* MacUpdater.swift */; };
 		D59584154FD97E55E537BA5C /* YouTubePlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5B75C857D1FCB82893F581 /* YouTubePlayerView.swift */; };
 		D8D5710B099BDFAAC372F028 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01A3F78EA33094E9D876B1C /* OnboardingView.swift */; };
 		D9E16A47741A89CB93DDA900 /* AppIcon-Blue.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8554767F9C644D15D5F61CB0 /* AppIcon-Blue.icon */; };
@@ -154,6 +157,7 @@
 		09F51EE0645967D65E7CA3C3 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		0BA7AE3421888FA3A6FAF95B /* CadenceMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CadenceMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0F38B48A69F629CE56303589 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
+		134803E1300E5C56E389AD08 /* MacUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdater.swift; sourceTree = "<group>"; };
 		18E2E0F0085E69E7333380C3 /* MusicGenre.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicGenre.swift; sourceTree = "<group>"; };
 		1D35ED01CAC2020A01CA7338 /* YouTubeMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMatcher.swift; sourceTree = "<group>"; };
 		1D47431EE51929AE8536B053 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
@@ -228,6 +232,17 @@
 		F9AE2F45ED5D3B8E61D87892 /* ServiceConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceConstants.swift; sourceTree = "<group>"; };
 		FBCA392D106100AF0B7A38B1 /* PlaylistSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistSheets.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		35AA1DB60740D36E9136151E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5AB3A2308B2BF10C330C6ED5 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		1657A6C6BBB76A9414219AFB /* Persistence */ = {
@@ -351,6 +366,7 @@
 				CCD2468FAE7A89F2B18DEDAF /* CadenceApp.swift */,
 				5C696C0ADFB30BA8DC5D18D4 /* EventDiagnostics.swift */,
 				A382D218F03F34973AA08176 /* MacAppDelegate.swift */,
+				134803E1300E5C56E389AD08 /* MacUpdater.swift */,
 				E0D65A5287A71AF5CD4306DA /* RootView.swift */,
 			);
 			path = App;
@@ -547,6 +563,7 @@
 			buildPhases = (
 				F09AED7416B3BCA91316064E /* Sources */,
 				BC6E3A52F654C049550C5CEC /* Resources */,
+				35AA1DB60740D36E9136151E /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -554,6 +571,7 @@
 			);
 			name = CadenceMac;
 			packageProductDependencies = (
+				E0D2114E665A4ACB4DF10ADE /* Sparkle */,
 			);
 			productName = CadenceMac;
 			productReference = 0BA7AE3421888FA3A6FAF95B /* CadenceMac.app */;
@@ -605,6 +623,9 @@
 			);
 			mainGroup = 6A9F1C3B6267176F20AE4B03;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				84C2D2D467E9072B2D264F12 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = ADFE63F9A7B11522B6C8E81A /* Products */;
 			projectDirPath = "";
@@ -678,6 +699,7 @@
 				5E8C3C5D6C32055ADC273875 /* LyricsService.swift in Sources */,
 				4F54F71480E6E951201B6A27 /* MacAppDelegate.swift in Sources */,
 				AE350914C90C3B4CB8B1859C /* MacPlayerBar.swift in Sources */,
+				D3D59F119D621472C925470F /* MacUpdater.swift in Sources */,
 				3C3BE28A20D900F59FEA6C17 /* MiniPlayerView.swift in Sources */,
 				0219918CB521DF7A29ECB808 /* MusicGenre.swift in Sources */,
 				6994A07457534E5D9C371581 /* MusicModels.swift in Sources */,
@@ -749,6 +771,7 @@
 				36E16F91564D1400C6C08626 /* LyricsService.swift in Sources */,
 				641CB62DDA1F3211C52F5DD3 /* MacAppDelegate.swift in Sources */,
 				BFCDC6113889D436A1CA1BF7 /* MacPlayerBar.swift in Sources */,
+				565C8266A1B6E6D4574A2F57 /* MacUpdater.swift in Sources */,
 				639403B3F65F88E5BDCDC6CB /* MiniPlayerView.swift in Sources */,
 				B29DE103A40E4CEAD52DF9E7 /* MusicGenre.swift in Sources */,
 				6ABF86E89F0D6E3AA2EA5741 /* MusicModels.swift in Sources */,
@@ -1040,6 +1063,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		84C2D2D467E9072B2D264F12 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E0D2114E665A4ACB4DF10ADE /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 84C2D2D467E9072B2D264F12 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9FA114BF81E88A4D01B65D31 /* Project object */;
 }

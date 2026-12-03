@@ -26,6 +26,10 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/TheBoostedNeri/Cadence/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>saYfhy/G5adCDZ0UmcBzLe4Lwka8Z8QxzUNfzvLpeWs=</string>
 	<key>YouTubeAPIKey</key>
 	<string>$(YOUTUBE_API_KEY)</string>
 </dict>

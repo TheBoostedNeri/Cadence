@@ -5,6 +5,7 @@ struct CadenceApp: App {
     @State private var environment = AppEnvironment.live()
     #if os(macOS)
     @NSApplicationDelegateAdaptor private var appDelegate: MacAppDelegate
+    @State private var updater = MacUpdater()
     #endif
 
     var body: some Scene {
@@ -26,7 +27,7 @@ struct CadenceApp: App {
         }
         .defaultSize(width: Layout.macWindowDefaultWidth, height: Layout.macWindowDefaultHeight)
         .commands {
-            AppCommands(player: environment.player, router: environment.router)
+            AppCommands(player: environment.player, router: environment.router, updater: updater)
         }
 
         Settings {

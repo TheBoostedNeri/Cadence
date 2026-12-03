@@ -4,6 +4,9 @@ import SwiftUI
 struct AppCommands: Commands {
     let player: PlayerController
     let router: AppRouter
+    #if os(macOS)
+    let updater: MacUpdater
+    #endif
 
     var body: some Commands {
         #if os(iOS)
@@ -12,6 +15,11 @@ struct AppCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { router.isAccountPresented = true }
                 .keyboardShortcut(",")
+        }
+        #else
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { updater.checkForUpdates() }
+                .disabled(!updater.canCheckForUpdates)
         }
         #endif
         CommandMenu("Playback") {

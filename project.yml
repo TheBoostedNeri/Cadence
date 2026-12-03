@@ -12,6 +12,12 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
 
+packages:
+  # Updates the Mac app from appcast.xml (see scripts/release-mac.sh).
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.10.1
+
 targets:
   Cadence:
     type: application
@@ -42,8 +48,8 @@ targets:
       path: Cadence/Resources/Info.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.3"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "0.3.1"
+        CFBundleVersion: "4"
         UILaunchScreen: {}
         # One window only: the app has a single player, which can't be shown in two places.
         UIApplicationSceneManifest:
@@ -90,13 +96,19 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_PREVIEWS: YES
         CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - package: Sparkle
     info:
       path: Cadence/Resources/Info-macOS.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.3"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "0.3.1"
+        CFBundleVersion: "4"
         LSApplicationCategoryType: public.app-category.music
+        # Sparkle reads the feed from main and checks each update's EdDSA signature against
+        # this key; the private half is in the release machine's login Keychain.
+        SUFeedURL: https://raw.githubusercontent.com/TheBoostedNeri/Cadence/main/appcast.xml
+        SUPublicEDKey: saYfhy/G5adCDZ0UmcBzLe4Lwka8Z8QxzUNfzvLpeWs=
         ITSAppUsesNonExemptEncryption: false
         YouTubeAPIKey: $(YOUTUBE_API_KEY)
         GoogleClientID: $(GOOGLE_CLIENT_ID)
