@@ -3,10 +3,9 @@ import SwiftUI
 
 struct RecentsView: View {
     @Environment(ServiceHub.self) private var hub
-    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        NavigationStack(path: router.path(for: .recents)) {
+        TabNavigationStack(.recents) {
             RecentPlaysList(service: hub.current)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { Palette.backgroundGradient.ignoresSafeArea() }

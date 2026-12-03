@@ -14,8 +14,9 @@ extension View {
 }
 
 extension View {
-    /// For a page pushed onto a tab's navigation stack. On the Mac, a pushed page covers the
-    /// player bar the tab puts around its stack, so it brings its own. Elsewhere it does nothing.
+    /// For every page in a tab's navigation stack, its root included. On the Mac a pushed page
+    /// covers the whole detail column, anything around the stack too, so each page brings its
+    /// own player bar. Elsewhere it does nothing.
     @ViewBuilder func pushedPage() -> some View {
         #if os(macOS)
         macPlayerBar()

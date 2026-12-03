@@ -160,47 +160,55 @@ struct MainTabView: View {
     }
     #else
     /// Apple Music's sidebar: search at the top, then the service, the library, and every
-    /// playlist by name. Each page gets the floating player bar, so it covers the content and
-    /// not the sidebar.
+    /// playlist by name, with the picked page beside it.
+    ///
+    /// This is a split view rather than a sidebar `TabView`: on the Mac, a `TabView` lets only one
+    /// tab's navigation stack drive the window (normally Home's, the one shown at launch), so
+    /// links, "Go to Album" and "Go to Artist" did nothing in the other tabs, and a page pushed in
+    /// one tab stayed on screen in the next. Here the detail column holds the one navigation
+    /// stack, showing the selected tab's page and the pages pushed onto it, which `AppRouter`
+    /// keeps for each tab. Each page in the stack brings the floating player bar (see
+    /// `pushedPage`), so it covers the content and not the sidebar.
     private var macTabs: some View {
-        @Bindable var router = router
-        let playlists = sidebarPlaylists
+        NavigationSplitView {
+            MacSidebar(playlists: sidebarPlaylists)
+        } detail: {
+            NavigationStack(path: macPath(for: router.selectedTab)) {
+                macPage(for: router.selectedTab)
+                    .pushedPage()
+            }
+            // Each tab gets its own stack, so switching never animates one tab's pages into another's.
+            .id(router.selectedTab)
+        }
+    }
 
-        return TabView(selection: $router.selectedTab) {
-            Tab(value: AppTab.search, role: .search) {
-                SearchView()
-                    .macPlayerBar()
+    /// A tab's pages, for the detail column's stack. A stack being replaced because another
+    /// tab was picked empties its path as it goes; that's ignored, so each tab keeps its pages.
+    private func macPath(for tab: AppTab) -> Binding<NavigationPath> {
+        Binding(
+            get: { router.paths[tab] ?? NavigationPath() },
+            set: { path in
+                guard router.selectedTab == tab else { return }
+                router.paths[tab] = path
             }
-            TabSection(hub.current.name) {
-                Tab("Home", systemImage: "house", value: AppTab.home) {
-                    HomeView()
-                        .macPlayerBar()
-                }
-                Tab("Discover", systemImage: "square.grid.2x2", value: AppTab.discover) {
-                    DiscoverView()
-                        .macPlayerBar()
-                }
-            }
-            TabSection("Library") {
-                Tab("Recently Played", systemImage: "clock", value: AppTab.recents) {
-                    RecentsView()
-                        .macPlayerBar()
-                }
-            }
-            TabSection("Playlists") {
-                Tab("All Playlists", systemImage: "square.grid.2x2", value: AppTab.playlists) {
-                    PlaylistsView()
-                        .macPlayerBar()
-                }
-                ForEach(playlists) { playlist in
-                    Tab(playlist.title, systemImage: "music.note.list", value: AppTab.playlist(playlist.id)) {
-                        SidebarPlaylistView(playlist: playlist)
-                            .macPlayerBar()
-                    }
-                }
+        )
+    }
+
+    /// The page at the root of a tab's stack on the Mac.
+    @ViewBuilder private func macPage(for tab: AppTab) -> some View {
+        switch tab {
+        case .home: HomeView()
+        case .discover: DiscoverView()
+        case .playlists: PlaylistsView()
+        case .recents: RecentsView()
+        case .search: SearchView()
+        case .playlist(let id):
+            if let playlist = sidebarPlaylists.first(where: { $0.id == id }) {
+                SidebarPlaylistView(playlist: playlist)
+            } else {
+                PlaylistsView()
             }
         }
-        .tabViewStyle(.sidebarAdaptable)
     }
     #endif
 
@@ -220,15 +228,56 @@ private struct SidebarLibrary: Hashable {
 /// A playlist picked in the sidebar, with its own navigation stack.
 private struct SidebarPlaylistView: View {
     let playlist: Playlist
-    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        NavigationStack(path: router.path(for: .playlist(playlist.id))) {
+        TabNavigationStack(.playlist(playlist.id)) {
             PlaylistDetailView(playlist: playlist)
                 .catalogPageDestinations()
         }
     }
 }
+
+#if os(macOS)
+/// The Mac window's sidebar. Picking a row selects its tab in `AppRouter`.
+private struct MacSidebar: View {
+    let playlists: [Playlist]
+    @Environment(AppRouter.self) private var router
+    @Environment(ServiceHub.self) private var hub
+
+    private var selection: Binding<AppTab?> {
+        Binding(
+            get: { router.selectedTab },
+            set: { if let tab = $0 { router.selectedTab = tab } }
+        )
+    }
+
+    var body: some View {
+        List(selection: selection) {
+            Label("Search", systemImage: "magnifyingglass")
+                .tag(AppTab.search)
+            Section(hub.current.name) {
+                Label("Home", systemImage: "house")
+                    .tag(AppTab.home)
+                Label("Discover", systemImage: "square.grid.2x2")
+                    .tag(AppTab.discover)
+            }
+            Section("Library") {
+                Label("Recently Played", systemImage: "clock")
+                    .tag(AppTab.recents)
+            }
+            Section("Playlists") {
+                Label("All Playlists", systemImage: "square.grid.2x2")
+                    .tag(AppTab.playlists)
+                ForEach(playlists) { playlist in
+                    Label(playlist.title, systemImage: "music.note.list")
+                        .tag(AppTab.playlist(playlist.id))
+                }
+            }
+        }
+        .listStyle(.sidebar)
+    }
+}
+#endif
 
 private enum NowPlayingTransition {
     static let sourceID = "now-playing"

@@ -34,7 +34,7 @@ struct HomeView: View {
     @State private var pullRefreshes = 0
 
     var body: some View {
-        NavigationStack(path: router.path(for: .home)) {
+        TabNavigationStack(.home) {
             ScrollView {
                 if showsHero {
                     VStack(alignment: .leading, spacing: Spacing.none) {
