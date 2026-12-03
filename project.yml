@@ -48,8 +48,8 @@ targets:
       path: Cadence/Resources/Info.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.3.1"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "0.3.2"
+        CFBundleVersion: "5"
         UILaunchScreen: {}
         # One window only: the app has a single player, which can't be shown in two places.
         UIApplicationSceneManifest:
@@ -102,8 +102,8 @@ targets:
       path: Cadence/Resources/Info-macOS.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.3.1"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "0.3.2"
+        CFBundleVersion: "5"
         LSApplicationCategoryType: public.app-category.music
         # Sparkle reads the feed from main and checks each update's EdDSA signature against
         # this key; the private half is in the release machine's login Keychain.

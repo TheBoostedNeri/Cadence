@@ -5,5 +5,14 @@
     <link>https://raw.githubusercontent.com/TheBoostedNeri/Cadence/main/appcast.xml</link>
     <language>en</language>
     <!-- Newest first. scripts/release-mac.sh adds each release here. -->
+    <item>
+      <title>0.3.2</title>
+      <pubDate>Thu, 03 Dec 2026 11:16:06 +0000</pubDate>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>0.3.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/TheBoostedNeri/Cadence/releases/tag/v0.3.2</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TheBoostedNeri/Cadence/releases/download/v0.3.2/Cadence-0.3.2-macOS.zip" type="application/octet-stream" sparkle:edSignature="CJZHV3jxviXhLv7ABISSrHJj/SSKQlQ4/6zt5bZHB41Tm++gO4gPf84IuYUq64p5Nr3LeDehVx8LBQ6V3QtKCw==" length="6819041"/>
+    </item>
   </channel>
 </rss>
