@@ -5,7 +5,8 @@
 #
 # The version comes from project.yml (CadenceMac's CFBundleShortVersionString and
 # CFBundleVersion): bump both there first, since Sparkle compares CFBundleVersion.
-# Makes dist/Cadence-<version>-macOS.zip (universal, ad-hoc signed), signs it with the
+# Makes dist/Cadence-<version>-macOS.zip (universal, signed with the Apple Development
+# certificate of the team in Config/Secrets.xcconfig), signs it with the
 # Sparkle key in the login Keychain, and adds an item to appcast.xml that downloads it from
 # the GitHub release tagged v<version>. Then:
 #   1. Create or update that release and upload the zip.
@@ -34,15 +35,23 @@ if grep -q "<sparkle:version>$BUILD</sparkle:version>" appcast.xml; then
 fi
 
 echo "Building Cadence $VERSION ($BUILD) for Mac…"
+# Signed with the team's certificate, not ad hoc: an ad-hoc signature names one exact build,
+# so after every update macOS treated Cadence as a different app and asked for the login
+# keychain password before letting it read the sign-in it had saved there.
 xcodebuild -scheme CadenceMac -configuration Release -destination 'generic/platform=macOS' \
     -derivedDataPath "$BUILD_DIR" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
-    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= -quiet build
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO -allowProvisioningUpdates -quiet build
 
 APP="$BUILD_DIR/Build/Products/Release/Cadence.app"
 BUILT_VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
 BUILT_BUILD=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$APP/Contents/Info.plist")
 if [[ "$BUILT_VERSION" != "$VERSION" || "$BUILT_BUILD" != "$BUILD" ]]; then
     echo "The app built as $BUILT_VERSION ($BUILT_BUILD). Run xcodegen after changing project.yml." >&2
+    exit 1
+fi
+
+if ! codesign -d -r- "$APP" 2>&1 | grep -q 'anchor apple generic'; then
+    echo "The app isn't signed with an Apple certificate. Check DEVELOPMENT_TEAM in Config/Secrets.xcconfig." >&2
     exit 1
 fi
 
