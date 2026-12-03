@@ -155,6 +155,9 @@ enum Layout {
     /// The least room the Mac player bar's song title and progress get; narrower, only the
     /// artwork shows.
     static let macDisplayTextMinWidth: CGFloat = 120
+    /// The Mac player bar's buttons once it's too narrow for them at full width, squeezed
+    /// together so the song's title and progress keep their room.
+    static let macCompactBarButtonWidth: CGFloat = 30
     static let displayProgressHeight: CGFloat = 3
     /// The progress bar is thin, but takes clicks a little above and below it.
     static let displayProgressHitHeight: CGFloat = 8
