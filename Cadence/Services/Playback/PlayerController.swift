@@ -576,8 +576,35 @@ final class PlayerController {
 
     /// The video only renders while Now Playing shows it.
     private func applyVideoVisibility() {
-        evaluate(PlayerBridge.setVideoHidden(!showsVideoInNowPlaying))
+        let hidden = !showsVideoInNowPlaying
+        #if os(macOS)
+        guard !hidden, isPlayerReady else {
+            evaluate(PlayerBridge.setVideoHidden(hidden))
+            return
+        }
+        webView.evaluateJavaScript(PlayerBridge.setVideoHidden(false)) { [weak self] _, _ in
+            self?.redrawVideo()
+        }
+        #else
+        evaluate(PlayerBridge.setVideoHidden(hidden))
+        #endif
     }
+
+    #if os(macOS)
+    /// On the Mac, a video shown again after being hidden or moved, as when a song switches to
+    /// its music video, stays black until WebKit redraws it, which otherwise only happens when
+    /// the window is minimized and restored. Briefly resizing the player makes it redraw now.
+    private func redrawVideo() {
+        guard webView.window != nil, let superview = webView.superview else { return }
+        let bounds = superview.bounds
+        guard bounds.width > 1, bounds.height > 1 else { return }
+        webView.frame = bounds.insetBy(dx: 0, dy: 0.5)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.webView.superview === superview else { return }
+            self.webView.frame = superview.bounds
+        }
+    }
+    #endif
 
     func setVolume(_ newVolume: Double) {
         volume = newVolume
@@ -874,8 +901,13 @@ final class PlayerController {
                 return
             }
             isPlaybackIntended = true
+            let wasPlaying = status == .playing
             status = .playing
             reportTrackStartIfNeeded()
+            #if os(macOS)
+            // The video's first frames come after it was shown, and can stay black too.
+            if !wasPlaying && showsVideoInNowPlaying { redrawVideo() }
+            #endif
         case .paused, .cued:
             status = .paused
             if isPlaybackIntended && isInSystemPauseWindow && isPlaybackAllowed {
