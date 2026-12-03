@@ -6,6 +6,15 @@
     <language>en</language>
     <!-- Newest first. scripts/release-mac.sh adds each release here. -->
     <item>
+      <title>0.3.3</title>
+      <pubDate>Thu, 03 Dec 2026 14:23:49 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>0.3.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/TheBoostedNeri/Cadence/releases/tag/v0.3.3</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TheBoostedNeri/Cadence/releases/download/v0.3.3/Cadence-0.3.3-macOS.zip" type="application/octet-stream" sparkle:edSignature="xwsWRM0UqXkZxegMxhQNONuFXfpFVP9X27WXnUF/2F85Sz6ahXEszaBcXhrYD+xgRYpbSt8mbwOZW1TET43/Dg==" length="6808879"/>
+    </item>
+    <item>
       <title>0.3.2</title>
       <pubDate>Thu, 03 Dec 2026 11:16:06 +0000</pubDate>
       <sparkle:version>5</sparkle:version>
