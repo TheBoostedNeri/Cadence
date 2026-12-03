@@ -29,6 +29,7 @@ struct PlaylistsView: View {
                 }
                 .navigationDestination(for: Playlist.self) { playlist in
                     PlaylistDetailView(playlist: playlist)
+                        .pushedPage()
                 }
                 .sheet(isPresented: $isCreatingPlaylist) {
                     CreatePlaylistSheet()

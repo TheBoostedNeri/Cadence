@@ -5,11 +5,23 @@ extension View {
     func catalogPageDestinations() -> some View {
         navigationDestination(for: CatalogPage.self) { page in
             switch page {
-            case .album(let track): AlbumView(track: track)
-            case .catalogAlbum(let id, let track): AlbumView(track: track, albumID: id)
-            case .artist(let track): ArtistView(track: track)
+            case .album(let track): AlbumView(track: track).pushedPage()
+            case .catalogAlbum(let id, let track): AlbumView(track: track, albumID: id).pushedPage()
+            case .artist(let track): ArtistView(track: track).pushedPage()
             }
         }
+    }
+}
+
+extension View {
+    /// For a page pushed onto a tab's navigation stack. On the Mac, a pushed page covers the
+    /// player bar the tab puts around its stack, so it brings its own. Elsewhere it does nothing.
+    @ViewBuilder func pushedPage() -> some View {
+        #if os(macOS)
+        macPlayerBar()
+        #else
+        self
+        #endif
     }
 }
 

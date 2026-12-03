@@ -19,6 +19,9 @@ struct ArtistView: View {
 
     private var loadedArtist: Artist? { artist.value ?? nil }
 
+    /// Whether the header's artwork is under the window's toolbar.
+    private var isOverHeader: Bool { loadedArtist != nil && !isPastHeader }
+
     /// As tall as the page is wide, but never more than half of it, so wide windows keep content in view.
     private var headerHeight: CGFloat {
         min(pageSize.width, pageSize.height * Layout.artistHeaderMaxHeightFraction)
@@ -30,6 +33,12 @@ struct ArtistView: View {
             .background { Palette.backgroundGradient.ignoresSafeArea() }
             .navigationTitle(isPastHeader ? loadedArtist?.name ?? "" : "")
             .navigationTitleStyle(.inline)
+            #if os(macOS)
+            // As on Home: no bar over the header, so its artwork runs up to the window's top
+            // edge and under the sidebar; the toolbar's background comes back once it scrolls away.
+            .toolbarBackgroundVisibility(isOverHeader ? .hidden : .automatic, for: .windowToolbar)
+            .scrollEdgeEffectHidden(isOverHeader, for: .top)
+            #endif
             .task {
                 if artist.value == nil { await load() }
             }
@@ -91,6 +100,7 @@ struct ArtistView: View {
         }
         .navigationDestination(isPresented: $isShowingAllSongs) {
             ArtistSongsView(artist: artist, openedFrom: track)
+                .pushedPage()
         }
     }
 

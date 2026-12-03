@@ -150,9 +150,11 @@ struct HomeView: View {
             }
             .navigationDestination(for: Playlist.self) { playlist in
                 PlaylistDetailView(playlist: playlist)
+                    .pushedPage()
             }
             .navigationDestination(isPresented: $isShowingAllRecentlyAdded) {
                 RecentlyAddedView(entries: recentlyAdded.value ?? [])
+                    .pushedPage()
             }
             .task(id: hub.connectionKey) { await load(force: false) }
             .errorAlert($refreshError)
