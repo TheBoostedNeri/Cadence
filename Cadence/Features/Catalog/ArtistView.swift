@@ -85,6 +85,12 @@ struct ArtistView: View {
         }
         // The header runs up under the navigation bar and the status bar.
         .ignoresSafeArea(.container, edges: .top)
+        .heroArtworkBehind(
+            url: headerArtworkURL(for: artist),
+            height: headerHeight,
+            placeholderSymbol: Self.headerPlaceholderSymbol,
+            parallaxRate: Layout.heroParallaxRate
+        )
         // The full height, bars included, so the tab bar shrinking on scroll doesn't resize
         // the header and jump the page (see HomeView).
         .onGeometryChange(for: CGSize.self) { proxy in
@@ -106,11 +112,9 @@ struct ArtistView: View {
 
     // MARK: Sections
 
-    /// Apple's catalog has no artist photos, so the cover of their most popular song stands in.
     /// The name and Play stay inside the safe area; the artwork runs under the side edges too.
     private func header(for artist: Artist) -> some View {
-        let cover = artist.tracks.first
-        return HStack(alignment: .bottom, spacing: Spacing.medium) {
+        HStack(alignment: .bottom, spacing: Spacing.medium) {
             Text(artist.name)
                 .font(Typography.artistName)
                 .foregroundStyle(Palette.onPlayer)
@@ -136,10 +140,19 @@ struct ArtistView: View {
         .frame(maxWidth: .infinity)
         .frame(height: headerHeight, alignment: .bottom)
         .heroArtwork(
-            url: cover.flatMap { $0.largeArtworkURL ?? $0.artworkURL },
+            url: headerArtworkURL(for: artist),
             height: headerHeight,
-            placeholderSymbol: "music.mic"
+            placeholderSymbol: Self.headerPlaceholderSymbol,
+            // Scrolling down, the sheet slides up over the artwork, as on Home.
+            parallaxRate: Layout.heroParallaxRate
         )
+    }
+
+    private static let headerPlaceholderSymbol = "music.mic"
+
+    /// Apple's catalog has no artist photos, so the cover of their most popular song stands in.
+    private func headerArtworkURL(for artist: Artist) -> URL? {
+        artist.tracks.first.flatMap { $0.largeArtworkURL ?? $0.artworkURL }
     }
 
     private func latestRelease(_ release: AlbumSummary) -> some View {

@@ -63,6 +63,13 @@ struct HomeView: View {
             }
             // The hero runs up under the navigation bar and the status bar.
             .ignoresSafeArea(.container, edges: showsHero ? .top : [])
+            .heroArtworkBehind(
+                url: HomeHero.artworkURL(for: hero?.tracks.first),
+                height: heroHeight,
+                placeholderSymbol: HomeHero.placeholderSymbol,
+                parallaxRate: Layout.heroParallaxRate,
+                isShown: showsHero
+            )
             // The full height, bars included: the tab bar shrinks as the page scrolls down, and
             // measuring inside it would resize the hero mid-scroll and jump the page under it.
             .onGeometryChange(for: CGSize.self) { proxy in
@@ -619,7 +626,9 @@ private struct HomeHero: View {
     let height: CGFloat
     let play: () -> Void
 
-    private var artworkURL: URL? {
+    static let placeholderSymbol = "music.note.house"
+
+    static func artworkURL(for track: Track?) -> URL? {
         track.flatMap { $0.largeArtworkURL ?? $0.artworkURL }
     }
 
@@ -637,9 +646,9 @@ private struct HomeHero: View {
                 return content.opacity(1 - min(1, scrolled / max(proxy.size.height / 2, 1)))
             }
             .heroArtwork(
-                url: artworkURL,
+                url: Self.artworkURL(for: track),
                 height: height,
-                placeholderSymbol: "music.note.house",
+                placeholderSymbol: Self.placeholderSymbol,
                 parallaxRate: Layout.heroParallaxRate
             )
     }
