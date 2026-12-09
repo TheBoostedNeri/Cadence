@@ -26,6 +26,9 @@ struct HomeView: View {
     @State private var pageSize: CGSize = .zero
     /// "Home" moves into the navigation bar once the hero scrolls away, like an artist's name.
     @State private var isPastHero = false
+    /// The page's sheet has covered the whole hero. The Mac draws the artwork behind the scroll
+    /// view, where it would otherwise keep tinting the toolbar over the shelves.
+    @State private var isHeroCovered = false
     @State private var isRefreshing = false
     /// Set once a pull starts a refresh, and cleared when the page settles back, so one pull
     /// refreshes once however long it's held.
@@ -68,7 +71,7 @@ struct HomeView: View {
                 height: heroHeight,
                 placeholderSymbol: HomeHero.placeholderSymbol,
                 parallaxRate: Layout.heroParallaxRate,
-                isShown: showsHero
+                isShown: showsHero && !isHeroCovered
             )
             // The full height, bars included: the tab bar shrinks as the page scrolls down, and
             // measuring inside it would resize the hero mid-scroll and jump the page under it.
@@ -82,6 +85,11 @@ struct HomeView: View {
                 geometry.contentOffset.y > heroHeight / 2
             } action: { _, isPast in
                 isPastHero = isPast
+            }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > heroHeight - Layout.heroSheetOverlap - Layout.heroToolbarClearance
+            } action: { _, isCovered in
+                isHeroCovered = isCovered
             }
             // Pull to refresh, by hand: the system's version changes the page's top inset as
             // it starts, and the hero's stretched artwork flickers as the page jumps to match.
@@ -239,7 +247,9 @@ struct HomeView: View {
     private var showsHero: Bool { hero != nil || isHeroPending }
 
     /// Whether the hero is under the window's toolbar, which then draws no bar.
-    private var isOverHero: Bool { showsHero && !isPastHero }
+    /// The sheet reaching the toolbar is what ends it, the same moment the artwork behind is
+    /// dropped, so the toolbar never blurs the artwork on its way to showing the page.
+    private var isOverHero: Bool { showsHero && !isHeroCovered }
 
     /// As tall as the page is wide, but never more than about half of it.
     private var heroHeight: CGFloat {
