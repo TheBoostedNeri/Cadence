@@ -143,6 +143,16 @@ struct AddToPlaylistSheet: View {
                 .sensoryFeedback(.success, trigger: addedPlaylistID)
                 .interactiveDismissDisabled(savingPlaylistID != nil)
         }
+        #if os(macOS)
+        // Mac sheets fit their content, and a list asks for almost no height, so the sheet
+        // showed the song and cut off the playlists under it.
+        .frame(
+            minWidth: Layout.macPlaylistSheetWidth,
+            idealWidth: Layout.macPlaylistSheetWidth,
+            minHeight: Layout.macPlaylistSheetHeight,
+            idealHeight: Layout.macPlaylistSheetHeight
+        )
+        #endif
         .presentationDetents([.medium, .large])
     }
 

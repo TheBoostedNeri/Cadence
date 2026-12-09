@@ -15,6 +15,7 @@ final class AppEnvironment {
     let catalogBrowser: CatalogBrowser
     let likes: YouTubeLikes
     let router: AppRouter
+    let search: SearchSession
     let modelContainer: ModelContainer
 
     init(config: AppConfig, modelContainer: ModelContainer) {
@@ -29,6 +30,7 @@ final class AppEnvironment {
         #endif
         library = LibraryStore(hub: hub)
         router = AppRouter()
+        search = SearchSession()
         player = PlayerController(config: config)
         lyrics = LyricsService()
         catalogBrowser = CatalogBrowser(config: config)
@@ -169,6 +171,7 @@ extension View {
             .environment(environment.catalogBrowser)
             .environment(environment.likes)
             .environment(environment.router)
+            .environment(environment.search)
             .modelContainer(environment.modelContainer)
     }
 }

@@ -24,8 +24,8 @@ extension View {
 /// buttons grey out and the middle shows a music note.
 ///
 /// It fits whatever width the window leaves it rather than pushing the window wider: as it
-/// narrows, the song display shrinks, then Shuffle and Repeat step aside, then the song's
-/// title and progress, leaving its artwork.
+/// narrows, the song display shrinks, then Shuffle and Repeat step aside, then the buttons
+/// squeeze together, then the song's title and progress go, leaving its artwork.
 private struct MacPlayerBar: View {
     @Environment(PlayerController.self) private var player
     @AppStorage(StorageKey.sidePanelMode) private var panelMode = SidePanelMode.upNext
@@ -35,49 +35,70 @@ private struct MacPlayerBar: View {
     private static let essentialPlaybackButtons = 3
 
     /// The width of `count` bar buttons side by side.
-    private static func buttonsWidth(_ count: Int) -> CGFloat {
-        TouchTarget.minimum * CGFloat(count) + Spacing.xSmall * CGFloat(count - 1)
+    private static func buttonsWidth(_ count: Int, compact: Bool) -> CGFloat {
+        compact
+            ? Layout.macCompactBarButtonWidth * CGFloat(count)
+            : TouchTarget.minimum * CGFloat(count) + Spacing.xSmall * CGFloat(count - 1)
+    }
+
+    /// The gap between the three groups.
+    private static func groupSpacing(compact: Bool) -> CGFloat {
+        compact ? Spacing.small : Spacing.large
     }
 
     /// The bar's padding and the gaps between its three groups.
-    private static let chrome = Spacing.large * 4
+    private static func chrome(compact: Bool) -> CGFloat {
+        Spacing.large * 2 + groupSpacing(compact: compact) * 2
+    }
 
     private var showsAllPlaybackButtons: Bool {
-        width - Self.chrome - Self.buttonsWidth(Self.allPlaybackButtons) * 2 >= Layout.macDisplayMinWidth
+        width - Self.chrome(compact: false) - Self.buttonsWidth(Self.allPlaybackButtons, compact: false) * 2
+            >= Layout.macDisplayMinWidth
     }
 
     /// Room for the playback buttons; both sides get at least this, so the song stays centered,
     /// as in Apple Music.
-    private var minimumSideWidth: CGFloat {
-        Self.buttonsWidth(showsAllPlaybackButtons ? Self.allPlaybackButtons : Self.essentialPlaybackButtons)
+    private func minimumSideWidth(compact: Bool) -> CGFloat {
+        Self.buttonsWidth(showsAllPlaybackButtons ? Self.allPlaybackButtons : Self.essentialPlaybackButtons, compact: compact)
     }
 
     /// Whatever the buttons leave, up to the display's full width; at the narrowest, the artwork.
-    private var displayWidth: CGFloat {
-        let available = width - Self.chrome - minimumSideWidth * 2
+    private func displayWidth(compact: Bool) -> CGFloat {
+        let available = width - Self.chrome(compact: compact) - minimumSideWidth(compact: compact) * 2
         return min(Layout.macDisplayWidth, max(ArtworkSize.playerBar + Spacing.medium, available))
     }
 
     /// Whether the display has room for the title and progress beside the artwork; squeezed
     /// any narrower, they'd shrink to a "…" and a stub of a bar.
-    private var showsSongDetails: Bool {
-        displayWidth - ArtworkSize.playerBar - Spacing.medium >= Layout.macDisplayTextMinWidth
+    private func fitsSongDetails(compact: Bool) -> Bool {
+        displayWidth(compact: compact) - ArtworkSize.playerBar - Spacing.medium >= Layout.macDisplayTextMinWidth
     }
+
+    /// The buttons squeeze together only when, at full width, they'd crowd out the song's
+    /// title and progress.
+    private var isCompact: Bool {
+        !showsAllPlaybackButtons && !fitsSongDetails(compact: false)
+    }
+
+    private var showsSongDetails: Bool { fitsSongDetails(compact: isCompact) }
 
     /// The sides take whatever the display doesn't, so the buttons sit at the ends of the capsule.
     private var sideWidth: CGFloat {
-        max(minimumSideWidth, (width - Self.chrome - displayWidth) / 2)
+        max(minimumSideWidth(compact: isCompact), (width - Self.chrome(compact: isCompact) - displayWidth(compact: isCompact)) / 2)
     }
 
+    private var buttonSpacing: CGFloat { isCompact ? Spacing.none : Spacing.xSmall }
+
     var body: some View {
-        HStack(spacing: Spacing.large) {
+        HStack(spacing: Self.groupSpacing(compact: isCompact)) {
             playbackButtons
                 .frame(width: sideWidth, alignment: .leading)
             NowPlayingDisplay(showsDetails: showsSongDetails)
-                .frame(width: displayWidth)
+                .frame(width: displayWidth(compact: isCompact))
             panelButtons
                 .frame(width: sideWidth, alignment: .trailing)
         }
+        .environment(\.barButtonWidth, isCompact ? Layout.macCompactBarButtonWidth : TouchTarget.minimum)
         .padding(.horizontal, Spacing.large)
         // Takes exactly the width it's offered, never more: the groups above are sized from the
         // last width measured here, and without a minimum of zero the window would treat that
@@ -97,7 +118,7 @@ private struct MacPlayerBar: View {
 
     private var playbackButtons: some View {
         let canShuffleAndRepeat = player.supportsShuffleAndRepeat
-        return HStack(spacing: Spacing.xSmall) {
+        return HStack(spacing: buttonSpacing) {
             if showsAllPlaybackButtons {
                 BarButton("Shuffle", systemImage: "shuffle", font: Typography.barSecondaryControl,
                           isOn: player.isShuffled, isEnabled: canShuffleAndRepeat) {
@@ -137,7 +158,7 @@ private struct MacPlayerBar: View {
     }
 
     private var panelButtons: some View {
-        HStack(spacing: Spacing.xSmall) {
+        HStack(spacing: buttonSpacing) {
             BarButton("Lyrics", systemImage: "quote.bubble", isOn: isPanelShowing(.lyrics)) {
                 togglePanel(.lyrics)
             }
@@ -164,6 +185,11 @@ private struct MacPlayerBar: View {
     }
 }
 
+private extension EnvironmentValues {
+    /// How wide the player bar's buttons are: full width, or squeezed on a narrow bar.
+    @Entry var barButtonWidth: CGFloat = TouchTarget.minimum
+}
+
 /// A plain icon button that greys out when there's nothing to act on and takes the accent color
 /// while its option is on.
 private struct BarButton: View {
@@ -173,6 +199,7 @@ private struct BarButton: View {
     let isOn: Bool
     let isEnabled: Bool
     let action: () -> Void
+    @Environment(\.barButtonWidth) private var buttonWidth
 
     init(
         _ title: LocalizedStringKey,
@@ -202,7 +229,7 @@ private struct BarButton: View {
                 .font(font)
                 .foregroundStyle(color)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                .frame(minWidth: buttonWidth, minHeight: TouchTarget.minimum)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -341,6 +368,7 @@ private struct DisplayProgressBar: View {
 private struct VolumeButton: View {
     @Environment(PlayerController.self) private var player
     @State private var isShowingSlider = false
+    @Environment(\.barButtonWidth) private var buttonWidth
 
     var body: some View {
         Button {
@@ -349,7 +377,7 @@ private struct VolumeButton: View {
             Image(systemName: "speaker.wave.3.fill", variableValue: player.volume)
                 .font(Typography.barControl)
                 .foregroundStyle(Palette.textPrimary)
-                .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                .frame(minWidth: buttonWidth, minHeight: TouchTarget.minimum)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

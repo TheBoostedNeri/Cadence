@@ -99,8 +99,8 @@ enum Layout {
     static let homeHeroMaxHeightFraction: CGFloat = 0.7
     /// Where the hero's sharp artwork starts and finishes fading into its blurred copy, as
     /// fractions of the hero's height.
-    static let heroSharpFadeStart: CGFloat = 0.4
-    static let heroSharpFadeEnd: CGFloat = 0.9
+    static let heroSharpFadeStart: CGFloat = 0.55
+    static let heroSharpFadeEnd: CGFloat = 1
     /// Where the darkening behind the hero's greeting is strongest, as a fraction of its height.
     static let heroScrimPeak: CGFloat = 0.75
     /// How far the page's sheet rises over the bottom of a hero: its corner radius, so the
@@ -146,6 +146,9 @@ enum Layout {
     static let macWindowDefaultHeight: CGFloat = 820
     static let macSettingsWidth: CGFloat = 520
     static let macSettingsHeight: CGFloat = 640
+    /// The "Add to Playlist" sheet on the Mac: tall enough for the song and several playlists.
+    static let macPlaylistSheetWidth: CGFloat = 440
+    static let macPlaylistSheetHeight: CGFloat = 520
     /// The Mac's floating player bar, like Apple Music's.
     static let macPlayerBarHeight: CGFloat = 56
     /// The song in the middle of the Mac player bar, at most; it narrows with the window, and
@@ -155,6 +158,9 @@ enum Layout {
     /// The least room the Mac player bar's song title and progress get; narrower, only the
     /// artwork shows.
     static let macDisplayTextMinWidth: CGFloat = 120
+    /// The Mac player bar's buttons once it's too narrow for them at full width, squeezed
+    /// together so the song's title and progress keep their room.
+    static let macCompactBarButtonWidth: CGFloat = 30
     static let displayProgressHeight: CGFloat = 3
     /// The progress bar is thin, but takes clicks a little above and below it.
     static let displayProgressHitHeight: CGFloat = 8
@@ -268,6 +274,9 @@ enum ColorAdjustment {
 
 enum BlurRadius {
     static let backdrop: CGFloat = 60
+    /// The most the hero's artwork blurs toward its bottom: light, so the artwork still shows
+    /// through and the glass card over it does the rest.
+    static let heroArtwork: CGFloat = 20
     /// Blurred artwork behind a featured card, and behind a small tile.
     static let card: CGFloat = 40
     static let tile: CGFloat = 24
