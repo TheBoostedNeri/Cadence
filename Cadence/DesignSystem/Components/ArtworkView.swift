@@ -216,7 +216,7 @@ private struct HeroArtwork: View {
         let blur = ProgressiveBlur(
             start: Layout.heroSharpFadeStart,
             end: Layout.heroSharpFadeEnd,
-            radius: BlurRadius.backdrop,
+            radius: BlurRadius.heroArtwork,
             saturationBoost: ColorAdjustment.backdropSaturation - 1
         )
         return ZStack {

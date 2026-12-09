@@ -92,6 +92,9 @@ struct HomeView: View {
                 handlePull(pull)
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: pullRefreshes)
+            #if os(iOS)
+            .overlay(alignment: .top) { refreshSpinner }
+            #endif
             .background { Palette.backgroundGradient.ignoresSafeArea() }
             #if os(macOS)
             // No bar over the hero: the artwork runs up to the window's top edge, and the title
@@ -122,21 +125,14 @@ struct HomeView: View {
                 }
                 #else
                 if showsHero {
-                    // The refresh spinner shows in the bar, above the hero's artwork. Always in
-                    // the bar and only faded in, as adding an item mid-pull re-lays out the whole
-                    // bar and flickers the top of the artwork. It takes the title's place, so it
-                    // carries the title too.
+                    // The title, faded in once the hero scrolls away. Always in the bar, as
+                    // adding an item mid-pull re-lays out the whole bar and flickers the top of
+                    // the artwork. The refresh spinner stays out of it (see `refreshSpinner`).
                     ToolbarItem(placement: .principal) {
-                        ZStack {
-                            Text("Home")
-                                .font(Typography.headline)
-                                .opacity(isPastHero && !isRefreshing ? Opacity.opaque : Opacity.hidden)
-                                .accessibilityHidden(!isPastHero)
-                            ProgressView()
-                                .opacity(isRefreshing ? Opacity.opaque : Opacity.hidden)
-                                .accessibilityLabel("Refreshing")
-                                .accessibilityHidden(!isRefreshing)
-                        }
+                        Text("Home")
+                            .font(Typography.headline)
+                            .opacity(isPastHero ? Opacity.opaque : Opacity.hidden)
+                            .accessibilityHidden(!isPastHero)
                     }
                 }
                 #endif
@@ -167,6 +163,24 @@ struct HomeView: View {
             .errorAlert($refreshError)
         }
     }
+
+    #if os(iOS)
+    /// The spinner while a pull refreshes the page, just below the navigation bar over the
+    /// hero's artwork. Not in the bar: showing it there grows the bar, and the page, which runs
+    /// up under it, was left a few points lower after the refresh, opening a strip above the
+    /// artwork. Without the hero, it sits above the shelves instead.
+    @ViewBuilder private var refreshSpinner: some View {
+        if showsHero {
+            ProgressView()
+                .tint(Palette.onPlayer)
+                .padding(.top, Spacing.small)
+                .opacity(isRefreshing ? Opacity.opaque : Opacity.hidden)
+                .allowsHitTesting(false)
+                .accessibilityLabel("Refreshing")
+                .accessibilityHidden(!isRefreshing)
+        }
+    }
+    #endif
 
     /// Starts a refresh once a pull passes `Layout.pullToRefreshDistance`, once per pull.
     private func handlePull(_ pull: CGFloat) {
@@ -638,13 +652,6 @@ private struct HomeHero: View {
         info
             .frame(maxWidth: .infinity, alignment: .bottom)
             .frame(height: height, alignment: .bottom)
-            // Fully visible at rest, fading out over the first half of the hero scrolled away.
-            // Measured from the hero's top, which sits at zero until the page scrolls, so a
-            // short hero doesn't start out faded. Before the artwork, which stays opaque.
-            .visualEffect { content, proxy in
-                let scrolled = max(0, -proxy.frame(in: .scrollView).minY)
-                return content.opacity(1 - min(1, scrolled / max(proxy.size.height / 2, 1)))
-            }
             .heroArtwork(
                 url: Self.artworkURL(for: track),
                 height: height,

@@ -35,11 +35,23 @@ final class PlayerController {
         case one
     }
 
-    private(set) var queue: [Track] = []
-    private(set) var currentIndex: Int?
-    private(set) var status: Status = .idle
+    private(set) var queue: [Track] = [] {
+        didSet {
+            // An album song found its video, or the song was switched to its other version.
+            let old = currentIndex.flatMap { oldValue.indices.contains($0) ? oldValue[$0] : nil }
+            if old != currentTrack { refreshSystemNowPlaying() }
+        }
+    }
+    private(set) var currentIndex: Int? {
+        didSet { if oldValue != currentIndex { refreshSystemNowPlaying() } }
+    }
+    private(set) var status: Status = .idle {
+        didSet { if oldValue != status { refreshSystemNowPlaying() } }
+    }
     private(set) var currentTime: TimeInterval = 0
-    private(set) var duration: TimeInterval = 0
+    private(set) var duration: TimeInterval = 0 {
+        didSet { if oldValue != duration { refreshSystemNowPlaying() } }
+    }
     /// The YouTube player's own volume, from 0 to 1. The Mac sets it from the toolbar; iPhone and
     /// iPad leave it full and use the device volume.
     private(set) var volume = PlaybackPolicy.fullVolume
@@ -77,6 +89,9 @@ final class PlayerController {
     @ObservationIgnored private let config: AppConfig
     @ObservationIgnored private let coordinator = PlayerWebViewCoordinator()
     @ObservationIgnored private let appleMusic = AppleMusicPlaybackEngine()
+    #if os(iOS)
+    @ObservationIgnored private let systemNowPlaying = SystemNowPlaying()
+    #endif
     @ObservationIgnored private var isPlayerReady = false
     @ObservationIgnored private var pageLoadFailed = false
     @ObservationIgnored private var pendingVideoID: String?
@@ -554,6 +569,7 @@ final class PlayerController {
     func seek(to time: TimeInterval) {
         currentTime = time
         pendingSeek = (time, .now)
+        refreshSystemNowPlaying()
         if isAppleMusicQueue {
             appleMusic.seek(to: time)
         } else {
@@ -743,6 +759,31 @@ final class PlayerController {
             self.pendingSeek = nil
         }
         currentTime = position
+        #if os(iOS)
+        if systemNowPlaying.playerReported(elapsed: position) { refreshSystemNowPlaying() }
+        #endif
+    }
+
+    // MARK: System Now Playing
+
+    /// Keeps the Lock Screen, Dynamic Island and Control Center on the current song.
+    private func refreshSystemNowPlaying() {
+        #if os(iOS)
+        systemNowPlaying.update(
+            track: currentTrack,
+            isPlaying: isPlaying,
+            elapsed: currentTime,
+            duration: duration,
+            commands: SystemNowPlaying.Commands(
+                play: { [weak self] in self?.resume() },
+                pause: { [weak self] in self?.pause() },
+                togglePlayPause: { [weak self] in self?.togglePlayPause() },
+                next: { [weak self] in self?.next() },
+                previous: { [weak self] in self?.previous() },
+                seek: { [weak self] in self?.seek(to: $0) }
+            )
+        )
+        #endif
     }
 
     private func reportTrackStartIfNeeded() {

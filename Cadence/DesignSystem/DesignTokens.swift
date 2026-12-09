@@ -99,8 +99,8 @@ enum Layout {
     static let homeHeroMaxHeightFraction: CGFloat = 0.7
     /// Where the hero's sharp artwork starts and finishes fading into its blurred copy, as
     /// fractions of the hero's height.
-    static let heroSharpFadeStart: CGFloat = 0.4
-    static let heroSharpFadeEnd: CGFloat = 0.9
+    static let heroSharpFadeStart: CGFloat = 0.55
+    static let heroSharpFadeEnd: CGFloat = 1
     /// Where the darkening behind the hero's greeting is strongest, as a fraction of its height.
     static let heroScrimPeak: CGFloat = 0.75
     /// How far the page's sheet rises over the bottom of a hero: its corner radius, so the
@@ -274,6 +274,9 @@ enum ColorAdjustment {
 
 enum BlurRadius {
     static let backdrop: CGFloat = 60
+    /// The most the hero's artwork blurs toward its bottom: light, so the artwork still shows
+    /// through and the glass card over it does the rest.
+    static let heroArtwork: CGFloat = 20
     /// Blurred artwork behind a featured card, and behind a small tile.
     static let card: CGFloat = 40
     static let tile: CGFloat = 24
