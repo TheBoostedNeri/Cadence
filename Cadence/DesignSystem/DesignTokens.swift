@@ -146,6 +146,9 @@ enum Layout {
     static let macWindowDefaultHeight: CGFloat = 820
     static let macSettingsWidth: CGFloat = 520
     static let macSettingsHeight: CGFloat = 640
+    /// The "Add to Playlist" sheet on the Mac: tall enough for the song and several playlists.
+    static let macPlaylistSheetWidth: CGFloat = 440
+    static let macPlaylistSheetHeight: CGFloat = 520
     /// The Mac's floating player bar, like Apple Music's.
     static let macPlayerBarHeight: CGFloat = 56
     /// The song in the middle of the Mac player bar, at most; it narrows with the window, and
