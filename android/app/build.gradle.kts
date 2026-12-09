@@ -42,8 +42,8 @@ android {
         // Android 10: WebView updates through the Play Store, which YouTube's player relies on.
         minSdk = 29
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.3.4"
+        versionCode = 8
+        versionName = "0.3.5"
 
         // The key is restricted to iOS apps, so requests name the iPhone app's bundle ID, as the
         // Mac app's do. Empty when Config/Secrets.xcconfig doesn't set them.
