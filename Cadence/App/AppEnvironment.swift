@@ -16,6 +16,7 @@ final class AppEnvironment {
     let likes: YouTubeLikes
     let router: AppRouter
     let search: SearchSession
+    let homeFeed: HomeFeed
     let modelContainer: ModelContainer
 
     init(config: AppConfig, modelContainer: ModelContainer) {
@@ -29,6 +30,7 @@ final class AppEnvironment {
         hub = ServiceHub(youtube: api)
         #endif
         library = LibraryStore(hub: hub)
+        homeFeed = HomeFeed(hub: hub, library: library)
         router = AppRouter()
         search = SearchSession()
         player = PlayerController(config: config)
@@ -88,6 +90,24 @@ final class AppRouter {
     var pendingPlaylistAddition: PlaylistAddition?
     /// Each tab's navigation stack, so "Go to Album" and "Go to Artist" can open pages in it.
     var paths: [AppTab: NavigationPath] = [:]
+    /// Theatre Mode on the Mac: the whole window becomes a lean-back, console-style Cadence.
+    /// Never remembered, so the app always opens as usual.
+    var isTheatreActive = false
+    /// Theatre Mode's screen: its Home or the stage with the song playing.
+    var theatreScreen = TheatreScreen.home
+
+    func toggleTheatre() {
+        if isTheatreActive { exitTheatre() } else { enterTheatre() }
+    }
+
+    func enterTheatre(showing screen: TheatreScreen = .home) {
+        theatreScreen = screen
+        isTheatreActive = true
+    }
+
+    func exitTheatre() {
+        isTheatreActive = false
+    }
 
     func path(for tab: AppTab) -> Binding<NavigationPath> {
         Binding(
@@ -116,6 +136,12 @@ final class AppRouter {
     func showArtist(for track: Track) {
         paths[selectedTab, default: NavigationPath()].append(CatalogPage.artist(track))
     }
+}
+
+/// Theatre Mode's two screens.
+enum TheatreScreen: Hashable {
+    case home
+    case stage
 }
 
 struct PlaylistAddition: Identifiable {
@@ -172,6 +198,7 @@ extension View {
             .environment(environment.likes)
             .environment(environment.router)
             .environment(environment.search)
+            .environment(environment.homeFeed)
             .modelContainer(environment.modelContainer)
     }
 }

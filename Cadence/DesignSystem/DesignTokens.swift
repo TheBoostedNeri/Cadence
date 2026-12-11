@@ -266,6 +266,141 @@ enum LivingBackdrop {
     static let frameInterval: TimeInterval = 1.0 / 30
 }
 
+/// Theatre Mode on the Mac: a lean-back, console-style Cadence that fills the window, read
+/// from further away. Bigger artwork, bigger type, and a glowing focus moved with the arrows.
+enum Theatre {
+    // MARK: Layout
+
+    /// The margin down each side of the window.
+    static let edgeMargin: CGFloat = 64
+    /// The top bar's distance from the window's top edge, clear of the traffic lights' row.
+    static let topBarInset: CGFloat = 20
+    static let topBarItemSpacing: CGFloat = 6
+    /// The hero takes this much of the window's height above the shelves.
+    static let heroHeightFraction: CGFloat = 0.42
+    static let heroTextMaxWidth: CGFloat = 720
+    /// A shelf's tiles are this share of the window's height, within the limits below.
+    static let tileHeightFraction: CGFloat = 0.22
+    static let tileMinSide: CGFloat = 140
+    static let tileMaxSide: CGFloat = 260
+    static let tileSpacing: CGFloat = 28
+    static let tileCornerRadius: CGFloat = 18
+    static let tileTitleSpacing: CGFloat = 10
+    static let shelfSpacing: CGFloat = 28
+    static let shelfTitleSpacing: CGFloat = 14
+    /// Shelves fade out over this share of their list's height as they rise under the hero.
+    static let shelfFadeLength: CGFloat = 0.08
+    /// The small capitals over the hero's title, spaced out.
+    static let eyebrowTracking: CGFloat = 1.5
+    /// Room above and below a shelf's tiles, so a focused one grows without being clipped.
+    static let shelfFocusRoom: CGFloat = 24
+    /// Placeholder tiles shown while a shelf loads, pulsing, with a bar for a title.
+    static let placeholderTiles = 6
+    static let placeholderTitleFraction: CGFloat = 0.6
+    static let placeholderPulse: Animation = .easeInOut(duration: 0.9).repeatForever(autoreverses: true)
+    /// Songs per track shelf.
+    static let shelfLimit = 20
+    /// The stage's artwork, as a share of the window's height, alone and beside the lyrics.
+    static let stageArtworkFraction: CGFloat = 0.6
+    static let stageCompactArtworkFraction: CGFloat = 0.34
+    /// The most of the window's width the stage's artwork takes.
+    static let stageArtworkMaxWidthFraction: CGFloat = 0.42
+    /// The music video may run a little wider than artwork would.
+    static let stageVideoMaxWidthFraction: CGFloat = 0.5
+    /// The lyrics beside the artwork: this much of the window's height, faded at both ends.
+    static let stageLyricsHeightFraction: CGFloat = 0.72
+    static let lyricsFadeLength: CGFloat = 48
+    /// Room above the stage for the top bar.
+    static let stageTopClearance: CGFloat = 64
+    static let stageColumnMaxWidth: CGFloat = 520
+    static let stageColumnMinWidth: CGFloat = 320
+    static let stageSpacing: CGFloat = 56
+    static let stageCornerRadius: CGFloat = 24
+    static let stageControlSide: CGFloat = 60
+    static let stagePrimaryControlSide: CGFloat = 84
+    static let stageControlSpacing: CGFloat = 18
+    static let progressHeight: CGFloat = 6
+    static let focusedProgressHeight: CGFloat = 12
+    /// How far ← and → move through the song while the progress bar is focused.
+    static let seekStep: TimeInterval = 10
+    /// The traffic lights show while the pointer is this close to the window's top edge.
+    static let chromeRevealHeight: CGFloat = 48
+    static let nextUpArtwork: CGFloat = 48
+    static let chipArtwork: CGFloat = 26
+    static let chipTitleMaxWidth: CGFloat = 220
+    static let equalizerSide: CGFloat = 26
+
+    // MARK: Focus
+
+    /// A focused tile grows this much and lifts on a deep shadow, ringed in the app color.
+    static let focusScale: CGFloat = 1.1
+    static let focusedControlScale: CGFloat = 1.12
+    static let focusRingWidth: CGFloat = 3
+    static let focusGlowRadius: CGFloat = 24
+    static let focusShadowRadius: CGFloat = 30
+    static let focusShadowOffsetY: CGFloat = 18
+    /// Tiles beside the focused one step back a little.
+    static let unfocusedOpacity: Double = 0.72
+    static let glowOpacity: Double = 0.7
+    /// Shelves scrolling away under the hero fade and shrink this far.
+    static let departingShelfOpacity: Double = 0.15
+    static let departingShelfScale: CGFloat = 0.94
+    /// Moving the pointer counts as pointing for this long, so content scrolling under a still
+    /// pointer never steals the focus from the keyboard.
+    static let pointerGrace: TimeInterval = 0.6
+
+    // MARK: Motion
+
+    /// The whole of Theatre Mode arriving and leaving.
+    static let enter: Animation = .spring(duration: 0.7, bounce: 0.12)
+    /// Focus springs between tiles with a little life in it.
+    static let focusSpring: Animation = .spring(duration: 0.35, bounce: 0.28)
+    /// Home and the stage trading places, and the stage's artwork gliding.
+    static let screenChange: Animation = .spring(duration: 0.6, bounce: 0.14)
+    /// The backdrop and hero follow the focus, softly, once it rests.
+    static let backdropCrossfade: Animation = .easeInOut(duration: 0.8)
+    static let heroChange: Animation = .spring(duration: 0.45, bounce: 0.1)
+    static let backdropFocusDelay: Duration = .milliseconds(150)
+    /// The cascade as Theatre Mode arrives: each part, then each shelf, a little after the last.
+    static let cascadeStep: Double = 0.06
+    static let cascadeOffset: CGFloat = 36
+    static let topBarDrop: CGFloat = -24
+    /// The app's usual window steps back behind Theatre Mode, and Theatre Mode grows into place.
+    static let recedeScale: CGFloat = 0.94
+    static let recedeBlur: CGFloat = 20
+    static let arriveScale: CGFloat = 1.06
+    /// A new song's artwork slides in from the side, growing from this size.
+    static let trackChangeScale: CGFloat = 0.9
+    static let trackChangeOffset: CGFloat = 120
+    /// The traffic lights fading in and out.
+    static let chromeFade: TimeInterval = 0.25
+    /// Untouched for this long, the stage puts its controls and the pointer away.
+    static let idleDelay: Duration = .seconds(4)
+
+    // MARK: Type
+
+    enum FontSize {
+        static let display: CGFloat = 60
+        static let heroSubtitle: CGFloat = 22
+        static let eyebrow: CGFloat = 13
+        static let shelfTitle: CGFloat = 22
+        static let tileTitle: CGFloat = 16
+        static let tileSubtitle: CGFloat = 13
+        static let stageTitle: CGFloat = 44
+        static let stageArtist: CGFloat = 24
+        static let topBar: CGFloat = 15
+        static let wordmark: CGFloat = 20
+        static let keycap: CGFloat = 12
+        static let control: CGFloat = 24
+        static let primaryControl: CGFloat = 36
+        static let time: CGFloat = 13
+        static let tileSymbol: CGFloat = 44
+    }
+
+    /// Long titles shrink this far before truncating.
+    static let titleMinimumScale: CGFloat = 0.6
+}
+
 /// Color treatments applied to images.
 enum ColorAdjustment {
     /// Now Playing's background deepens the artwork's colors, like Apple Music.

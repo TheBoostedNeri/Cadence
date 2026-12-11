@@ -37,30 +37,59 @@ struct AppCommands: Commands {
                 .disabled(!player.supportsShuffleAndRepeat)
             Button(player.isAutoplayEnabled ? "Turn Off Autoplay" : "Autoplay") { player.toggleAutoplay() }
             Divider()
-            Button("Show Now Playing") { player.presentNowPlaying() }
+            Button("Show Now Playing") { showNowPlaying() }
                 .keyboardShortcut("l")
             Button("Go to Album") {
-                if let track = player.currentTrack { router.showAlbum(for: track) }
+                guard let track = player.currentTrack else { return }
+                leaveTheatre()
+                router.showAlbum(for: track)
             }
             .disabled(player.currentTrack == nil)
             Button("Go to Artist") {
-                if let track = player.currentTrack { router.showArtist(for: track) }
+                guard let track = player.currentTrack else { return }
+                leaveTheatre()
+                router.showArtist(for: track)
             }
             .disabled(player.currentTrack == nil)
         }
         CommandGroup(before: .sidebar) {
-            Button("Home") { router.selectedTab = .home }
-                .keyboardShortcut("1")
-            Button("Discover") { router.selectedTab = .discover }
-                .keyboardShortcut("2")
-            Button("Playlists") { router.selectedTab = .playlists }
-                .keyboardShortcut("3")
-            Button("Recently Played") { router.selectedTab = .recents }
-                .keyboardShortcut("4")
-            Button("Search") { router.selectedTab = .search }
-                .keyboardShortcut("f")
+            #if os(macOS)
+            Button(router.isTheatreActive ? "Exit Theatre Mode" : "Enter Theatre Mode") {
+                router.toggleTheatre()
+            }
+            .keyboardShortcut("t", modifiers: [.control, .command])
+            Divider()
+            #endif
+            // Theatre Mode has its own Home, and no tabs to switch between.
+            Group {
+                Button("Home") { router.selectedTab = .home }
+                    .keyboardShortcut("1")
+                Button("Discover") { router.selectedTab = .discover }
+                    .keyboardShortcut("2")
+                Button("Playlists") { router.selectedTab = .playlists }
+                    .keyboardShortcut("3")
+                Button("Recently Played") { router.selectedTab = .recents }
+                    .keyboardShortcut("4")
+                Button("Search") { router.selectedTab = .search }
+                    .keyboardShortcut("f")
+            }
+            .disabled(router.isTheatreActive)
             Divider()
         }
+    }
+
+    /// In Theatre Mode, Now Playing is its stage rather than the panel beside the app.
+    private func showNowPlaying() {
+        if router.isTheatreActive {
+            if player.currentTrack != nil { router.theatreScreen = .stage }
+        } else {
+            player.presentNowPlaying()
+        }
+    }
+
+    /// Album and artist pages live in the usual window, so Theatre Mode makes way for them.
+    private func leaveTheatre() {
+        if router.isTheatreActive { router.exitTheatre() }
     }
 
     /// Names what choosing it does next: off, then the whole queue, then one song.

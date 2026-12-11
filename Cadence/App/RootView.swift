@@ -26,6 +26,7 @@ struct MainTabView: View {
     @Environment(\.isWideLayout) private var isWideLayout
     @Environment(ServiceHub.self) private var hub
     @Environment(LibraryStore.self) private var library
+    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
     @Namespace private var nowPlayingTransition
 
     #if os(macOS)
@@ -109,17 +110,31 @@ struct MainTabView: View {
     /// The Mac's Now Playing panel is a plain column rather than an inspector: the inspector tries
     /// to grow the window as it opens, and near a screen edge gives up partway, shoving the sidebar
     /// sideways until the animation ends. The column just narrows the content beside it.
+    ///
+    /// Theatre Mode takes the whole window in their place: the usual window steps back, blurring
+    /// away, as Theatre Mode settles in front. The hidden YouTube player (see `body`) stays
+    /// where it is throughout, so the music never stops.
     @ViewBuilder private var windowContent: some View {
         #if os(macOS)
-        HStack(spacing: Spacing.none) {
-            tabs
-            if isPanelOpen {
-                NowPlayingView(presentation: .sidePanel)
-                    .frame(width: Layout.nowPlayingPanelWidth)
-                    .transition(.move(edge: .trailing))
+        ZStack {
+            if router.isTheatreActive {
+                TheatreView()
+                    .transition(isReduceMotionEnabled ? .opacity : AnyTransition(TheatreArrival()))
+                    .zIndex(1)
+            } else {
+                HStack(spacing: Spacing.none) {
+                    tabs
+                    if isPanelOpen {
+                        NowPlayingView(presentation: .sidePanel)
+                            .frame(width: Layout.nowPlayingPanelWidth)
+                            .transition(.move(edge: .trailing))
+                    }
+                }
+                .animation(Motion.standard, value: isPanelOpen)
+                .transition(isReduceMotionEnabled ? .opacity : AnyTransition(TheatreRecede()))
             }
         }
-        .animation(Motion.standard, value: isPanelOpen)
+        .animation(Theatre.enter, value: router.isTheatreActive)
         #else
         tabs
         #endif

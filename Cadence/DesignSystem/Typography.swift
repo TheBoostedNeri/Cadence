@@ -50,4 +50,22 @@ enum Typography {
     static let lyric = Font.largeTitle.weight(.bold)
     static let plainLyrics = Font.title2.weight(.semibold)
     static let versionSwitch = Font.subheadline.weight(.semibold)
+
+    // MARK: Theatre Mode, read from across the room
+
+    static let theatreDisplay = Font.system(size: Theatre.FontSize.display, weight: .heavy, design: .rounded)
+    static let theatreHeroSubtitle = Font.system(size: Theatre.FontSize.heroSubtitle, weight: .medium, design: .rounded)
+    static let theatreEyebrow = Font.system(size: Theatre.FontSize.eyebrow, weight: .bold, design: .rounded)
+    static let theatreShelfTitle = Font.system(size: Theatre.FontSize.shelfTitle, weight: .bold, design: .rounded)
+    static let theatreTileTitle = Font.system(size: Theatre.FontSize.tileTitle, weight: .semibold, design: .rounded)
+    static let theatreTileSubtitle = Font.system(size: Theatre.FontSize.tileSubtitle, weight: .medium, design: .rounded)
+    static let theatreStageTitle = Font.system(size: Theatre.FontSize.stageTitle, weight: .heavy, design: .rounded)
+    static let theatreStageArtist = Font.system(size: Theatre.FontSize.stageArtist, weight: .medium, design: .rounded)
+    static let theatreTopBar = Font.system(size: Theatre.FontSize.topBar, weight: .semibold, design: .rounded)
+    static let theatreWordmark = Font.system(size: Theatre.FontSize.wordmark, weight: .heavy, design: .rounded)
+    static let theatreKeycap = Font.system(size: Theatre.FontSize.keycap, weight: .semibold, design: .rounded)
+    static let theatreControl = Font.system(size: Theatre.FontSize.control, weight: .semibold)
+    static let theatrePrimaryControl = Font.system(size: Theatre.FontSize.primaryControl, weight: .bold)
+    static let theatreTime = Font.system(size: Theatre.FontSize.time, weight: .semibold, design: .rounded).monospacedDigit()
+    static let theatreTileSymbol = Font.system(size: Theatre.FontSize.tileSymbol, weight: .semibold)
 }
