@@ -208,6 +208,17 @@ struct AccountView: View {
             Toggle(isOn: $isDownloadsEnabled) {
                 Label("YouTube Downloads", systemImage: "arrow.down.circle")
             }
+            if !downloads.downloadedVideoIDs.isEmpty {
+                NavigationLink {
+                    DownloadsView()
+                } label: {
+                    LabeledContent {
+                        Text(downloads.downloadedVideoIDs.count, format: .number)
+                    } label: {
+                        Label("Downloaded Songs", systemImage: "music.note.list")
+                    }
+                }
+            }
             if isDownloadsEnabled || downloads.totalBytes > 0 {
                 LabeledContent("Storage Used", value: downloads.totalBytes.formatted(.byteCount(style: .file)))
             }
