@@ -416,6 +416,7 @@ struct TheatreStageView: View {
                 Spacer()
                 TheatreButtonRow(buttons: upNextButtons)
             }
+            .padding(.leading, Theatre.rowFocusRoom)
             .padding(.trailing, Spacing.large)
             if items.isEmpty {
                 Text("Nothing's queued after this song.")
@@ -449,6 +450,8 @@ struct TheatreStageView: View {
                                 .id(index)
                             }
                         }
+                        // Room for a focused row to grow into, as the scroll view clips.
+                        .padding(.leading, Theatre.rowFocusRoom)
                         .padding(.trailing, Spacing.large)
                         .padding(.vertical, Spacing.small)
                     }

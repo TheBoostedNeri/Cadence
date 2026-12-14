@@ -355,6 +355,16 @@ enum Theatre {
     /// The header's artwork, at most this share of the window's height.
     static let listArtworkHeightFraction: CGFloat = 0.36
     static let songRowArtwork: CGFloat = 44
+    /// Room beside a list's rows, inside its scroll view, for a focused row to grow and glow
+    /// into without being clipped.
+    static let rowFocusRoom: CGFloat = 24
+
+    // Settings
+    static let settingsIconSide: CGFloat = 120
+    static let switchWidth: CGFloat = 52
+    static let switchHeight: CGFloat = 30
+    static let switchKnobInset: CGFloat = 3
+    static let swatchSide: CGFloat = 36
 
     /// The More menu's pane.
     static let menuWidth: CGFloat = 420

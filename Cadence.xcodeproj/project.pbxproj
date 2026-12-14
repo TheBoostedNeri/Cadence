@@ -45,6 +45,7 @@
 		3B1FC9A09DA8041095843553 /* LoadState.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5099B1C054C1269A589171 /* LoadState.swift */; };
 		3C3BE28A20D900F59FEA6C17 /* MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9226DB02FC30C078EF644CB /* MiniPlayerView.swift */; };
 		3E29BB1079D86F06B73F6D8E /* YouTubeMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D35ED01CAC2020A01CA7338 /* YouTubeMatcher.swift */; };
+		40F29385D1A97DCDA2F8F236 /* TheatreSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABA6B55574BFB15E44D6249 /* TheatreSettingsPage.swift */; };
 		43A6653D967FC59ABC91624E /* CadenceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD2468FAE7A89F2B18DEDAF /* CadenceApp.swift */; };
 		4465AC3B0344CB151ED5DD69 /* AppleMusicPlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB80AFAB1BD92856B235B9EF /* AppleMusicPlaybackEngine.swift */; };
 		4514A262FC9B1D69F3A8A051 /* ServiceOptionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB9E148D9ADF80F6C97C799 /* ServiceOptionRow.swift */; };
@@ -163,6 +164,7 @@
 		EEAB2EC6CCDCBDEA8B407A2B /* VariableBlur.metal in Sources */ = {isa = PBXBuildFile; fileRef = CB34066F29E0F834C91E2CBD /* VariableBlur.metal */; };
 		EEC17FFF3E6971AD1D0364FB /* YouTubeMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D35ED01CAC2020A01CA7338 /* YouTubeMatcher.swift */; };
 		F062294B8775E74F14640FF2 /* AppleMusicCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF9933FDF614047D2E74F5C7 /* AppleMusicCatalog.swift */; };
+		F1515624B2FFF6C75509B65D /* TheatreSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABA6B55574BFB15E44D6249 /* TheatreSettingsPage.swift */; };
 		F31AF777DDBE55733CAB88A6 /* AppIcon-Teal.icon in Resources */ = {isa = PBXBuildFile; fileRef = 0300BAE6D61AFAB83C78C496 /* AppIcon-Teal.icon */; };
 		F3D825909B3C669A92DC3B99 /* TheatreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36BBAB30DFB1B76696B30565 /* TheatreView.swift */; };
 		F5FEAB3362C253A21D9E8AC2 /* TheatreComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E310C2DE06D28BE348CB626 /* TheatreComponents.swift */; };
@@ -235,6 +237,7 @@
 		A749C288E5597F383050F5CC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A8606F1DFEADB3F2C76A1998 /* AlbumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumView.swift; sourceTree = "<group>"; };
 		A98656A95BC850AA2BB12D8F /* GoogleAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAuthService.swift; sourceTree = "<group>"; };
+		AABA6B55574BFB15E44D6249 /* TheatreSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TheatreSettingsPage.swift; sourceTree = "<group>"; };
 		AAD9CAC4918C691B38787B97 /* EdgeFade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeFade.swift; sourceTree = "<group>"; };
 		B4AB4274288643A2047F8839 /* PlatformAdaptations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformAdaptations.swift; sourceTree = "<group>"; };
 		B69554B78EB76A2D645A2E78 /* TheatreHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TheatreHomeView.swift; sourceTree = "<group>"; };
@@ -422,6 +425,7 @@
 				9A3AFE5C1E1E645F119492B8 /* TheatreListPages.swift */,
 				DC73425A9AB0E7774AB26335 /* TheatreMenu.swift */,
 				928FF58A0EA10E22539BDBFD /* TheatrePages.swift */,
+				AABA6B55574BFB15E44D6249 /* TheatreSettingsPage.swift */,
 				254FACAA161E7DC7916FDEF0 /* TheatreStageView.swift */,
 				58E72E6AAB663012A599E205 /* TheatreTopBlur.swift */,
 				36BBAB30DFB1B76696B30565 /* TheatreView.swift */,
@@ -796,6 +800,7 @@
 				90A4903AC15ED473A2F4760E /* TheatreListPages.swift in Sources */,
 				AFDC869AA04F11727A39086F /* TheatreMenu.swift in Sources */,
 				CF83ED6239761388D8978320 /* TheatrePages.swift in Sources */,
+				F1515624B2FFF6C75509B65D /* TheatreSettingsPage.swift in Sources */,
 				9D5F849801D7539989971983 /* TheatreStageView.swift in Sources */,
 				13EDDCC8D60310E7E29ADA17 /* TheatreTopBlur.swift in Sources */,
 				39E4BE6FCA6027B93FBE478A /* TheatreView.swift in Sources */,
@@ -881,6 +886,7 @@
 				31EDBF16324BA9F7FC7D7F81 /* TheatreListPages.swift in Sources */,
 				84CD7EEF24E5F3675A3FA54B /* TheatreMenu.swift in Sources */,
 				13751F16E57640312543F9D3 /* TheatrePages.swift in Sources */,
+				40F29385D1A97DCDA2F8F236 /* TheatreSettingsPage.swift in Sources */,
 				0C6C39427D7E3ABB34191A7B /* TheatreStageView.swift in Sources */,
 				0FE2322FC1218B5A581FCE79 /* TheatreTopBlur.swift in Sources */,
 				F3D825909B3C669A92DC3B99 /* TheatreView.swift in Sources */,

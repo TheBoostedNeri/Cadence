@@ -316,7 +316,8 @@ struct TheatreListPage<Accessory: View>: View {
     private var songRowID: String { "\(key).songs" }
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theatre.stageSpacing) {
+        // The list brings its own room for a focused row to grow into.
+        HStack(alignment: .top, spacing: Theatre.stageSpacing - Theatre.rowFocusRoom) {
             headerColumn
                 .frame(width: headerWidth)
                 .padding(.top, Theatre.topBarHeight)
@@ -406,6 +407,7 @@ struct TheatreListPage<Accessory: View>: View {
                                 .id(index)
                         }
                     }
+                    .padding(.leading, Theatre.rowFocusRoom)
                     .padding(.trailing, Theatre.edgeMargin)
                     .padding(.vertical, Spacing.large)
                 }

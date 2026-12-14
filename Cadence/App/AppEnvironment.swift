@@ -224,6 +224,8 @@ enum TheatrePage: Hashable {
     case recentlyAdded
     /// All of an artist's songs, from Top Songs' See All.
     case artistSongs(Artist, openedFrom: Track)
+    /// Settings, inside Theatre Mode rather than in a window of its own.
+    case settings
 }
 
 struct PlaylistAddition: Identifiable {

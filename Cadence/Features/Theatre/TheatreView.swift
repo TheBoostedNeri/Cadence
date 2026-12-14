@@ -46,7 +46,6 @@ private struct TheatreRoot: View {
     @Environment(PlayerController.self) private var player
     @Environment(TheatreMenuContext.self) private var menus
     @Environment(\.openURL) private var openURL
-    @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
     @FocusState private var keyFocus: TheatreKeyFocus?
     @Namespace private var artworkNamespace
@@ -78,7 +77,7 @@ private struct TheatreRoot: View {
                     .frame(height: Theatre.topBlurHeight)
                     .opacity(isQuiet ? Opacity.hidden : Opacity.opaque)
                     .animation(Theatre.enter, value: isQuiet)
-                TheatreTopBar(isQuiet: isQuiet, openSettings: { openSettings() })
+                TheatreTopBar(isQuiet: isQuiet)
                     .opacity(model.hasArrived && !isQuiet ? Opacity.opaque : Opacity.hidden)
                     .offset(y: model.hasArrived || isReduceMotionEnabled ? 0 : Theatre.topBarDrop)
                     .animation(Theatre.enter, value: model.hasArrived)
@@ -143,7 +142,7 @@ private struct TheatreRoot: View {
         .onChange(of: model.activation) { _, activation in
             switch activation?.target {
             case .screen(let target): show(target)
-            case .settings: openSettings()
+            case .settings: showSettings()
             default: break
             }
         }
@@ -273,6 +272,8 @@ private struct TheatreRoot: View {
             TheatreChartPage(size: size)
         case .page(.recentlyAdded):
             TheatreRecentlyAddedPage(size: size)
+        case .page(.settings):
+            TheatreSettingsPage(size: size)
         case .page(.artistSongs(let artist, let track)):
             TheatreArtistSongsPage(artist: artist, openedFrom: track, size: size)
         case .page(.catalog(.album(let track))):
@@ -309,6 +310,11 @@ private struct TheatreRoot: View {
         default:
             break
         }
+    }
+
+    /// Settings opens as a page over the section on screen, once.
+    private func showSettings() {
+        if router.theatrePath.last != .settings { router.showTheatrePage(.settings) }
     }
 
     /// Picking the section on screen again goes back to its top, as a tab does.
@@ -352,7 +358,6 @@ private struct TheatrePageDepth: ViewModifier {
 /// and just its symbol otherwise.
 private struct TheatreTopBar: View {
     let isQuiet: Bool
-    let openSettings: () -> Void
 
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
@@ -460,11 +465,18 @@ private struct TheatreTopBar: View {
 
     private var settingsButton: some View {
         let isFocused = model.focus == .settings
+        let isShowing = router.theatrePath.last == .settings && screen != .stage
         return Image(systemName: "gearshape.fill")
             .font(Typography.theatreTopBar)
-            .foregroundStyle(Palette.onPlayer)
+            .foregroundStyle(isShowing ? Palette.onTheatreAccent : Palette.onPlayer)
             .padding(Spacing.small)
+            .background {
+                Circle()
+                    .fill(Palette.theatreAccent)
+                    .opacity(isShowing ? Opacity.opaque : Opacity.hidden)
+            }
             .glassEffect(.regular.interactive(), in: .circle)
+            .animation(Motion.standard, value: isShowing)
             .overlay {
                 Circle()
                     .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
