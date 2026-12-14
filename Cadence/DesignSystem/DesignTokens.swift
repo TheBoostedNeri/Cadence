@@ -24,6 +24,9 @@ enum Radius {
 
 /// Fixed icon dimensions for decorative symbols.
 enum IconSize {
+    /// The download mark beside a song row's duration.
+    static let downloadBadge: CGFloat = 14
+    static let downloadRingWidth: CGFloat = 2
     static let large: CGFloat = 32
     static let xLarge: CGFloat = 56
     static let hero: CGFloat = 96

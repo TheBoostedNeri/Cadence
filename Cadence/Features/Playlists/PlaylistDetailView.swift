@@ -7,6 +7,7 @@ struct PlaylistDetailView: View {
     @Environment(ServiceHub.self) private var hub
     @Environment(PlayerController.self) private var player
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(StorageKey.downloads) private var isDownloadsEnabled = false
     @State private var entries: LoadState<[PlaylistEntry]> = .idle
     @State private var actionError: AppError?
     @State private var renaming: Playlist?
@@ -21,6 +22,10 @@ struct PlaylistDetailView: View {
 
     private var tracks: [Track] { entries.value?.map(\.track) ?? [] }
 
+    private var canDownload: Bool {
+        isDownloadsEnabled && DownloadStore.isSupported && tracks.contains { $0.source == .youtube }
+    }
+
     var body: some View {
         SongListPage {
             header
@@ -30,8 +35,11 @@ struct PlaylistDetailView: View {
         .background { Palette.backgroundGradient.ignoresSafeArea() }
         .navigationTitle(current.title)
         .navigationTitleStyle(.inline)
-        .playlistActions(isEnabled: canEdit) {
-            PlaylistEditMenuItems(playlist: current, renaming: $renaming, deleting: $deleting)
+        .playlistActions(isEnabled: canEdit || canDownload) {
+            DownloadListMenuItems(tracks: tracks)
+            if canEdit {
+                PlaylistEditMenuItems(playlist: current, renaming: $renaming, deleting: $deleting)
+            }
         }
         // A deleted playlist's page closes. In the Mac sidebar its entry disappears, and the
         // window moves on to All Playlists.

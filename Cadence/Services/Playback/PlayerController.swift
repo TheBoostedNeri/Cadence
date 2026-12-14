@@ -89,6 +89,13 @@ final class PlayerController {
     @ObservationIgnored private let config: AppConfig
     @ObservationIgnored private let coordinator = PlayerWebViewCoordinator()
     @ObservationIgnored private let appleMusic = AppleMusicPlaybackEngine()
+    /// Plays downloaded songs from their files.
+    @ObservationIgnored private let localAudio = LocalAudioEngine()
+    /// The downloaded audio of a video, when Downloads is on and the song is saved.
+    @ObservationIgnored var downloadedAudio: ((String) -> URL?)?
+    /// Whether the current YouTube song plays from its download rather than YouTube's player. It
+    /// then needs no visible player, plays in the background, and shows its artwork, not video.
+    private(set) var isPlayingDownload = false
     #if os(iOS)
     @ObservationIgnored private let systemNowPlaying = SystemNowPlaying()
     #endif
@@ -159,6 +166,9 @@ final class PlayerController {
         #endif
         appleMusic.onEvent = { [weak self] event in
             self?.handleAppleMusic(event)
+        }
+        localAudio.onEvent = { [weak self] event in
+            self?.handleLocalAudio(event)
         }
     }
 
@@ -264,17 +274,12 @@ final class PlayerController {
         if source == .appleMusic {
             cancelMatch()
             evaluate(PlayerBridge.pause)
-            #if os(iOS)
-            // Let the system Apple Music player own audio.
-            if #available(iOS 27.0, *) {
-                AVAudioSession.sharedInstance().deactivate(options: .notifyOthersOnDeactivation) { _, _ in }
-            } else {
-                // The synchronous call can block, so keep it off the main thread.
-                Task.detached {
-                    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-                }
+            if isPlayingDownload {
+                isPlayingDownload = false
+                localAudio.stop()
             }
-            #endif
+            // Let the system Apple Music player own audio.
+            releaseAudioSession()
             prepareForTrack(at: start)
             appleMusic.start(queue: queue, at: start)
         } else {
@@ -526,7 +531,11 @@ final class PlayerController {
         case .ended, .failed, .idle:
             load(index: currentIndex)
         default:
-            requestPlay()
+            if isPlayingDownload {
+                localAudio.play()
+            } else {
+                requestPlay()
+            }
         }
     }
 
@@ -534,6 +543,10 @@ final class PlayerController {
         isPlaybackIntended = false
         if isAppleMusicQueue {
             appleMusic.pause()
+            return
+        }
+        if isPlayingDownload {
+            localAudio.pause()
             return
         }
         switch status {
@@ -572,6 +585,8 @@ final class PlayerController {
         refreshSystemNowPlaying()
         if isAppleMusicQueue {
             appleMusic.seek(to: time)
+        } else if isPlayingDownload {
+            localAudio.seek(to: time)
         } else {
             evaluate(PlayerBridge.seek(to: time))
         }
@@ -626,6 +641,7 @@ final class PlayerController {
         volume = newVolume
         UserDefaults.standard.set(newVolume, forKey: StorageKey.playerVolume)
         evaluate(PlayerBridge.setVolume(newVolume))
+        localAudio.setVolume(newVolume)
     }
 
     /// A fresh player page starts at full volume with the video showing.
@@ -638,7 +654,7 @@ final class PlayerController {
     func handleAppDidEnterBackground() {
         backgroundedAt = .now
         systemPauseWindowStart = .now
-        guard currentTrack?.requiresVisiblePlayer == true else { return }
+        guard usesWebPlayer else { return }
         guard isYouTubeBackgroundPlayEnabled else {
             pause()
             return
@@ -654,7 +670,7 @@ final class PlayerController {
     /// briefly leaves the screen, so treat a pause right after this as WebKit's, not the user's.
     func webViewDidMove() {
         applyVideoVisibility()
-        guard currentTrack?.requiresVisiblePlayer == true, isPlaybackAllowed else { return }
+        guard usesWebPlayer, isPlaybackAllowed else { return }
         systemPauseWindowStart = .now
         if isPlaybackIntended && status == .paused {
             resumeAfterSystemPause()
@@ -664,9 +680,14 @@ final class PlayerController {
     func handleAppDidBecomeActive() {
         backgroundedAt = nil
         // Pauses from Control Center while the app was on screen count as the user's.
-        if currentTrack?.requiresVisiblePlayer == true {
+        if usesWebPlayer {
             isPlaybackIntended = isPlaying || status == .loading
         }
+    }
+
+    /// Whether the current song plays in YouTube's player, with its rules on staying visible.
+    private var usesWebPlayer: Bool {
+        currentTrack?.requiresVisiblePlayer == true && !isPlayingDownload
     }
 
     /// YouTube plays while the app is on screen, Now Playing open or not, and in the background
@@ -713,8 +734,8 @@ final class PlayerController {
     /// the app's requests to play, though the system's own controls still work. A fresh player
     /// page starts clean, and the song carries on from the same moment.
     private func rebuildPlayerIfStalled() {
-        guard isPlaybackIntended, status == .paused, AppActivity.isActive,
-              let currentTrack, currentTrack.requiresVisiblePlayer,
+        guard isPlaybackIntended, status == .paused, AppActivity.isActive, usesWebPlayer,
+              let currentTrack,
               PlayerBridge.isValidVideoID(currentTrack.id) else { return }
         pendingVideoID = currentTrack.id
         pendingStartTime = currentTime
@@ -806,6 +827,9 @@ final class PlayerController {
 
         let track = queue[index]
         if track.needsYouTubeMatch {
+            // The previous download stops while the video is found; the YouTube player's
+            // previous video carries on as before.
+            if isPlayingDownload { localAudio.pause() }
             status = .loading
             isPlaybackIntended = true
             pendingVideoID = nil
@@ -817,6 +841,16 @@ final class PlayerController {
             status = .failed(.playback(.invalidVideo))
             return
         }
+        if let file = downloadedAudio?(videoID) {
+            evaluate(PlayerBridge.pause)
+            pendingVideoID = nil
+            isPlayingDownload = true
+            status = .loading
+            isPlaybackIntended = true
+            localAudio.load(file, startingAt: startTime, volume: volume)
+            return
+        }
+        stopDownloadPlayback()
         status = .loading
         isPlaybackIntended = true
         if isPlayerReady {
@@ -879,8 +913,9 @@ final class PlayerController {
 
     fileprivate func handleMessage(_ body: Any) {
         guard let message = PlayerBridge.Message(body: body) else { return }
-        // While Apple Music plays, the idle YouTube player's events must not touch shared state.
-        if isAppleMusicQueue {
+        // While Apple Music or a download plays, the idle YouTube player's events must not touch
+        // shared state.
+        if isAppleMusicQueue || isPlayingDownload {
             if case .ready = message {
                 configureNewPlayer()
             }
@@ -958,13 +993,56 @@ final class PlayerController {
                 isPlaybackIntended = false
             }
         case .ended:
-            status = .ended
-            if repeatMode == .one, let currentIndex {
-                load(index: currentIndex)
-            } else if hasNext {
-                next()
+            trackDidEnd()
+        }
+    }
+
+    /// Plays the song again under Repeat One, or moves on.
+    private func trackDidEnd() {
+        status = .ended
+        if repeatMode == .one, let currentIndex {
+            load(index: currentIndex)
+        } else if hasNext {
+            next()
+        }
+    }
+
+    // MARK: Downloads
+
+    private func handleLocalAudio(_ event: LocalAudioEngine.Event) {
+        guard isPlayingDownload, !isFindingVideo else { return }
+        switch event {
+        case .status(let newStatus):
+            status = newStatus
+            if newStatus == .playing { reportTrackStartIfNeeded() }
+        case .progress(let current, let total):
+            applyReportedPosition(current, duration: total)
+        case .ended:
+            trackDidEnd()
+        }
+    }
+
+    /// Hands audio back from a download to YouTube's player.
+    private func stopDownloadPlayback() {
+        guard isPlayingDownload else { return }
+        isPlayingDownload = false
+        localAudio.stop()
+        // WebKit plays video with its own audio session, and an active one here interrupts it.
+        releaseAudioSession()
+    }
+
+    /// Lets another player own audio: the system Apple Music player, or WebKit's.
+    private func releaseAudioSession() {
+        #if os(iOS)
+        if #available(iOS 27.0, *) {
+            AVAudioSession.sharedInstance().deactivate(options: .notifyOthersOnDeactivation) { _, _ in }
+        } else {
+            // The synchronous call can block, so keep it off the main thread.
+            Task.detached {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             }
         }
+        #endif
     }
 }
 

@@ -17,6 +17,11 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     from: 2.10.1
+  # Extracts YouTube audio on the device for the experimental Downloads (iPhone and iPad only).
+  # Only its local extraction is used; its remote mode would send video IDs to another server.
+  YouTubeKit:
+    url: https://github.com/alexeichhorn/YouTubeKit
+    from: 0.4.9
 
 targets:
   Cadence:
@@ -44,6 +49,8 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_PREVIEWS: YES
         CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - package: YouTubeKit
     info:
       path: Cadence/Resources/Info.plist
       properties:
