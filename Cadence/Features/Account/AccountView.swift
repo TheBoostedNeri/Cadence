@@ -12,6 +12,9 @@ struct AccountView: View {
     @AppStorage(StorageKey.hasCompletedOnboarding) private var hasCompletedOnboarding = true
     @AppStorage(StorageKey.wordByWordLyrics) private var isWordSweepEnabled = false
     @AppStorage(StorageKey.youtubeBackgroundPlay) private var isYouTubeBackgroundPlayEnabled = false
+    @AppStorage(StorageKey.downloads) private var isDownloadsEnabled = false
+    @Environment(DownloadStore.self) private var downloads
+    @State private var isConfirmingRemoveDownloads = false
     @State private var profile: LoadState<ChannelProfile?> = .idle
     @State private var isConfirmingDisconnect = false
 
@@ -194,7 +197,48 @@ struct AccountView: View {
         } footer: {
             Text("Unofficial and for personal use only: keeps YouTube playing in the background or with the phone locked.")
         }
+        #if os(iOS)
+        downloadsSection
+        #endif
     }
+
+    #if os(iOS)
+    private var downloadsSection: some View {
+        Section {
+            Toggle(isOn: $isDownloadsEnabled) {
+                Label("YouTube Downloads", systemImage: "arrow.down.circle")
+            }
+            if !downloads.downloadedVideoIDs.isEmpty {
+                NavigationLink {
+                    DownloadsView()
+                } label: {
+                    LabeledContent {
+                        Text(downloads.downloadedVideoIDs.count, format: .number)
+                    } label: {
+                        Label("Downloaded Songs", systemImage: "music.note.list")
+                    }
+                }
+            }
+            if isDownloadsEnabled || downloads.totalBytes > 0 {
+                LabeledContent("Storage Used", value: downloads.totalBytes.formatted(.byteCount(style: .file)))
+            }
+            if downloads.totalBytes > 0 {
+                Button("Remove All Downloads", role: .destructive) { isConfirmingRemoveDownloads = true }
+            }
+        } footer: {
+            Text("Unofficial and for personal use only: saves YouTube songs on this device to play without a connection, in the background too. It breaks YouTube's Terms, and stops working whenever YouTube changes how it serves songs, until Cadence is updated. Turning it off keeps the songs; remove them here.")
+        }
+        .confirmationDialog(
+            "Remove all downloads?",
+            isPresented: $isConfirmingRemoveDownloads,
+            titleVisibility: .visible
+        ) {
+            Button("Remove All Downloads", role: .destructive) { downloads.removeAll() }
+        } message: {
+            Text("This deletes the saved songs from this device. Your playlists aren't affected.")
+        }
+    }
+    #endif
 
     private var configurationSection: some View {
         Section {

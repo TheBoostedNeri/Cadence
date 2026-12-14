@@ -2,7 +2,8 @@
 
 A native SwiftUI music player for iOS 26+ and macOS 26+ that browses YouTube with the official
 **YouTube Data API v3** and plays songs in YouTube's official **IFrame player**, with
-Liquid Glass throughout. There are no third-party dependencies. An Android version, in Kotlin
+Liquid Glass throughout. Its only third-party dependencies are Sparkle, which updates the Mac app,
+and YouTubeKit, for the iPhone and iPad's experimental Downloads. An Android version, in Kotlin
 and Jetpack Compose, lives in `android/`.
 
 ## Features
@@ -24,6 +25,7 @@ and Jetpack Compose, lives in `android/`.
 - Every song has a ⋯ menu: Play Next, Play Last, Add to Playlist, Go to Album or Artist, Share
 - Pick several songs in Discover and add them to a playlist together
 - Recently Played, kept separately for each service
+- **Downloads** (experimental, iPhone and iPad): save YouTube songs, or a whole playlist, and play them with no connection
 
 ### 💻 iPad and Mac
 - **iPad**: sidebar, song grids, Now Playing beside the app, and keyboard shortcuts
@@ -88,6 +90,13 @@ Apple Music is iPhone and iPad only; on the Mac it shows as unavailable. It runs
 - Account links to the YouTube Terms of Service, Google Privacy Policy and Google's account-access page.
 - The `youtube` OAuth scope is sensitive. Until Google verifies the app, only test users can sign in.
 
+### Experimental settings that break these rules
+
+Both are off by default, unofficial, and for personal use only. Turn them on in Settings.
+
+- **YouTube Background Play** keeps YouTube playing in the background and with the phone locked.
+- **YouTube Downloads** (iPhone and iPad) saves a song's audio from YouTube with [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit). It runs on the device; YouTubeKit's remote mode, which would send video IDs to another server, is never used. Downloaded songs play from the file, in the background too, with their artwork and lyrics saved for offline use. Find them under **Playlists → Downloads**. Downloads stop working whenever YouTube changes how it serves songs, until YouTubeKit (and Cadence) are updated; songs already downloaded keep playing. Album songs cost one YouTube search (100 units) the first time, to find their video.
+
 ## Project layout
 
 ```
@@ -95,7 +104,7 @@ Cadence/
   App/            Entry point, root/tab navigation, dependency container
   DesignSystem/   Spacing, radius, color, typography, motion tokens + shared components
   Models/         Track, Playlist, AppError, LoadState
-  Services/       YouTube API client, Google OAuth (PKCE + Keychain), player bridge, SwiftData recents
-  Features/       Onboarding, Home, Discover, Search, Playlists, Recents, Catalog (albums, artists), Player, Account
+  Services/       YouTube API client, Google OAuth (PKCE + Keychain), player bridge, SwiftData recents, downloads
+  Features/       Onboarding, Home, Discover, Search, Playlists, Recents, Downloads, Catalog (albums, artists), Player, Account
 android/          The Android app: the same layout under app/src/main/java/com/nerijus/cadence
 ```

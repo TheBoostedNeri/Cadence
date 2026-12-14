@@ -53,6 +53,8 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case lyricsService(statusCode: Int)
     case appleMusicAccessNeeded
     case appleMusicAccessDenied
+    /// A song couldn't be saved for offline listening; the detail says why.
+    case download(String)
     case unsupported(String)
     case unknown(String)
 
@@ -104,6 +106,7 @@ nonisolated enum AppError: Error, Equatable, Sendable {
         case .lyricsService: String(localized: "Lyrics Unavailable")
         case .appleMusicAccessNeeded: String(localized: "Apple Music Access Needed")
         case .appleMusicAccessDenied: String(localized: "Apple Music Access Is Off")
+        case .download: String(localized: "Couldn't Download")
         case .unsupported: String(localized: "Not Available")
         case .unknown: String(localized: "Something Went Wrong")
         }
@@ -169,6 +172,8 @@ nonisolated enum AppError: Error, Equatable, Sendable {
             String(localized: "Allow Cadence to use your Apple Music library.")
         case .appleMusicAccessDenied:
             String(localized: "Turn on Media & Apple Music for Cadence in the Settings app.")
+        case .download(let detail):
+            detail
         case .unsupported(let detail):
             detail
         case .unknown(let detail):
@@ -191,13 +196,14 @@ nonisolated enum AppError: Error, Equatable, Sendable {
         case .lyricsService: "quote.bubble"
         case .appleMusicAccessNeeded, .appleMusicAccessDenied: "music.note.house"
         case .unsupported: "nosign"
+        case .download: "arrow.down.circle.dotted"
         case .server, .decoding, .unknown: "exclamationmark.triangle"
         }
     }
 
     var isRetryable: Bool {
         switch self {
-        case .offline, .network, .server, .decoding, .unknown, .apiNotEnabled, .authorizationFailed, .lyricsService,
+        case .offline, .network, .server, .decoding, .unknown, .apiNotEnabled, .authorizationFailed, .lyricsService, .download,
              .playback(.playerConfiguration), .playback(.playerStopped), .playback(.playerError):
             true
         default:

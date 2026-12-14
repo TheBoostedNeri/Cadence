@@ -87,7 +87,8 @@ final class RecentsStore {
 
 extension ModelContainer {
     static func recents(inMemory: Bool) -> ModelContainer {
-        let schema = Schema([RecentPlay.self])
+        // Downloaded songs share the store; a new model is a lightweight migration.
+        let schema = Schema([RecentPlay.self, DownloadedSong.self])
         do {
             return try ModelContainer(
                 for: schema,

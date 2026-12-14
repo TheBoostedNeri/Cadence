@@ -26,6 +26,7 @@ struct MainTabView: View {
     @Environment(\.isWideLayout) private var isWideLayout
     @Environment(ServiceHub.self) private var hub
     @Environment(LibraryStore.self) private var library
+    @Environment(DownloadStore.self) private var downloads
     @Namespace private var nowPlayingTransition
 
     #if os(macOS)
@@ -74,6 +75,7 @@ struct MainTabView: View {
         }
         #endif
         .addToPlaylistSheet(isActive: !player.isNowPlayingPresented)
+        .errorAlert(Binding(get: { downloads.failure }, set: { downloads.failure = $0 }))
         .background(alignment: .bottomLeading) {
             // The YouTube player lives here whenever Now Playing isn't showing a music video:
             // songs show their artwork there instead, and Now Playing may be closed. Moving it
