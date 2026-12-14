@@ -25,8 +25,6 @@ struct TheatreLensShape: Equatable {
     static let pill = TheatreLensShape(cornerRadius: nil)
     /// A circle filling round glass, like the top bar's Settings.
     static let circle = TheatreLensShape(cornerRadius: nil, isCircle: true)
-    /// A slab around a bar and its labels.
-    static let bar = TheatreLensShape(cornerRadius: Radius.large, outset: Theatre.Glass.barOutset)
 }
 
 /// The focused view, reported up to where its lens is drawn.

@@ -539,8 +539,8 @@ struct TheatreStageView: View {
     }
 }
 
-/// A thick progress bar with the times beneath. Focused, it grows on a slab of the lens's
-/// glass, and ← and → move through the song; clicking it jumps there.
+/// A thick progress bar with the times beneath. Focused, it grows in a slim pool of the
+/// lens's glass, and ← and → move through the song; clicking it jumps there.
 private struct TheatreProgressBar: View {
     @Environment(TheatreModel.self) private var model
     @Environment(PlayerController.self) private var player
@@ -564,6 +564,8 @@ private struct TheatreProgressBar: View {
                         .frame(width: proxy.size.width * fraction)
                 }
                 .frame(height: height)
+                // A slim pool of glass around the bar itself, not its times.
+                .theatreLens(.progress, shape: .control)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { location in
@@ -582,7 +584,7 @@ private struct TheatreProgressBar: View {
         }
         .animation(Theatre.focusSpring, value: isFocused)
         // Return plays and pauses; clicking the bar itself jumps there.
-        .theatreFocusable(.progress, lens: .bar) { _ in player.togglePlayPause() }
+        .theatreFocusable(.progress, lens: nil) { _ in player.togglePlayPause() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Song Position")
         .accessibilityValue(Duration.seconds(player.currentTime).formatted(.time(pattern: .minuteSecond)))
@@ -611,6 +613,7 @@ private struct TheatreVolumeBar: View {
                         .frame(width: proxy.size.width * min(max(player.volume, 0), 1))
                 }
                 .frame(height: height)
+                .theatreLens(.volume, shape: .control)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { location in
@@ -626,7 +629,7 @@ private struct TheatreVolumeBar: View {
         .foregroundStyle(Palette.onPlayer)
         .opacity(isFocused ? Opacity.opaque : Opacity.secondaryOnMedia)
         .animation(Theatre.focusSpring, value: isFocused)
-        .theatreFocusable(.volume, lens: .bar) { _ in
+        .theatreFocusable(.volume, lens: nil) { _ in
             player.setVolume(player.volume > 0 ? 0 : PlaybackPolicy.fullVolume)
         }
         .accessibilityElement(children: .ignore)

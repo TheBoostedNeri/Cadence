@@ -436,8 +436,6 @@ enum Theatre {
         static let tileOutset: CGFloat = 8
         /// The pool of glass a focused button or control sits in.
         static let controlOutset: CGFloat = 6
-        /// The slab under a focused bar, around it and its times.
-        static let barOutset: CGFloat = 12
         /// The lens's spring: how long it takes to get there, and how much it wobbles on
         /// arrival (a damping fraction under 1 overshoots).
         static let lensResponse: Double = 0.42

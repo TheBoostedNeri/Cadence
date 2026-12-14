@@ -531,53 +531,53 @@ struct TheatreControlButton: View {
     }
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(isPrimary ? Typography.theatrePrimaryControl : isSmall ? Typography.theatreSmallControl : Typography.theatreControl)
-            .contentTransition(.symbolEffect(.replace))
-            .foregroundStyle(isOn ? Palette.onTheatreAccent : Palette.onPlayer)
-            .frame(width: side, height: side)
-            .background {
-                TheatreControlGlass(
-                    side: side,
-                    isOn: isOn,
-                    presses: presses,
-                    wave: wave,
-                    waveDelay: Double(waveIndex) * Theatre.Glass.waveStep
-                )
-            }
-            .theatreLens(.control(control), shape: .control)
-            .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
-            .opacity(isEnabled ? Opacity.opaque : Opacity.inactive)
-            .animation(Theatre.focusSpring, value: isFocused)
-            .animation(Motion.standard, value: isOn)
-            .theatreFocusable(.control(control), menu: menu, lens: nil) { _ in
-                presses += 1
-                if isEnabled { perform() }
-            }
-            .help(Text(label))
-            .accessibilityElement()
-            .accessibilityLabel(label)
+        TheatreControlGlass(
+            side: side,
+            isOn: isOn,
+            presses: presses,
+            wave: wave,
+            waveDelay: Double(waveIndex) * Theatre.Glass.waveStep
+        ) {
+            Image(systemName: symbol)
+                .font(isPrimary ? Typography.theatrePrimaryControl : isSmall ? Typography.theatreSmallControl : Typography.theatreControl)
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isOn ? Palette.onTheatreAccent : Palette.onPlayer)
+        }
+        .theatreLens(.control(control), shape: .control)
+        .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+        .opacity(isEnabled ? Opacity.opaque : Opacity.inactive)
+        .animation(Theatre.focusSpring, value: isFocused)
+        .animation(Motion.standard, value: isOn)
+        .theatreFocusable(.control(control), menu: menu, lens: nil) { _ in
+            presses += 1
+            if isEnabled { perform() }
+        }
+        .help(Text(label))
+        .accessibilityElement()
+        .accessibilityLabel(label)
     }
 }
 
-/// A control's round glass. A press dips it, then swells it past its spacing so it melts
-/// into the glass beside it (they share a `GlassEffectContainer`), before it springs back;
-/// a wave swells it a little, a moment after the control before it.
-private struct TheatreControlGlass: View {
+/// A control's symbol on its round glass, the symbol drawn on the glass rather than under it.
+/// A press dips the glass, then swells it past its spacing so it melts into the glass beside
+/// it (they share a `GlassEffectContainer`), before it springs back; a wave swells it a
+/// little, a moment after the control before it. The control keeps its place throughout.
+private struct TheatreControlGlass<Symbol: View>: View {
     let side: CGFloat
     let isOn: Bool
     let presses: Int
     let wave: AnyHashable?
     let waveDelay: Double
+    @ViewBuilder let symbol: Symbol
 
     @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
 
     var body: some View {
-        Color.clear
-            .keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? nil : wave) { glass, waveSwell in
-                glass.keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? 0 : presses) { glass, pressSwell in
+        symbol
+            .keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? nil : wave) { content, waveSwell in
+                content.keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? 0 : presses) { content, pressSwell in
                     let glassSide = side * waveSwell * pressSwell
-                    glass
+                    content
                         .frame(width: glassSide, height: glassSide)
                         .glassEffect(
                             isOn ? .regular.tint(Palette.theatreAccent).interactive() : .regular.interactive(),
