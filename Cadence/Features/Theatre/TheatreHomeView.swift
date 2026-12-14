@@ -272,7 +272,7 @@ struct TheatreDiscoverView: View {
                 title: genre.name,
                 subtitle: String(localized: "Top Songs"),
                 symbol: genre.systemImage,
-                tint: Palette.genreTints[index % Palette.genreTints.count],
+                tint: Palette.theatreTileFill,
                 hints: [.open]
             ) { _ in
                 router.showTheatrePage(.genre(genre))
@@ -338,7 +338,7 @@ struct TheatrePlaylistsView: View {
                 title: String(localized: "New Playlist"),
                 subtitle: String(localized: "Create"),
                 symbol: "plus",
-                tint: Palette.brand,
+                tint: Palette.theatreTileFill,
                 hints: [TheatreHint(key: "↩", label: "Create")]
             ) { _ in
                 model.isCreatingPlaylist = true

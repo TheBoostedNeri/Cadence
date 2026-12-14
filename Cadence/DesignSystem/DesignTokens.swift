@@ -291,6 +291,14 @@ enum Theatre {
     /// The strip at the top holding the top bar. Home scrolls up under it, blurring
     /// progressively toward the window's top edge.
     static let topBarHeight: CGFloat = 96
+    /// The darkening under the top bar reaches this far down, past the bar's bottom.
+    static let topBlurHeight: CGFloat = 140
+    /// How blurred content gets as it scrolls up under the top bar: sharp at the bar's bottom,
+    /// fully blurred this close to the window's top edge.
+    static let topBlurRadius: CGFloat = 14
+    static let topBlurFullDepth: CGFloat = 16
+    /// How dark it gets along the top edge, so the bar reads over bright artwork.
+    static let topBlurDim: Double = 0.25
     /// The hero is gone once it has scrolled this share of its height under the top bar, and
     /// it drifts up this much faster than the page as it goes.
     static let heroFadeDistanceFraction: CGFloat = 0.5
@@ -365,7 +373,7 @@ enum Theatre {
     static let focusShadowOffsetY: CGFloat = 18
     /// Tiles beside the focused one step back a little.
     static let unfocusedOpacity: Double = 0.72
-    static let glowOpacity: Double = 0.7
+    static let glowOpacity: Double = 0.4
     /// Moving the pointer counts as pointing for this long, so content scrolling under a still
     /// pointer never steals the focus from the keyboard.
     static let pointerGrace: TimeInterval = 0.6

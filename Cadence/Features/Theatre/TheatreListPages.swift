@@ -287,11 +287,6 @@ struct TheatreGenrePage: View {
     @Environment(PlayerController.self) private var player
     @State private var songs: LoadState<[Track]> = .idle
 
-    private var tint: Color {
-        let index = MusicGenre.all.firstIndex(of: genre) ?? 0
-        return Palette.genreTints[index % Palette.genreTints.count]
-    }
-
     var body: some View {
         let tracks = CatalogPlayback.tracks(songs.value ?? [], on: hub.current)
         TheatreListPage(
@@ -301,7 +296,7 @@ struct TheatreGenrePage: View {
                 eyebrow: "Top Songs",
                 title: genre.name,
                 symbol: genre.systemImage,
-                tint: tint
+                tint: Palette.theatreTileFill
             ),
             buttons: [TheatreButton].playShuffle("genre", isEnabled: !tracks.isEmpty) { shuffled in
                 player.play(shuffled ? tracks.shuffled() : tracks)
@@ -451,10 +446,10 @@ struct TheatreSearchView: View {
         .glassEffect(.regular.interactive(), in: .capsule)
         .overlay {
             Capsule()
-                .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
                 .opacity(isFieldFocused ? Opacity.opaque : Opacity.hidden)
         }
-        .shadow(color: Palette.brand.opacity(isFieldFocused ? Theatre.glowOpacity / 2 : 0), radius: Theatre.focusGlowRadius)
+        .shadow(color: Palette.theatreAccent.opacity(isFieldFocused ? Theatre.glowOpacity / 2 : 0), radius: Theatre.focusGlowRadius)
         .animation(Theatre.focusSpring, value: isFieldFocused)
         .onTapGesture { model.setFocus(.action(TheatreActionID.searchField), byKeyboard: false) }
     }

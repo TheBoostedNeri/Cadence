@@ -20,9 +20,11 @@
 		0A33483DBDB8A2BFCFD4C30E /* CatalogPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EF862DBB2D9E63FB65DC9E /* CatalogPages.swift */; };
 		0BB01A7D83A24C334BB2C660 /* PlaylistsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 996FE1B8EB51A59BD6777505 /* PlaylistsView.swift */; };
 		0C6C39427D7E3ABB34191A7B /* TheatreStageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 254FACAA161E7DC7916FDEF0 /* TheatreStageView.swift */; };
+		0FE2322FC1218B5A581FCE79 /* TheatreTopBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58E72E6AAB663012A599E205 /* TheatreTopBlur.swift */; };
 		11B8D02EE3054D9CF312AC4C /* ServiceOptionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB9E148D9ADF80F6C97C799 /* ServiceOptionRow.swift */; };
 		11C691E3023013F85E495AE3 /* PlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3093EAC324B8D493088B118C /* PlayerController.swift */; };
 		13751F16E57640312543F9D3 /* TheatrePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 928FF58A0EA10E22539BDBFD /* TheatrePages.swift */; };
+		13EDDCC8D60310E7E29ADA17 /* TheatreTopBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58E72E6AAB663012A599E205 /* TheatreTopBlur.swift */; };
 		15D9AEFDE9069420B6699105 /* SystemNowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FA27D6E2BCC3E0E51415962 /* SystemNowPlaying.swift */; };
 		16D7B6B0EC18112400267DDC /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F38B48A69F629CE56303589 /* NowPlayingView.swift */; };
 		18D38588C60A2F0EC57DD56F /* ArtistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C3B94D3F2D0B406E6560AE /* ArtistView.swift */; };
@@ -201,6 +203,7 @@
 		4E310C2DE06D28BE348CB626 /* TheatreComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TheatreComponents.swift; sourceTree = "<group>"; };
 		4F22008EB8275B631EBA6E96 /* YouTubeLikes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeLikes.swift; sourceTree = "<group>"; };
 		52D8CD0E66C117E19911EFE6 /* LivingArtworkBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivingArtworkBackdrop.swift; sourceTree = "<group>"; };
+		58E72E6AAB663012A599E205 /* TheatreTopBlur.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TheatreTopBlur.swift; sourceTree = "<group>"; };
 		5B84C9C4FB5C1152F7515167 /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
 		5C696C0ADFB30BA8DC5D18D4 /* EventDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventDiagnostics.swift; sourceTree = "<group>"; };
 		5D22E63DFBE72A87375A2220 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
@@ -420,6 +423,7 @@
 				DC73425A9AB0E7774AB26335 /* TheatreMenu.swift */,
 				928FF58A0EA10E22539BDBFD /* TheatrePages.swift */,
 				254FACAA161E7DC7916FDEF0 /* TheatreStageView.swift */,
+				58E72E6AAB663012A599E205 /* TheatreTopBlur.swift */,
 				36BBAB30DFB1B76696B30565 /* TheatreView.swift */,
 				FA852672CA74F5D9FE87B0DE /* TheatreWindowChrome.swift */,
 			);
@@ -793,6 +797,7 @@
 				AFDC869AA04F11727A39086F /* TheatreMenu.swift in Sources */,
 				CF83ED6239761388D8978320 /* TheatrePages.swift in Sources */,
 				9D5F849801D7539989971983 /* TheatreStageView.swift in Sources */,
+				13EDDCC8D60310E7E29ADA17 /* TheatreTopBlur.swift in Sources */,
 				39E4BE6FCA6027B93FBE478A /* TheatreView.swift in Sources */,
 				DB2A7B4C3E3C5E86C73C5ED8 /* TheatreWindowChrome.swift in Sources */,
 				FB62B8983628201584483837 /* TrackViews.swift in Sources */,
@@ -877,6 +882,7 @@
 				84CD7EEF24E5F3675A3FA54B /* TheatreMenu.swift in Sources */,
 				13751F16E57640312543F9D3 /* TheatrePages.swift in Sources */,
 				0C6C39427D7E3ABB34191A7B /* TheatreStageView.swift in Sources */,
+				0FE2322FC1218B5A581FCE79 /* TheatreTopBlur.swift in Sources */,
 				F3D825909B3C669A92DC3B99 /* TheatreView.swift in Sources */,
 				FF01CBC9F50037B0F1F286CD /* TheatreWindowChrome.swift in Sources */,
 				7DD41BEE5FC879AD0BBEB943 /* TrackViews.swift in Sources */,

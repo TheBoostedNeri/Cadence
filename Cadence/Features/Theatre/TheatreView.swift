@@ -74,6 +74,10 @@ private struct TheatreRoot: View {
                 backdrop
                     .cascade(step: 0)
                 pageContent(size: size)
+                TheatreTopDim()
+                    .frame(height: Theatre.topBlurHeight)
+                    .opacity(isQuiet ? Opacity.hidden : Opacity.opaque)
+                    .animation(Theatre.enter, value: isQuiet)
                 TheatreTopBar(isQuiet: isQuiet, openSettings: { openSettings() })
                     .opacity(model.hasArrived && !isQuiet ? Opacity.opaque : Opacity.hidden)
                     .offset(y: model.hasArrived || isReduceMotionEnabled ? 0 : Theatre.topBarDrop)
@@ -358,26 +362,14 @@ private struct TheatreTopBar: View {
     private var screen: TheatreScreen { router.theatreScreen }
 
     var body: some View {
-        ZStack {
-            HStack(spacing: Spacing.large) {
-                Text("Cadence")
-                    .font(Typography.theatreWordmark)
-                    .foregroundStyle(Palette.onPlayer)
-                Spacer()
-                if screen != .stage, let track = player.currentTrack {
-                    nowPlayingChip(track)
-                        .transition(.opacity.combined(with: .scale))
-                }
-                TimelineView(.everyMinute) { context in
-                    Text(context.date, format: .dateTime.hour().minute())
-                        .font(Typography.theatreTopBar)
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.onPlayer)
-                }
-                settingsButton
-                TheatreKeyHint(key: "esc", label: screen == .home && router.theatrePath.isEmpty ? "Exit" : "Back")
-            }
+        TheatreTopBarLayout(spacing: Spacing.large) {
+            Text("Cadence")
+                .font(Typography.theatreWordmark)
+                .foregroundStyle(Palette.onPlayer)
+                .fixedSize()
             sectionPicker
+                .fixedSize()
+            trailingItems
         }
         .animation(Motion.standard, value: screen)
         .padding(.horizontal, Theatre.edgeMargin)
@@ -388,6 +380,28 @@ private struct TheatreTopBar: View {
                 .frame(height: Theatre.stageTopClearance)
                 .contentShape(.rect)
                 .gesture(WindowDragGesture())
+        }
+    }
+
+    /// The song playing, the time, Settings and Esc. In a narrow window the song's title
+    /// shortens to fit beside the sections; everything else keeps its size.
+    private var trailingItems: some View {
+        HStack(spacing: Spacing.large) {
+            if screen != .stage, let track = player.currentTrack {
+                nowPlayingChip(track)
+                    .transition(.opacity.combined(with: .scale))
+            }
+            TimelineView(.everyMinute) { context in
+                Text(context.date, format: .dateTime.hour().minute())
+                    .font(Typography.theatreTopBar)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.onPlayer)
+            }
+            .fixedSize()
+            settingsButton
+                .fixedSize()
+            TheatreKeyHint(key: "esc", label: screen == .home && router.theatrePath.isEmpty ? "Exit" : "Back")
+                .fixedSize()
         }
     }
 
@@ -425,7 +439,7 @@ private struct TheatreTopBar: View {
         }
         .overlay {
             Capsule()
-                .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
                 .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
         }
         .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
@@ -453,7 +467,7 @@ private struct TheatreTopBar: View {
             .glassEffect(.regular.interactive(), in: .circle)
             .overlay {
                 Circle()
-                    .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                    .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
                     .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
             }
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
@@ -476,7 +490,9 @@ private struct TheatreTopBar: View {
             Text(track.title)
                 .font(Typography.theatreTileSubtitle)
                 .lineLimit(1)
+                .truncationMode(.tail)
                 .frame(maxWidth: Theatre.chipTitleMaxWidth, alignment: .leading)
+                .layoutPriority(-1)
             Image(systemName: "waveform")
                 .font(Typography.theatreKeycap)
                 .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
@@ -491,6 +507,45 @@ private struct TheatreTopBar: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Shows the song playing")
+    }
+}
+
+/// The top bar's three parts: the leading one at the start, the trailing one at the end, and
+/// the middle one centered in the window, or as near the center as it fits between them. The
+/// trailing part gets the room the others leave, so it can choose what to show in it.
+private struct TheatreTopBarLayout: SwiftUI.Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = measure(width: proposal.width, subviews: subviews)
+        let height = sizes.map(\.height).max() ?? 0
+        let width = proposal.width ?? sizes.map(\.width).reduce(spacing * 2, +)
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let sizes = measure(width: bounds.width, subviews: subviews)
+        let (leading, middle, trailing) = (sizes[0], sizes[1], sizes[2])
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(leading))
+        subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: ProposedViewSize(trailing))
+        let lowest = bounds.minX + leading.width + spacing
+        let highest = bounds.maxX - trailing.width - spacing - middle.width
+        let centered = bounds.midX - middle.width / 2
+        let x = highest >= lowest ? min(max(centered, lowest), highest) : lowest
+        subviews[1].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(middle))
+    }
+
+    private func measure(width: CGFloat?, subviews: Subviews) -> [CGSize] {
+        guard subviews.count == 3 else { return subviews.map { $0.sizeThatFits(.unspecified) } }
+        let leading = subviews[0].sizeThatFits(.unspecified)
+        let middle = subviews[1].sizeThatFits(.unspecified)
+        guard let width else {
+            return [leading, middle, subviews[2].sizeThatFits(.unspecified)]
+        }
+        let room = max(width - leading.width - middle.width - spacing * 2, 0)
+        let trailing = subviews[2].sizeThatFits(ProposedViewSize(width: room, height: nil))
+        return [leading, middle, trailing]
     }
 }
 

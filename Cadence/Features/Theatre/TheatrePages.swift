@@ -58,11 +58,13 @@ struct TheatreShelvesPage: View {
                         // little faster than the page.
                         .opacity(1 - heroFade)
                         .offset(y: isReduceMotionEnabled ? 0 : -heroFade * heroHeight * Theatre.heroScrollDrift)
+                        .theatreEdgeBlur()
                         .id(Self.heroID)
                         .cascade(step: 1)
                     if let status, shelves.isEmpty {
                         TheatreStatusView(status: status)
                             .frame(maxWidth: .infinity)
+                            .theatreEdgeBlur()
                             .cascade(step: 2)
                     }
                     ForEach(Array(shelves.enumerated()), id: \.element.id) { index, shelf in
@@ -82,7 +84,7 @@ struct TheatreShelvesPage: View {
                 .padding(.bottom, max(size.height - Theatre.topBarHeight - tileSide * 2, 0))
             }
             .scrollIndicators(.hidden)
-            .theatreTopBarBlur()
+            .theatreTopBarRoom()
             .onScrollGeometryChange(for: Double.self) { [fadeDistance = heroHeight * Theatre.heroFadeDistanceFraction] geometry in
                 let scrolled = geometry.contentOffset.y + geometry.contentInsets.top
                 let fade = min(max(scrolled / max(fadeDistance, 1), 0), 1)
@@ -251,7 +253,7 @@ struct TheatreHeroText<Footer: View>: View {
                     .font(Typography.theatreEyebrow)
                     .textCase(.uppercase)
                     .tracking(Theatre.eyebrowTracking)
-                    .foregroundStyle(Palette.brand)
+                    .foregroundStyle(Palette.theatreAccent)
             }
             Text(title)
                 .font(Typography.theatreDisplay)
@@ -360,7 +362,7 @@ struct TheatreListPage<Accessory: View>: View {
                         .font(Typography.theatreEyebrow)
                         .textCase(.uppercase)
                         .tracking(Theatre.eyebrowTracking)
-                        .foregroundStyle(Palette.brand)
+                        .foregroundStyle(Palette.theatreAccent)
                 }
                 Text(header.title)
                     .font(Typography.theatreStageTitle)
@@ -408,7 +410,7 @@ struct TheatreListPage<Accessory: View>: View {
                     .padding(.vertical, Spacing.large)
                 }
                 .scrollIndicators(.hidden)
-                .theatreTopBarBlur()
+                .theatreTopBarRoom()
                 .onChange(of: model.focus) { _, focus in
                     guard model.focusMovedByKeyboard, case .item(songRowID, let index) = focus else { return }
                     withAnimation(Theatre.focusSpring) {
@@ -461,15 +463,15 @@ extension TheatreListPage where Accessory == EmptyView {
 }
 
 extension View {
-    /// Leaves room for the top bar, which Theatre Mode draws over every page, and blurs what
-    /// scrolls under it, more and more toward the window's top edge, all the way up.
-    func theatreTopBarBlur() -> some View {
+    /// Leaves room for the top bar, which Theatre Mode draws over every page. What scrolls
+    /// under it is blurred by `TheatreTopBlur`, so the system's own edge effect stays off.
+    func theatreTopBarRoom() -> some View {
         safeAreaBar(edge: .top, spacing: Spacing.none) {
             Color.clear
                 .frame(height: Theatre.topBarHeight)
                 .allowsHitTesting(false)
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .scrollEdgeEffectHidden(true, for: .top)
     }
 }
 

@@ -200,6 +200,7 @@ struct TheatreTile: View {
         }
         .opacity(isFocused ? Opacity.opaque : Theatre.unfocusedOpacity)
         .animation(Theatre.focusSpring, value: isFocused)
+        .theatreEdgeBlur()
         .theatreFocusable(focusID, menu: item.menu, perform: item.perform)
         .accessibilityElement(children: .combine)
     }
@@ -237,13 +238,13 @@ struct TheatreTile: View {
         .clipShape(shape)
         .overlay {
             shape
-                .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
                 .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
         }
         // Each tile is its own source; the stage's artwork takes the ID of the tile that
         // started the song, so it grows out of that tile and settles back into it.
         .matchedGeometryEffect(id: focusID, in: artworkNamespace)
-        .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
+        .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
         .shadow(
             color: Palette.shadow,
             radius: isFocused ? Theatre.focusShadowRadius : Elevation.shadowRadius / 2,
@@ -268,6 +269,7 @@ struct TheatrePlaceholderTile: View {
                 .frame(width: side * Theatre.placeholderTitleFraction, height: Theatre.FontSize.tileTitle)
         }
         .opacity(isDimmed ? Opacity.unavailable : Opacity.opaque)
+        .theatreEdgeBlur()
         .onAppear {
             withAnimation(Theatre.placeholderPulse) {
                 isDimmed = true
@@ -305,6 +307,7 @@ struct TheatreShelfRow: View {
             .opacity(focusedIndex != nil ? Opacity.opaque : Opacity.secondaryOnMedia)
             .padding(.horizontal, Theatre.edgeMargin)
             .animation(Theatre.focusSpring, value: focusedIndex != nil)
+            .theatreEdgeBlur()
             .accessibilityAddTraits(.isHeader)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
@@ -354,12 +357,12 @@ struct TheatreActionButton: View {
     var body: some View {
         Label(button.title, systemImage: button.systemImage)
             .font(Typography.theatreTileTitle)
-            .foregroundStyle(button.isProminent ? Palette.onBrand : Palette.onPlayer)
+            .foregroundStyle(button.isProminent ? Palette.onTheatreAccent : Palette.onPlayer)
             .padding(.horizontal, Spacing.xLarge)
             .padding(.vertical, Spacing.medium)
             .background {
                 Capsule()
-                    .fill(Palette.brand)
+                    .fill(Palette.theatreAccent)
                     .opacity(button.isProminent ? Opacity.opaque : Opacity.hidden)
             }
             .glassEffect(.regular.interactive(), in: .capsule)
@@ -367,7 +370,7 @@ struct TheatreActionButton: View {
                 Capsule()
                     .strokeBorder(isFocused ? Palette.onPlayer : .clear, lineWidth: Theatre.focusRingWidth)
             }
-            .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
+            .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .opacity(button.isEnabled ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isFocused)
@@ -412,7 +415,8 @@ struct TheatreSongRow: View {
             VStack(alignment: .leading, spacing: Spacing.xxSmall) {
                 Text(song.track.title)
                     .font(Typography.theatreTileTitle)
-                    .foregroundStyle(isCurrent ? Palette.brand : Palette.onPlayer)
+                    // The song playing stands out by weight, beside its moving bars.
+                    .fontWeight(isCurrent ? .heavy : nil)
                 if song.showsArtist {
                     Text(song.track.artist)
                         .font(Typography.theatreTileSubtitle)
@@ -439,12 +443,13 @@ struct TheatreSongRow: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
-                .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
                 .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
         }
-        .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity / 2 : 0), radius: Theatre.focusGlowRadius)
+        .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity / 2 : 0), radius: Theatre.focusGlowRadius)
         .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)
         .animation(Theatre.focusSpring, value: isFocused)
+        .theatreEdgeBlur()
         .theatreFocusable(focusID, menu: song.menu, perform: song.play)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
@@ -540,20 +545,20 @@ struct TheatreControlButton: View {
         Image(systemName: symbol)
             .font(isPrimary ? Typography.theatrePrimaryControl : isSmall ? Typography.theatreSmallControl : Typography.theatreControl)
             .contentTransition(.symbolEffect(.replace))
-            .foregroundStyle(isOn ? Palette.onBrand : Palette.onPlayer)
+            .foregroundStyle(isOn ? Palette.onTheatreAccent : Palette.onPlayer)
             .frame(width: side, height: side)
             .background {
                 Circle()
-                    .fill(Palette.brand)
+                    .fill(Palette.theatreAccent)
                     .opacity(isOn ? Opacity.opaque : Opacity.hidden)
             }
             .glassEffect(.regular.interactive(), in: .circle)
             .overlay {
                 Circle()
-                    .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                    .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
                     .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
             }
-            .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
+            .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .opacity(isEnabled ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isFocused)

@@ -234,7 +234,7 @@ struct TheatreStageView: View {
                     .font(Typography.theatreEyebrow)
                     .textCase(.uppercase)
                     .tracking(Theatre.eyebrowTracking)
-                    .foregroundStyle(Palette.brand)
+                    .foregroundStyle(Palette.theatreAccent)
                 Text(track.title)
                     .font(Typography.theatreStageTitle)
                     .lineLimit(panel != nil ? 2 : 3)
@@ -524,11 +524,11 @@ private struct TheatreProgressBar: View {
                     Capsule()
                         .fill(.white.opacity(Opacity.tint))
                     Capsule()
-                        .fill(isFocused ? Palette.brand : Palette.onPlayer)
+                        .fill(isFocused ? Palette.theatreAccent : Palette.onPlayer)
                         .frame(width: proxy.size.width * fraction)
                 }
                 .frame(height: height)
-                .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius / 2)
+                .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius / 2)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { location in
@@ -572,11 +572,11 @@ private struct TheatreVolumeBar: View {
                     Capsule()
                         .fill(.white.opacity(Opacity.tint))
                     Capsule()
-                        .fill(isFocused ? Palette.brand : Palette.onPlayer)
+                        .fill(isFocused ? Palette.theatreAccent : Palette.onPlayer)
                         .frame(width: proxy.size.width * min(max(player.volume, 0), 1))
                 }
                 .frame(height: height)
-                .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius / 2)
+                .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius / 2)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { location in

@@ -301,7 +301,7 @@ struct TheatreMenuOverlay: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                    .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                    .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
                     .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
             }
             .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)

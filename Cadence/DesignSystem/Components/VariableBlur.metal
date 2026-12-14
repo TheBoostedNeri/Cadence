@@ -49,3 +49,36 @@ constant int kTapsPerSide = 16;
     }
     return color;
 }
+
+/// One pass of a blur that grows toward the top of the window, for content scrolling up under
+/// a bar: a view blurs itself by where it is on screen, sharp below `clearAt` and blurred by
+/// `maxRadius` above `fullAt` (both measured down from the window's top). Run it twice, across
+/// then down, as `variableBlur`. Samples aren't clamped to the view, so its edges soften into
+/// what's around it as it blurs.
+///
+/// - `top`: the view's top edge, down from the window's top.
+[[ stitchable ]] half4 edgeBlur(
+    float2 position,
+    SwiftUI::Layer layer,
+    float top,
+    float fullAt,
+    float clearAt,
+    float maxRadius,
+    float2 direction
+) {
+    float progress = 1.0 - smoothstep(fullAt, clearAt, top + position.y);
+    float radius = maxRadius * progress;
+    if (radius < 0.5) {
+        return layer.sample(position);
+    }
+
+    half4 total = half4(0.0);
+    float weightTotal = 0.0;
+    for (int i = -kTapsPerSide; i <= kTapsPerSide; i++) {
+        float t = float(i) / float(kTapsPerSide);
+        float weight = exp(-4.0 * t * t);
+        total += layer.sample(position + direction * (t * radius)) * half(weight);
+        weightTotal += weight;
+    }
+    return total / half(weightTotal);
+}
