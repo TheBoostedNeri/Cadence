@@ -3,8 +3,9 @@ import AppKit
 import SwiftUI
 
 /// Clears the window's title bar for Theatre Mode, so the picture runs to the window's top
-/// edge, and fades the traffic lights in only while `showsButtons`. Everything goes back the
-/// way it was when Theatre Mode ends.
+/// edge, while the traffic lights stay where they always are. They fade out only while
+/// `showsButtons` is off, as the stage goes quiet. Everything goes back the way it was when
+/// Theatre Mode ends.
 struct TheatreWindowChrome: NSViewRepresentable {
     let showsButtons: Bool
 

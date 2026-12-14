@@ -116,8 +116,6 @@ final class TheatreModel {
     /// The tile that started the song, which the stage's artwork grows out of.
     var launchTile: TheatreFocusID?
     var stagePanel: StagePanel?
-    /// The pointer is near the window's top edge, so the traffic lights show.
-    var isChromeRevealed = false
     /// Nothing has been pressed or moved for a while.
     private(set) var isIdle = false
     /// Bumped by every key press and pointer move, which restarts the idle countdown.
@@ -338,13 +336,11 @@ final class TheatreModel {
         guard location != lastPointerLocation else { return }
         lastPointerLocation = location
         lastPointerMove = .now
-        isChromeRevealed = location.y < Theatre.chromeRevealHeight
         noteActivity()
     }
 
     func pointerLeft() {
         lastPointerLocation = nil
-        isChromeRevealed = false
     }
 
     /// Whether the pointer is what's being used right now, so hovering may move the focus.

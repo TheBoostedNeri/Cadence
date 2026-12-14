@@ -342,8 +342,6 @@ enum Theatre {
     static let seekStep: TimeInterval = 10
     /// How far ← and → turn the volume.
     static let volumeStep: Double = 0.1
-    /// The traffic lights show while the pointer is this close to the window's top edge.
-    static let chromeRevealHeight: CGFloat = 48
     static let nextUpArtwork: CGFloat = 48
     static let chipArtwork: CGFloat = 26
     static let chipTitleMaxWidth: CGFloat = 220

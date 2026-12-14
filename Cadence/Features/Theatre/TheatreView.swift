@@ -94,7 +94,7 @@ private struct TheatreRoot: View {
         .ignoresSafeArea()
         .environment(model)
         .environment(\.colorScheme, .dark)
-        .background(TheatreWindowChrome(showsButtons: model.isChromeRevealed && !isQuiet))
+        .background(TheatreWindowChrome(showsButtons: !isQuiet))
         .toolbar(removing: .title)
         .toolbarVisibility(.hidden, for: .windowToolbar)
         .focusable()
