@@ -15,6 +15,17 @@ struct TheatreTopDim: View {
     }
 }
 
+/// The strip under the top bar where content blurs away.
+enum TheatreTopEdge {
+    /// How clear of the blur something whose top is at `y` in the window is: 0 at the window's
+    /// top edge, easing to 1 below the bar, as `edgeBlur` eases.
+    static func clearance(at y: CGFloat) -> CGFloat {
+        let depth = Theatre.topBarHeight - Theatre.topBlurFullDepth
+        let progress = min(max((y - Theatre.topBlurFullDepth) / depth, 0), 1)
+        return progress * progress * (3 - 2 * progress)
+    }
+}
+
 extension View {
     /// A progressive blur for content scrolling up under Theatre Mode's top bar: the view blurs
     /// itself by where it is in the window, more and more toward the top edge, with the same

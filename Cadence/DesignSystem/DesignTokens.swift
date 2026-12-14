@@ -372,16 +372,15 @@ enum Theatre {
 
     // MARK: Focus
 
-    /// A focused tile grows this much and lifts on a deep shadow, ringed in the app color.
+    /// A focused tile grows this much and lifts on a deep shadow, framed by the glass lens.
     static let focusScale: CGFloat = 1.1
     static let focusedControlScale: CGFloat = 1.12
+    /// The ring around the app color that's chosen.
     static let focusRingWidth: CGFloat = 3
-    static let focusGlowRadius: CGFloat = 24
     static let focusShadowRadius: CGFloat = 30
     static let focusShadowOffsetY: CGFloat = 18
     /// Tiles beside the focused one step back a little.
     static let unfocusedOpacity: Double = 0.72
-    static let glowOpacity: Double = 0.4
     /// Moving the pointer counts as pointing for this long, so content scrolling under a still
     /// pointer never steals the focus from the keyboard.
     static let pointerGrace: TimeInterval = 0.6
@@ -416,6 +415,108 @@ enum Theatre {
     static let chromeFade: TimeInterval = 0.25
     /// Untouched for this long, the stage puts its controls and the pointer away.
     static let idleDelay: Duration = .seconds(4)
+
+    // MARK: Liquid glass
+
+    /// Theatre Mode's moving glass: the lens that flows to whatever is focused, the glass
+    /// that melts together in a row of controls, and the glass that menus and panels grow
+    /// out of and pages pass behind.
+    enum Glass {
+        // The lens
+
+        /// The lens's glass is tinted this much white, so it reads over dark artwork.
+        static let lensTint: Double = 0.1
+        /// A lens over glass that's already there (the top bar, the More menu) is a plain
+        /// sheen of white instead of more glass, as bright as a picked section's.
+        static let sheenOpacity: Double = Opacity.switchSelection
+        /// The edge catching the light on the side the lens is heading toward.
+        static let highlightOpacity: Double = 0.45
+        static let highlightWidth: CGFloat = 1
+        /// The glass reaches this far past a tile's artwork, framing it.
+        static let tileOutset: CGFloat = 8
+        /// The pool of glass a focused button or control sits in.
+        static let controlOutset: CGFloat = 6
+        /// The slab under a focused bar, around it and its times.
+        static let barOutset: CGFloat = 12
+        /// The lens's spring: how long it takes to get there, and how much it wobbles on
+        /// arrival (a damping fraction under 1 overshoots).
+        static let lensResponse: Double = 0.42
+        static let lensDamping: Double = 0.68
+        /// On the move, the lens stretches along its way by this much per point a second...
+        static let stretchPerSpeed: CGFloat = 0.00012
+        /// ...up to this much longer, thinning across its way as it does.
+        static let stretchMax: CGFloat = 0.22
+        /// The speed (points a second) past which the light falls fully on the leading edge.
+        static let highlightSpeed: CGFloat = 400
+        /// Appearing, the lens condenses from this size, overshooting a little as it settles.
+        static let condenseScale: CGFloat = 0.82
+        /// A press knocks the lens in this fast (scale a second); it springs back past full
+        /// size, a liquid ripple.
+        static let pressKick: CGFloat = -1.6
+        static let pressResponse: Double = 0.36
+        static let pressDamping: Double = 0.42
+        /// The ring a press sends out across the lens.
+        static let rippleDuration: Double = 0.6
+        static let rippleMaxScale: CGFloat = 1.25
+        static let rippleOpacity: Double = 0.55
+        static let rippleWidth: CGFloat = 2
+        /// The lens fading in and out when there's nothing for it, or it's put away.
+        static let lensFade: Animation = .easeOut(duration: 0.25)
+        /// Below these, the lens's springs count as settled and it stops redrawing.
+        static let restDistance: CGFloat = 0.25
+        static let restSpeed: CGFloat = 2
+        /// The longest step taken at once, so a stalled frame can't fling the lens; and the
+        /// size of the small steps it's broken into, which keep the springs steady.
+        static let maxFrameStep: Double = 1.0 / 30
+        static let springStep: Double = 1.0 / 240
+
+        /// The top bar's drops of liquid are blurred together this much before they're cut
+        /// out again, which is how close they have to come to grow a neck between them: this
+        /// much on the move, from this speed (points a second) up...
+        static let dropletBlur: CGFloat = 12
+        static let dropletSpeed: CGFloat = 180
+        /// ...and only this much at rest, too little to join neighbouring sections.
+        static let dropletRestBlur: CGFloat = 1.5
+
+        /// Focused, round glass in the top bar grows this much on each side.
+        static let focusGrowth: CGFloat = 3
+
+        // Groups of glass
+
+        /// Glass in a row of controls melts together when closer than this. Just under the
+        /// controls' spacing, so they stand apart until one swells.
+        static let mergeSpacing: CGFloat = 15
+        /// A pressed control dips, then swells into its neighbours before springing back.
+        static let pressDip: CGFloat = 0.9
+        static let pressSwell: CGFloat = 1.2
+        static let pressDipDuration: Double = 0.08
+        static let pressSwellDuration: Double = 0.14
+        static let pressSettle: Double = 0.55
+        /// A new song sends a ripple of swells along the playback buttons, this far apart.
+        static let waveStep: Double = 0.06
+        static let waveSwell: CGFloat = 1.1
+        static let waveRise: Double = 0.16
+        static let waveSettle: Double = 0.45
+        /// A settings switch's knob stretches this much wider halfway across.
+        static let knobStretch: CGFloat = 1.45
+        static let knobStretchDuration: Double = 0.12
+        static let knobSettle: Double = 0.4
+
+        // Budding and sweeping
+
+        /// Menus and panels grow out of what opened them on this spring...
+        static let budSpring: Animation = .spring(duration: 0.5, bounce: 0.24)
+        /// ...from no smaller than this, and as blurred as this.
+        static let budMinScale: CGFloat = 0.12
+        static let budBlur: CGFloat = 10
+        /// Changing pages, a pane of glass this share of the window wide crosses it.
+        static let sweepWidthFraction: CGFloat = 0.38
+        static let sweepDuration: Double = 0.62
+        /// Mid-crossing, the pane stretches this much along its way and leans this far.
+        static let sweepStretch: CGFloat = 0.35
+        static let sweepSkew: CGFloat = 0.16
+        static let sweepFade: Double = 0.1
+    }
 
     // MARK: Type
 

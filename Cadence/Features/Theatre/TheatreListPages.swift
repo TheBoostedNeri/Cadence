@@ -347,8 +347,6 @@ struct TheatreSearchView: View {
         session.query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var isFieldFocused: Bool { model.focus == .action(TheatreActionID.searchField) }
-
     var body: some View {
         TheatreListPage(
             key: .section(.search),
@@ -444,13 +442,7 @@ struct TheatreSearchView: View {
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.medium)
         .glassEffect(.regular.interactive(), in: .capsule)
-        .overlay {
-            Capsule()
-                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                .opacity(isFieldFocused ? Opacity.opaque : Opacity.hidden)
-        }
-        .shadow(color: Palette.theatreAccent.opacity(isFieldFocused ? Theatre.glowOpacity / 2 : 0), radius: Theatre.focusGlowRadius)
-        .animation(Theatre.focusSpring, value: isFieldFocused)
+        .theatreLens(.action(TheatreActionID.searchField), shape: .control)
         .onTapGesture { model.setFocus(.action(TheatreActionID.searchField), byKeyboard: false) }
     }
 }

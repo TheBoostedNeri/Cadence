@@ -113,8 +113,10 @@ struct TheatreStageView: View {
         .animation(Theatre.screenChange, value: panel)
     }
 
+    /// Lyrics and Up Next grow out of the column of controls beside them, where their buttons
+    /// are, and shrink back into it.
     private var panelTransition: AnyTransition {
-        isReduceMotionEnabled ? .opacity : .move(edge: .trailing).combined(with: .opacity)
+        isReduceMotionEnabled ? .opacity : .theatreBud(anchor: .leading)
     }
 
     // MARK: Cover
@@ -250,7 +252,7 @@ struct TheatreStageView: View {
 
             Group {
                 TheatreProgressBar()
-                controls
+                controls(for: track)
                 secondaryRow(for: track)
                 TheatreVolumeBar()
                 if panel != .upNext, let next = player.upcoming.first?.track ?? player.autoplayUpcoming.first?.track {
@@ -272,45 +274,76 @@ struct TheatreStageView: View {
         return String(localized: "Now Playing")
     }
 
-    private var controls: some View {
-        HStack(spacing: Theatre.stageControlSpacing) {
-            TheatreControlButton(control: .previous, symbol: "backward.fill", label: "Previous", isEnabled: player.hasPrevious) {
-                if player.hasPrevious { player.previous() }
-            }
-            TheatreControlButton(
-                control: .playPause,
-                symbol: player.isPlaying ? "pause.fill" : "play.fill",
-                label: player.isPlaying ? "Pause" : "Play",
-                isPrimary: true
-            ) {
-                player.togglePlayPause()
-            }
-            TheatreControlButton(control: .next, symbol: "forward.fill", label: "Next", isEnabled: player.hasNext) {
-                if player.hasNext { player.next() }
-            }
-            TheatreControlButton(
-                control: .shuffle,
-                symbol: "shuffle",
-                label: "Shuffle",
-                isOn: player.isShuffled,
-                isEnabled: player.supportsShuffleAndRepeat
-            ) {
-                if player.supportsShuffleAndRepeat { player.toggleShuffle() }
-            }
-            TheatreControlButton(
-                control: .repeatMode,
-                symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
-                label: "Repeat",
-                isOn: player.repeatMode != .off,
-                isEnabled: player.supportsShuffleAndRepeat
-            ) {
-                if player.supportsShuffleAndRepeat { player.cycleRepeatMode() }
+    /// The playback buttons, their glass in one container so a pressed one melts into its
+    /// neighbours. A new song sends a ripple of swells along them.
+    private func controls(for track: Track) -> some View {
+        let wave = AnyHashable(track.id)
+        return GlassEffectContainer(spacing: Theatre.Glass.mergeSpacing) {
+            HStack(spacing: Theatre.stageControlSpacing) {
+                TheatreControlButton(
+                    control: .previous,
+                    symbol: "backward.fill",
+                    label: "Previous",
+                    isEnabled: player.hasPrevious,
+                    wave: wave,
+                    waveIndex: 0
+                ) {
+                    if player.hasPrevious { player.previous() }
+                }
+                TheatreControlButton(
+                    control: .playPause,
+                    symbol: player.isPlaying ? "pause.fill" : "play.fill",
+                    label: player.isPlaying ? "Pause" : "Play",
+                    isPrimary: true,
+                    wave: wave,
+                    waveIndex: 1
+                ) {
+                    player.togglePlayPause()
+                }
+                TheatreControlButton(
+                    control: .next,
+                    symbol: "forward.fill",
+                    label: "Next",
+                    isEnabled: player.hasNext,
+                    wave: wave,
+                    waveIndex: 2
+                ) {
+                    if player.hasNext { player.next() }
+                }
+                TheatreControlButton(
+                    control: .shuffle,
+                    symbol: "shuffle",
+                    label: "Shuffle",
+                    isOn: player.isShuffled,
+                    isEnabled: player.supportsShuffleAndRepeat,
+                    wave: wave,
+                    waveIndex: 3
+                ) {
+                    if player.supportsShuffleAndRepeat { player.toggleShuffle() }
+                }
+                TheatreControlButton(
+                    control: .repeatMode,
+                    symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
+                    label: "Repeat",
+                    isOn: player.repeatMode != .off,
+                    isEnabled: player.supportsShuffleAndRepeat,
+                    wave: wave,
+                    waveIndex: 4
+                ) {
+                    if player.supportsShuffleAndRepeat { player.cycleRepeatMode() }
+                }
             }
         }
     }
 
     /// Like, the song or its video, Lyrics, Up Next and More, smaller under the playback buttons.
     private func secondaryRow(for track: Track) -> some View {
+        GlassEffectContainer(spacing: Theatre.Glass.mergeSpacing) {
+            secondaryButtons(for: track)
+        }
+    }
+
+    private func secondaryButtons(for track: Track) -> some View {
         HStack(spacing: Theatre.stageControlSpacing) {
             if likes.canLike(track) {
                 let isLiked = likes.isLiked(track)
@@ -506,8 +539,8 @@ struct TheatreStageView: View {
     }
 }
 
-/// A thick progress bar with the times beneath. Focused, it grows and turns the app color,
-/// and ← and → move through the song; clicking it jumps there.
+/// A thick progress bar with the times beneath. Focused, it grows on a slab of the lens's
+/// glass, and ← and → move through the song; clicking it jumps there.
 private struct TheatreProgressBar: View {
     @Environment(TheatreModel.self) private var model
     @Environment(PlayerController.self) private var player
@@ -531,7 +564,6 @@ private struct TheatreProgressBar: View {
                         .frame(width: proxy.size.width * fraction)
                 }
                 .frame(height: height)
-                .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius / 2)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { location in
@@ -550,7 +582,7 @@ private struct TheatreProgressBar: View {
         }
         .animation(Theatre.focusSpring, value: isFocused)
         // Return plays and pauses; clicking the bar itself jumps there.
-        .theatreFocusable(.progress) { _ in player.togglePlayPause() }
+        .theatreFocusable(.progress, lens: .bar) { _ in player.togglePlayPause() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Song Position")
         .accessibilityValue(Duration.seconds(player.currentTime).formatted(.time(pattern: .minuteSecond)))
@@ -579,7 +611,6 @@ private struct TheatreVolumeBar: View {
                         .frame(width: proxy.size.width * min(max(player.volume, 0), 1))
                 }
                 .frame(height: height)
-                .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius / 2)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { location in
@@ -595,7 +626,7 @@ private struct TheatreVolumeBar: View {
         .foregroundStyle(Palette.onPlayer)
         .opacity(isFocused ? Opacity.opaque : Opacity.secondaryOnMedia)
         .animation(Theatre.focusSpring, value: isFocused)
-        .theatreFocusable(.volume) { _ in
+        .theatreFocusable(.volume, lens: .bar) { _ in
             player.setVolume(player.volume > 0 ? 0 : PlaybackPolicy.fullVolume)
         }
         .accessibilityElement(children: .ignore)

@@ -405,7 +405,7 @@ private struct SettingsRow: Identifiable {
 // MARK: - Views
 
 /// A big settings row: its symbol, title and explanation, and how it stands at the end: a
-/// checkmark, a switch, a status. Focused, it lifts onto glass, ringed in white.
+/// checkmark, a switch, a status. Focused, it lifts onto the lens's glass.
 private struct TheatreSettingRow: View {
     let row: SettingsRow
     /// Nil for rows that only show something.
@@ -436,15 +436,7 @@ private struct TheatreSettingRow: View {
         .foregroundStyle(Palette.onPlayer)
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.medium)
-        .background {
-            RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
-                .fill(.white.opacity(isFocused ? Opacity.switchSelection : 0))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
-                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
-        }
+        .modifier(TheatreLensReporter<TheatrePageLensKey>(id: focusID, shape: .row, isFocused: isFocused))
         .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)
         .opacity(row.isEnabled ? Opacity.opaque : Opacity.unavailable)
         .animation(Theatre.focusSpring, value: isFocused)
@@ -452,7 +444,7 @@ private struct TheatreSettingRow: View {
 
         if let focusID, let action = row.action {
             content
-                .theatreFocusable(focusID) { _ in action() }
+                .theatreFocusable(focusID, lens: nil) { _ in action() }
                 .accessibilityElement(children: .combine)
         } else {
             content
@@ -513,17 +505,28 @@ private struct TheatreSettingRow: View {
     }
 }
 
-/// A switch drawn for Theatre Mode: white and full when on, a faint track when off.
+/// A switch drawn for Theatre Mode: white and full when on, a faint track when off. The knob
+/// stretches like a drop as it slides across, and settles round.
 private struct TheatreSwitch: View {
     let isOn: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+
+    private var knobSide: CGFloat { Theatre.switchHeight - Theatre.switchKnobInset * 2 }
 
     var body: some View {
         Capsule()
             .fill(isOn ? Palette.theatreAccent : .white.opacity(Opacity.switchSelection))
             .frame(width: Theatre.switchWidth, height: Theatre.switchHeight)
             .overlay(alignment: isOn ? .trailing : .leading) {
-                Circle()
+                Capsule()
                     .fill(isOn ? Palette.onTheatreAccent : Palette.onPlayer)
+                    .keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? false : isOn) { knob, stretch in
+                        knob.frame(width: knobSide * stretch, height: knobSide)
+                    } keyframes: { _ in
+                        CubicKeyframe(Theatre.Glass.knobStretch, duration: Theatre.Glass.knobStretchDuration)
+                        SpringKeyframe(1, duration: Theatre.Glass.knobSettle, spring: .bouncy)
+                    }
                     .padding(Theatre.switchKnobInset)
             }
             .animation(Theatre.focusSpring, value: isOn)
@@ -531,7 +534,8 @@ private struct TheatreSwitch: View {
     }
 }
 
-/// One app color. Chosen, it wears a ring and a checkmark; focused, it grows.
+/// One app color. Chosen, it wears a ring and a checkmark; focused, it grows in a pool of the
+/// lens's glass.
 private struct TheatreSwatch: View {
     let accent: AppAccent
     let isSelected: Bool
@@ -557,11 +561,12 @@ private struct TheatreSwatch: View {
             .overlay {
                 Circle()
                     .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                    .opacity(isSelected || isFocused ? Opacity.opaque : Opacity.hidden)
+                    .opacity(isSelected ? Opacity.opaque : Opacity.hidden)
             }
+            .theatreLens(focusID, shape: .control)
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .animation(Theatre.focusSpring, value: isFocused)
-            .theatreFocusable(focusID) { _ in choose() }
+            .theatreFocusable(focusID, lens: nil) { _ in choose() }
             .accessibilityLabel(Text(accent.name))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

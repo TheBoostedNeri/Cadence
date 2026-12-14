@@ -233,34 +233,31 @@ final class TheatreMenuContext {
     }
 }
 
-/// The More menu over Theatre Mode: the screen dims and a pane of glass rises with the actions,
-/// the focused one ringed and lifted.
+/// The More menu over Theatre Mode: a pane of glass that grows out of the item it's for, with
+/// the actions on it and a sheen flowing down them to the one chosen. Theatre Mode dims the
+/// screen behind it.
 struct TheatreMenuOverlay: View {
     let menu: TheatreMenu
     @Environment(TheatreModel.self) private var model
 
     var body: some View {
-        ZStack {
-            Palette.scrim
-                .ignoresSafeArea()
-                .onTapGesture { model.dismissMenu() }
-            VStack(alignment: .leading, spacing: Spacing.large) {
-                header
-                VStack(spacing: Spacing.xSmall) {
-                    ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
-                        row(item, index: index)
-                    }
-                }
-                HStack(spacing: Spacing.large) {
-                    TheatreKeyHint(key: "↩", label: "Choose")
-                    TheatreKeyHint(key: "esc", label: "Close")
+        VStack(alignment: .leading, spacing: Spacing.large) {
+            header
+            VStack(spacing: Spacing.xSmall) {
+                ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
+                    row(item, index: index)
                 }
             }
-            .padding(Spacing.xLarge)
-            .frame(width: Theatre.menuWidth)
-            .glassEffect(.regular, in: .rect(cornerRadius: Theatre.stageCornerRadius))
-            .shadow(color: Palette.shadow, radius: Theatre.focusShadowRadius, y: Theatre.focusShadowOffsetY)
+            .theatreLensHost(TheatreMenuLensKey.self, material: .sheen)
+            HStack(spacing: Spacing.large) {
+                TheatreKeyHint(key: "↩", label: "Choose")
+                TheatreKeyHint(key: "esc", label: "Close")
+            }
         }
+        .padding(Spacing.xLarge)
+        .frame(width: Theatre.menuWidth)
+        .glassEffect(.regular, in: .rect(cornerRadius: Theatre.stageCornerRadius))
+        .shadow(color: Palette.shadow, radius: Theatre.focusShadowRadius, y: Theatre.focusShadowOffsetY)
         .foregroundStyle(Palette.onPlayer)
     }
 
@@ -295,15 +292,7 @@ struct TheatreMenuOverlay: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Spacing.large)
             .padding(.vertical, Spacing.medium)
-            .background {
-                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                    .fill(.white.opacity(isFocused ? Opacity.switchSelection : 0))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                    .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                    .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
-            }
+            .theatreMenuLens(index: index, isFocused: isFocused)
             .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)
             .opacity(item.isEnabled ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isFocused)

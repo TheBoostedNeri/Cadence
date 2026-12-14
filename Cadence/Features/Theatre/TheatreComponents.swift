@@ -164,8 +164,8 @@ struct TheatreSong: Identifiable {
 
 // MARK: - Tiles
 
-/// A big square tile. Focused, it grows, lifts on a deep shadow and glows in the app color,
-/// like a console's.
+/// A big square tile. Focused, it grows and lifts on a deep shadow, framed by the glass lens
+/// flowing over from the tile focused before it.
 struct TheatreTile: View {
     let item: TheatreItem
     let focusID: TheatreFocusID
@@ -185,6 +185,8 @@ struct TheatreTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theatre.tileTitleSpacing) {
             artwork
+                // Inside the scale, so the lens frames the artwork as it grows.
+                .theatreLens(focusID, shape: .tile)
                 .scaleEffect(isFocused ? Theatre.focusScale : 1, anchor: .bottom)
                 .zIndex(1)
             VStack(alignment: .leading, spacing: Spacing.xxSmall) {
@@ -201,7 +203,7 @@ struct TheatreTile: View {
         .opacity(isFocused ? Opacity.opaque : Theatre.unfocusedOpacity)
         .animation(Theatre.focusSpring, value: isFocused)
         .theatreEdgeBlur()
-        .theatreFocusable(focusID, menu: item.menu, perform: item.perform)
+        .theatreFocusable(focusID, menu: item.menu, lens: nil, perform: item.perform)
         .accessibilityElement(children: .combine)
     }
 
@@ -236,15 +238,9 @@ struct TheatreTile: View {
         }
         .frame(width: side, height: side)
         .clipShape(shape)
-        .overlay {
-            shape
-                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
-        }
         // Each tile is its own source; the stage's artwork takes the ID of the tile that
         // started the song, so it grows out of that tile and settles back into it.
         .matchedGeometryEffect(id: focusID, in: artworkNamespace)
-        .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
         .shadow(
             color: Palette.shadow,
             radius: isFocused ? Theatre.focusShadowRadius : Elevation.shadowRadius / 2,
@@ -347,7 +343,8 @@ struct TheatreShelfRow: View {
 
 // MARK: - Buttons and rows
 
-/// A big capsule button, like a page's Play and Shuffle. Focused, it grows and glows.
+/// A big capsule button, like a page's Play and Shuffle. Focused, it grows in a pool of the
+/// lens's glass.
 struct TheatreActionButton: View {
     let button: TheatreButton
     @Environment(TheatreModel.self) private var model
@@ -366,15 +363,10 @@ struct TheatreActionButton: View {
                     .opacity(button.isProminent ? Opacity.opaque : Opacity.hidden)
             }
             .glassEffect(.regular.interactive(), in: .capsule)
-            .overlay {
-                Capsule()
-                    .strokeBorder(isFocused ? Palette.onPlayer : .clear, lineWidth: Theatre.focusRingWidth)
-            }
-            .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .opacity(button.isEnabled ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isFocused)
-            .theatreFocusable(.action(button.id), menu: button.menu) { kind in
+            .theatreFocusable(.action(button.id), menu: button.menu, lens: .control) { kind in
                 if button.isEnabled { button.perform(kind) }
             }
             .accessibilityElement(children: .combine)
@@ -393,7 +385,7 @@ struct TheatreButtonRow: View {
 }
 
 /// A song in a big list: its number, rank or artwork, the title and artist, and its length.
-/// Focused, it lifts onto glass, ringed in the app color.
+/// Focused, it lifts onto the lens's glass.
 struct TheatreSongRow: View {
     let song: TheatreSong
     let focusID: TheatreFocusID
@@ -437,20 +429,11 @@ struct TheatreSongRow: View {
         .foregroundStyle(Palette.onPlayer)
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.small)
-        .background {
-            RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
-                .fill(.white.opacity(isFocused ? Opacity.switchSelection : 0))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
-                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
-        }
-        .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity / 2 : 0), radius: Theatre.focusGlowRadius)
+        .theatreLens(focusID, shape: .row)
         .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)
         .animation(Theatre.focusSpring, value: isFocused)
         .theatreEdgeBlur()
-        .theatreFocusable(focusID, menu: song.menu, perform: song.play)
+        .theatreFocusable(focusID, menu: song.menu, lens: nil, perform: song.play)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
@@ -520,8 +503,9 @@ struct TheatreKeyHint: View {
     }
 }
 
-/// A big round control on the stage. Focused, it grows and glows; switched on (Shuffle,
-/// Repeat, Lyrics), it fills with the app color.
+/// A big round control on the stage, on glass that melts into its neighbours' for a moment
+/// when it's pressed, then springs apart. Switched on (Shuffle, Repeat, Lyrics), its glass
+/// turns white. Focused, it grows in a pool of the lens's glass.
 struct TheatreControlButton: View {
     let control: StageControl
     let symbol: String
@@ -531,9 +515,14 @@ struct TheatreControlButton: View {
     var isOn = false
     var isEnabled = true
     var menu: TheatreMenuSource?
+    /// Each new value sends a swell through the button, `waveIndex` steps after the first
+    /// button's: a ripple along the row.
+    var wave: AnyHashable?
+    var waveIndex = 0
     let perform: () -> Void
 
     @Environment(TheatreModel.self) private var model
+    @State private var presses = 0
 
     private var isFocused: Bool { model.focus == .control(control) }
 
@@ -548,27 +537,63 @@ struct TheatreControlButton: View {
             .foregroundStyle(isOn ? Palette.onTheatreAccent : Palette.onPlayer)
             .frame(width: side, height: side)
             .background {
-                Circle()
-                    .fill(Palette.theatreAccent)
-                    .opacity(isOn ? Opacity.opaque : Opacity.hidden)
+                TheatreControlGlass(
+                    side: side,
+                    isOn: isOn,
+                    presses: presses,
+                    wave: wave,
+                    waveDelay: Double(waveIndex) * Theatre.Glass.waveStep
+                )
             }
-            .glassEffect(.regular.interactive(), in: .circle)
-            .overlay {
-                Circle()
-                    .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                    .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
-            }
-            .shadow(color: Palette.theatreAccent.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
+            .theatreLens(.control(control), shape: .control)
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .opacity(isEnabled ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isFocused)
             .animation(Motion.standard, value: isOn)
-            .theatreFocusable(.control(control), menu: menu) { _ in
+            .theatreFocusable(.control(control), menu: menu, lens: nil) { _ in
+                presses += 1
                 if isEnabled { perform() }
             }
             .help(Text(label))
             .accessibilityElement()
             .accessibilityLabel(label)
+    }
+}
+
+/// A control's round glass. A press dips it, then swells it past its spacing so it melts
+/// into the glass beside it (they share a `GlassEffectContainer`), before it springs back;
+/// a wave swells it a little, a moment after the control before it.
+private struct TheatreControlGlass: View {
+    let side: CGFloat
+    let isOn: Bool
+    let presses: Int
+    let wave: AnyHashable?
+    let waveDelay: Double
+
+    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+
+    var body: some View {
+        Color.clear
+            .keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? nil : wave) { glass, waveSwell in
+                glass.keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? 0 : presses) { glass, pressSwell in
+                    let glassSide = side * waveSwell * pressSwell
+                    glass
+                        .frame(width: glassSide, height: glassSide)
+                        .glassEffect(
+                            isOn ? .regular.tint(Palette.theatreAccent).interactive() : .regular.interactive(),
+                            in: .circle
+                        )
+                } keyframes: { _ in
+                    CubicKeyframe(Theatre.Glass.pressDip, duration: Theatre.Glass.pressDipDuration)
+                    CubicKeyframe(Theatre.Glass.pressSwell, duration: Theatre.Glass.pressSwellDuration)
+                    SpringKeyframe(1, duration: Theatre.Glass.pressSettle, spring: .bouncy)
+                }
+            } keyframes: { _ in
+                LinearKeyframe(1, duration: waveDelay)
+                CubicKeyframe(Theatre.Glass.waveSwell, duration: Theatre.Glass.waveRise)
+                SpringKeyframe(1, duration: Theatre.Glass.waveSettle, spring: .bouncy)
+            }
+            .frame(width: side, height: side)
     }
 }
 

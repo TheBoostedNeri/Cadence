@@ -5,8 +5,9 @@ import SwiftUI
 /// full screen. Everything the usual window does, redesigned for the couch: Home, Discover,
 /// Playlists, Recently Played and Search as big tiles and lists, albums, artists and playlists
 /// opening over them, and a stage for the song playing, over the artwork's colors drifting
-/// behind everything. The arrows move a glowing focus, Return plays or opens, ⇧Return
-/// shuffles, ⌥Return opens the More menu, Esc steps back, and Space still plays and pauses.
+/// behind everything. The arrows move a lens of liquid glass from one thing to the next,
+/// Return plays or opens, ⇧Return shuffles, ⌥Return opens the More menu, Esc steps back, and
+/// Space still plays and pauses.
 /// The pointer works too: hovering moves the focus, clicking acts, a secondary click shows
 /// the More menu.
 struct TheatreView: View {
@@ -49,6 +50,9 @@ private struct TheatreRoot: View {
     @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
     @FocusState private var keyFocus: TheatreKeyFocus?
     @Namespace private var artworkNamespace
+    /// The glass pane crossing the window as pages change, and how deep the pages were.
+    @State private var sweep = TheatreSweepRun()
+    @State private var pathDepth = 0
 
     private var screen: TheatreScreen { router.theatreScreen }
 
@@ -73,6 +77,19 @@ private struct TheatreRoot: View {
                 backdrop
                     .cascade(step: 0)
                 pageContent(size: size)
+                    // The focus lens flows behind the page's tiles, rows and buttons.
+                    .theatreLensHost(
+                        TheatrePageLensKey.self,
+                        material: .glass,
+                        pressSerial: model.activation?.serial ?? 0,
+                        isHidden: isQuiet || !model.hasArrived,
+                        fadesUnderTopBar: true
+                    ) { frame in
+                        model.lensFrame = frame
+                    }
+                if !isReduceMotionEnabled {
+                    TheatreGlassSweep(run: sweep, size: size)
+                }
                 TheatreTopDim()
                     .frame(height: Theatre.topBlurHeight)
                     .opacity(isQuiet ? Opacity.hidden : Opacity.opaque)
@@ -82,14 +99,22 @@ private struct TheatreRoot: View {
                     .offset(y: model.hasArrived || isReduceMotionEnabled ? 0 : Theatre.topBarDrop)
                     .animation(Theatre.enter, value: model.hasArrived)
                     .animation(Theatre.enter, value: isQuiet)
+                if model.menu != nil {
+                    Palette.scrim
+                        .contentShape(.rect)
+                        .onTapGesture { model.dismissMenu() }
+                        .transition(.opacity)
+                        .zIndex(2)
+                }
                 if let menu = model.menu {
                     TheatreMenuOverlay(menu: menu)
-                        .transition(isReduceMotionEnabled ? .opacity : .opacity.combined(with: .scale(scale: Theatre.arriveScale)))
-                        .zIndex(2)
+                        .frame(width: size.width, height: size.height)
+                        .transition(menuTransition(in: size))
+                        .zIndex(3)
                 }
             }
             .frame(width: size.width, height: size.height)
-            .animation(Theatre.focusSpring, value: model.menu != nil)
+            .animation(isReduceMotionEnabled ? Motion.standard : Theatre.Glass.budSpring, value: model.menu != nil)
         }
         .ignoresSafeArea()
         .environment(model)
@@ -146,9 +171,10 @@ private struct TheatreRoot: View {
             default: break
             }
         }
-        .onChange(of: activeKey, initial: true) { _, key in
+        .onChange(of: activeKey, initial: true) { previous, key in
             model.show(key, section: screen)
             model.noteActivity()
+            sendSweep(from: previous, to: key)
         }
         .onChange(of: isQuiet) { _, isQuiet in
             if isQuiet { NSCursor.setHiddenUntilMouseMoves(true) }
@@ -292,6 +318,26 @@ private struct TheatreRoot: View {
         )
     }
 
+    /// The menu grows out of the item it's for, where the lens was resting.
+    private func menuTransition(in size: CGSize) -> AnyTransition {
+        isReduceMotionEnabled ? .opacity : .theatreBud(from: model.menuOrigin, paneWidth: Theatre.menuWidth, in: size)
+    }
+
+    /// Sends the glass pane across for a page change: forward for a page opening or a later
+    /// section, back for the other way. The stage has its own entrance.
+    private func sendSweep(from previous: TheatrePageKey, to key: TheatrePageKey) {
+        defer { pathDepth = router.theatrePath.count }
+        guard previous != key, previous != .section(.stage), key != .section(.stage) else { return }
+        let isForward: Bool
+        if case .section(let from) = previous, case .section(let to) = key {
+            let order = TheatreScreen.allCases
+            isForward = (order.firstIndex(of: to) ?? 0) > (order.firstIndex(of: from) ?? 0)
+        } else {
+            isForward = router.theatrePath.count > pathDepth
+        }
+        sweep = TheatreSweepRun(serial: sweep.serial + 1, isForward: isForward)
+    }
+
     private var stageTransition: AnyTransition {
         isReduceMotionEnabled ? .opacity : .opacity.combined(with: .scale(scale: Theatre.arriveScale))
     }
@@ -354,15 +400,14 @@ private struct TheatrePageDepth: ViewModifier {
 }
 
 /// Theatre Mode's top bar: the wordmark, its sections and Now Playing, then the song playing,
-/// the time, Settings and how to leave. A section shows its name while it's picked or focused,
-/// and just its symbol otherwise.
+/// the time, Settings and how to leave. A section shows its name once it's picked, and just
+/// its symbol otherwise, even while focused.
 private struct TheatreTopBar: View {
     let isQuiet: Bool
 
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
     @Environment(TheatreModel.self) private var model
-    @Namespace private var selection
 
     private var screen: TheatreScreen { router.theatreScreen }
 
@@ -377,6 +422,9 @@ private struct TheatreTopBar: View {
             trailingItems
         }
         .animation(Motion.standard, value: screen)
+        // The picked section and the focus are drops of one liquid flowing along the bar, from
+        // section to section and over to Settings, in front of the glass so it can't blur them.
+        .theatreTopBarDroplets(pressSerial: model.activation?.serial ?? 0)
         .padding(.horizontal, Theatre.edgeMargin)
         .padding(.top, Theatre.topBarInset)
         .background(alignment: .top) {
@@ -391,10 +439,18 @@ private struct TheatreTopBar: View {
     /// The song playing, the time, Settings and Esc. In a narrow window the song's title
     /// shortens to fit beside the sections; everything else keeps its size.
     private var trailingItems: some View {
+        GlassEffectContainer(spacing: Theatre.Glass.mergeSpacing) {
+            trailingRow
+        }
+    }
+
+    private var trailingRow: some View {
         HStack(spacing: Spacing.large) {
             if screen != .stage, let track = player.currentTrack {
+                // Its glass condenses as a song starts, and evaporates on the stage.
                 nowPlayingChip(track)
-                    .transition(.opacity.combined(with: .scale))
+                    .glassEffectTransition(.materialize)
+                    .transition(.scale(scale: Theatre.Glass.condenseScale, anchor: .trailing).combined(with: .opacity))
             }
             TimelineView(.everyMinute) { context in
                 Text(context.date, format: .dateTime.hour().minute())
@@ -425,7 +481,7 @@ private struct TheatreTopBar: View {
         let isFocused = model.focus == .screen(screen)
         return HStack(spacing: Spacing.small) {
             Image(systemName: screen.theatreSymbol)
-            if isSelected || isFocused {
+            if isSelected {
                 Text(screen.theatreTitle)
                     .lineLimit(1)
                     .transition(.opacity.combined(with: .scale(scale: Theatre.trackChangeScale, anchor: .leading)))
@@ -435,18 +491,8 @@ private struct TheatreTopBar: View {
         .foregroundStyle(Palette.onPlayer)
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.small)
-        .background {
-            if isSelected {
-                Capsule()
-                    .fill(.white.opacity(Opacity.switchSelection))
-                    .matchedGeometryEffect(id: "selection", in: selection)
-            }
-        }
-        .overlay {
-            Capsule()
-                .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
-        }
+        // The picked section's fill is one drop of the bar's liquid, the focus another.
+        .theatreTopBarLens(.screen(screen), shape: .pill, isSelected: isSelected)
         .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
         .animation(Theatre.focusSpring, value: isFocused)
         .animation(Theatre.focusSpring, value: isSelected)
@@ -463,26 +509,28 @@ private struct TheatreTopBar: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
+    /// Settings, on round glass. Focused, the glass springs a little bigger with the bar's focus
+    /// drop filling it. It grows by its own size, not a scale (glass in a container is drawn
+    /// by the container, which ignores scales), and without moving what's beside it.
     private var settingsButton: some View {
         let isFocused = model.focus == .settings
         let isShowing = router.theatrePath.last == .settings && screen != .stage
         return Image(systemName: "gearshape.fill")
             .font(Typography.theatreTopBar)
             .foregroundStyle(isShowing ? Palette.onTheatreAccent : Palette.onPlayer)
+            // The gear itself pops as its glass grows.
+            .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .padding(Spacing.small)
+            .padding(isFocused ? Theatre.Glass.focusGrowth : 0)
             .background {
                 Circle()
                     .fill(Palette.theatreAccent)
                     .opacity(isShowing ? Opacity.opaque : Opacity.hidden)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .glassEffect(.regular, in: .circle)
+            .theatreTopBarLens(.settings, shape: .circle)
+            .padding(isFocused ? -Theatre.Glass.focusGrowth : 0)
             .animation(Motion.standard, value: isShowing)
-            .overlay {
-                Circle()
-                    .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
-                    .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
-            }
-            .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .animation(Theatre.focusSpring, value: isFocused)
             .contentShape(.circle)
             .onContinuousHover { phase in

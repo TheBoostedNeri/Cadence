@@ -128,6 +128,10 @@ final class TheatreModel {
     /// The More menu, or a confirmation, over everything.
     private(set) var menu: TheatreMenu?
     var menuIndex = 0
+    /// Where the focus lens was as the menu opened, which the menu grows out of.
+    private(set) var menuOrigin: CGRect?
+    /// Where the focus lens is drawn now, in Theatre Mode's space. Kept up by the lens itself.
+    @ObservationIgnored var lensFrame: CGRect?
 
     /// Sheets and prompts Theatre Mode shares with the usual window.
     var isCreatingPlaylist = false
@@ -300,6 +304,8 @@ final class TheatreModel {
 
     func present(_ menu: TheatreMenu) {
         rememberFocus()
+        // A confirmation opening from a menu grows where the menu was.
+        if self.menu == nil { menuOrigin = lensFrame }
         self.menu = menu
         menuIndex = menu.items.firstIndex { $0.isEnabled } ?? 0
     }
@@ -371,13 +377,16 @@ final class TheatreModel {
 
 extension View {
     /// Makes this something Theatre Mode's focus can rest on: hovering focuses it, clicking or
-    /// Return acts on it, and ⌥Return or a secondary click opens its More menu.
+    /// Return acts on it, and ⌥Return or a secondary click opens its More menu. Focused, the
+    /// page's glass lens flows to it in `lens`'s shape; nil leaves the lens for the view to
+    /// place on a part of itself with `theatreLens`.
     func theatreFocusable(
         _ id: TheatreFocusID,
         menu: TheatreMenuSource? = nil,
+        lens: TheatreLensShape? = .row,
         perform: @escaping (TheatreActivation.Kind) -> Void
     ) -> some View {
-        modifier(TheatreFocusable(id: id, menu: menu, perform: perform))
+        modifier(TheatreFocusable(id: id, menu: menu, lens: lens, perform: perform))
     }
 
     /// Reports a page's rows to Theatre Mode's focus as they change.
@@ -389,6 +398,7 @@ extension View {
 private struct TheatreFocusable: ViewModifier {
     let id: TheatreFocusID
     let menu: TheatreMenuSource?
+    let lens: TheatreLensShape?
     let perform: (TheatreActivation.Kind) -> Void
 
     @Environment(TheatreModel.self) private var model
@@ -396,6 +406,11 @@ private struct TheatreFocusable: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(TheatreLensReporter<TheatrePageLensKey>(
+                id: id,
+                shape: lens ?? .row,
+                isFocused: lens != nil && model.focus == id
+            ))
             .contentShape(.rect)
             .onContinuousHover { phase in
                 if case .active = phase, model.isPointing, model.menu == nil {
