@@ -1,230 +1,141 @@
 #if os(macOS)
+import AuthenticationServices
 import SwiftData
 import SwiftUI
 
-/// A Theatre Mode shelf: a titled row of big tiles.
-struct TheatreShelf: Identifiable {
-    enum Content {
-        case loading
-        case items([TheatreItem])
-    }
-
-    let id: String
-    let title: LocalizedStringKey
-    let content: Content
-
-    var items: [TheatreItem] {
-        if case .items(let items) = content { items } else { [] }
-    }
-}
-
-/// Theatre Mode's Home, like a console's: a hero telling the story of whatever's focused, over
-/// its artwork drifting behind the whole window, and shelves of big tiles below. The arrows
-/// move between tiles and shelves, and the focused shelf rises to sit just under the hero
-/// while the ones above fade away beneath it.
+/// Theatre Mode's Home: the same shelves as Home, as big tiles. Personal shelves when the
+/// service is connected, Trending either way; shelves the service doesn't support are left out.
+/// Signed out, the hero offers to connect.
 struct TheatreHomeView: View {
     let size: CGSize
     let artworkNamespace: Namespace.ID
 
     @Environment(TheatreModel.self) private var model
+    @Environment(TheatreMenuContext.self) private var menus
     @Environment(HomeFeed.self) private var feed
     @Environment(ServiceHub.self) private var hub
     @Environment(LibraryStore.self) private var library
     @Environment(PlayerController.self) private var player
     @Environment(AppRouter.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @Query(sort: \RecentPlay.lastPlayedAt, order: .reverse) private var recentPlays: [RecentPlay]
-    @State private var playlistError: AppError?
+    @State private var isConnecting = false
 
-    private var tileSide: CGFloat {
-        min(max(size.height * Theatre.tileHeightFraction, Theatre.tileMinSide), Theatre.tileMaxSide)
-    }
-
-    private var heroHeight: CGFloat { size.height * Theatre.heroHeightFraction }
+    private var recentTracks: [Track] { feed.recentTracks(from: recentPlays) }
 
     var body: some View {
-        let shelves = shelves
-        VStack(alignment: .leading, spacing: Spacing.none) {
-            hero(shelves: shelves)
-                .frame(height: heroHeight, alignment: .bottomLeading)
-                .cascade(step: 1)
-            shelfList(shelves)
-                .cascade(step: 2)
+        let feature = feed.hero(recentTracks: recentTracks)
+        TheatreShelvesPage(
+            key: .section(.home),
+            size: size,
+            artworkNamespace: artworkNamespace,
+            hero: hero(feature),
+            buttons: buttons(feature),
+            shelves: shelves
+        )
+        .task(id: hub.connectionKey) {
+            await feed.load(force: false)
+            if hub.catalog.isConnected, library.playlists.value == nil {
+                await library.loadPlaylists()
+            }
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .onChange(of: shelves.map(slot), initial: true) { _, slots in
-            model.shelves = slots.compactMap { $0 }
-        }
-        .task(id: focusedItem(in: shelves)?.artworkURL) {
-            // The backdrop follows the focus once it rests, so racing along a shelf doesn't
-            // redraw the blur under every tile it passes.
-            let url = focusedItem(in: shelves)?.artworkURL ?? feed.hero(recentTracks: recentTracks)?.tracks.first?.largeArtworkURL
-            guard url != nil, url != model.homeBackdropURL else { return }
-            try? await Task.sleep(for: Theatre.backdropFocusDelay)
-            guard !Task.isCancelled else { return }
-            model.homeBackdropURL = url
-        }
-        .onChange(of: model.activation) { _, activation in
-            guard let activation, case .tile = activation.target else { return }
-            activate(activation, in: shelves)
-        }
-        .task(id: hub.connectionKey) { await feed.load(force: false) }
         .task { await feed.loadTrending(force: false) }
-        .errorAlert($playlistError)
+        .onChange(of: feed.refreshError) { _, error in
+            // Shown in Theatre Mode's own alert, and cleared so the next one shows too.
+            guard let error else { return }
+            model.error = error
+            feed.refreshError = nil
+        }
     }
 
     // MARK: Hero
 
-    @ViewBuilder private func hero(shelves: [TheatreShelf]) -> some View {
-        let focused = focusedItem(in: shelves)
-        let shelfTitle = focusedShelf(in: shelves)?.title
-        ZStack(alignment: .bottomLeading) {
-            if let focused {
-                heroText(
-                    eyebrow: shelfTitle,
-                    title: focused.title,
-                    subtitle: focused.subtitle,
-                    kind: focused.kind
-                )
-                .id(focused.id)
-                .transition(heroTransition)
-            } else if let feature = feed.hero(recentTracks: recentTracks), let track = feature.tracks.first {
-                heroText(eyebrow: feature.eyebrow, title: track.title, subtitle: track.artist, kind: nil)
-                    .id("feature")
-                    .transition(heroTransition)
-            } else {
-                heroText(eyebrow: "Theatre", title: String(localized: "Cadence"), subtitle: hub.catalog.connectPrompt, kind: nil)
-                    .id("empty")
-                    .transition(heroTransition)
-            }
-        }
-        .animation(Theatre.heroChange, value: focused?.id)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Theatre.edgeMargin)
-        .padding(.bottom, Spacing.xLarge)
-    }
-
-    private var heroTransition: AnyTransition {
-        isReduceMotionEnabled
-            ? .opacity
-            : .asymmetric(
-                insertion: .opacity.combined(with: .offset(y: Spacing.large)),
-                removal: .opacity.combined(with: .offset(y: -Spacing.small))
+    private func hero(_ feature: HomeFeed.Feature?) -> TheatreHeroContent {
+        if let feature, let track = feature.tracks.first {
+            return TheatreHeroContent(
+                eyebrow: feature.eyebrow,
+                title: track.title,
+                subtitle: track.artist,
+                artworkURL: track.largeArtworkURL ?? track.artworkURL
             )
-    }
-
-    private func heroText(eyebrow: LocalizedStringKey?, title: String, subtitle: String, kind: TheatreItem.Kind?) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.medium) {
-            if let eyebrow {
-                Text(eyebrow)
-                    .font(Typography.theatreEyebrow)
-                    .textCase(.uppercase)
-                    .tracking(Theatre.eyebrowTracking)
-                    .foregroundStyle(Palette.brand)
-            }
-            Text(title)
-                .font(Typography.theatreDisplay)
-                .lineLimit(2)
-                .minimumScaleFactor(Theatre.titleMinimumScale)
-            Text(subtitle)
-                .font(Typography.theatreHeroSubtitle)
-                .lineLimit(1)
-                .opacity(Opacity.secondaryOnMedia)
-            if let kind {
-                hints(for: kind)
-                    .padding(.top, Spacing.xSmall)
-            }
         }
-        .foregroundStyle(Palette.onPlayer)
-        .frame(maxWidth: Theatre.heroTextMaxWidth, alignment: .leading)
-        .shadow(color: Palette.shadow, radius: Elevation.shadowRadius)
+        return TheatreHeroContent(
+            eyebrow: feed.firstName.map { "Welcome, \($0)" } ?? "Theatre",
+            title: String(localized: "Cadence"),
+            subtitle: hub.catalog.isConnected ? "" : hub.catalog.connectPrompt
+        )
     }
 
-    @ViewBuilder private func hints(for kind: TheatreItem.Kind) -> some View {
-        HStack(spacing: Spacing.large) {
-            switch kind {
-            case .track:
-                TheatreKeyHint(key: "↩", label: "Play")
-            case .playlist:
-                TheatreKeyHint(key: "↩", label: "Play")
-                TheatreKeyHint(key: "⇧↩", label: "Shuffle")
-            case .retry:
-                TheatreKeyHint(key: "↩", label: "Try Again")
+    private func buttons(_ feature: HomeFeed.Feature?) -> [TheatreButton] {
+        var buttons: [TheatreButton] = []
+        if let feature, !feature.tracks.isEmpty {
+            buttons.append(TheatreButton(id: "home.play", title: "Play", systemImage: "play.fill", isProminent: true, menu: .track(feature.tracks[0])) { kind in
+                player.play(kind == .alternate ? feature.tracks.shuffled() : feature.tracks)
+                router.theatreScreen = .stage
+            })
+        }
+        if !hub.catalog.isConnected {
+            buttons.append(TheatreButton(
+                id: "home.connect",
+                title: LocalizedStringKey(hub.catalog.connectTitle),
+                systemImage: hub.catalog.service.systemImage,
+                isProminent: buttons.isEmpty,
+                isEnabled: hub.catalog.isConfigured && !isConnecting
+            ) { _ in connect() })
+        }
+        return buttons
+    }
+
+    private func connect() {
+        isConnecting = true
+        Task {
+            defer { isConnecting = false }
+            do {
+                try await hub.catalog.connect(using: webAuthenticationSession)
+            } catch AppError.signInCancelled {
+                // The user closed the sheet; nothing to report.
+            } catch {
+                model.error = AppError(error)
             }
-            TheatreKeyHint(key: "space", label: player.isPlaying ? "Pause" : "Play/Pause")
         }
     }
 
     // MARK: Shelves
 
-    private func shelfList(_ shelves: [TheatreShelf]) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: Theatre.shelfSpacing) {
-                    ForEach(Array(shelves.enumerated()), id: \.element.id) { index, shelf in
-                        TheatreShelfRow(shelf: shelf, tileSide: tileSide, artworkNamespace: artworkNamespace)
-                            .id(shelf.id)
-                            .cascade(step: 3 + index)
-                            .scrollTransition(.interactive, axis: .vertical) { content, phase in
-                                content
-                                    .opacity(phase.value < 0 ? Theatre.departingShelfOpacity : 1)
-                                    .scaleEffect(phase.value < 0 ? Theatre.departingShelfScale : 1, anchor: .bottom)
-                            }
-                    }
-                }
-                .scrollTargetLayout()
-                // Room under the last shelf, so it too can rise to the top.
-                .padding(.bottom, max(size.height - heroHeight - tileSide * 2, 0))
-            }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .onChange(of: model.focus) { _, focus in
-                guard model.focusMovedByKeyboard, case .tile(let shelfID, _) = focus else { return }
-                withAnimation(Theatre.screenChange) {
-                    proxy.scrollTo(shelfID, anchor: .top)
-                }
-            }
-        }
-        .mask {
-            // Shelves fade out as they rise under the hero rather than being cut off.
-            LinearGradient(
-                stops: [.init(color: .clear, location: 0), .init(color: .black, location: Theatre.shelfFadeLength)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .padding(.top, -Theatre.shelfFocusRoom)
-        }
-    }
-
-    private var recentTracks: [Track] { feed.recentTracks(from: recentPlays) }
-
-    /// Home's shelves, as on Home itself: personal shelves when the service is connected,
-    /// Trending either way. Shelves the service doesn't support are left out, and empty ones
-    /// disappear.
     private var shelves: [TheatreShelf] {
         var shelves: [TheatreShelf] = []
         if !recentTracks.isEmpty {
             shelves.append(trackShelf("recents", "Continue Listening", .loaded(recentTracks)))
         }
         if hub.catalog.isConnected {
-            if let playlists = playlistShelf { shelves.append(playlists) }
+            shelves.append(playlistShelf)
             if feed.supports(.likedSongs) {
-                shelves.append(trackShelf("liked", "Liked Music", feed.liked))
+                shelves.append(trackShelf("liked", "Liked Music", feed.liked) { await feed.loadLiked(force: true) })
             }
             let onRepeat = feed.onRepeatTracks(from: recentPlays)
             if !onRepeat.isEmpty {
                 shelves.append(trackShelf("onRepeat", "On Repeat", .loaded(onRepeat)))
             }
             if feed.supports(.recentlyAdded) {
-                shelves.append(trackShelf("recentlyAdded", "Recently Added", feed.recentlyAdded.map { $0.map(\.track) }))
+                shelves.append(trackShelf(
+                    "recentlyAdded",
+                    "Recently Added",
+                    feed.recentlyAdded.map { $0.map(\.track) },
+                    seeAll: .recentlyAdded
+                ) { await feed.loadRecentlyAdded(force: true) })
             }
             if feed.supports(.newFromSubscriptions) {
-                shelves.append(trackShelf("subscriptions", "New From Your Subscriptions", feed.subscriptionUploads))
+                shelves.append(trackShelf("subscriptions", "New From Your Subscriptions", feed.subscriptionUploads) {
+                    await feed.loadSubscriptionUploads(force: true)
+                })
             }
         }
         if showsTrending {
-            shelves.append(trackShelf("trending", "Trending Now", feed.trending))
+            shelves.append(trackShelf("trending", "Trending Now", feed.trending, subtitle: hub.catalog.chartDescription, seeAll: .chart) {
+                await feed.loadTrending(force: true)
+            })
         }
+        // Empty shelves have nothing to show.
         return shelves.filter { shelf in
             if case .items(let items) = shelf.content { !items.isEmpty } else { true }
         }
@@ -237,193 +148,215 @@ struct TheatreHomeView: View {
         return !(error.offersAccountConnection || hub.catalog.isConnected)
     }
 
-    private func trackShelf(_ id: String, _ title: LocalizedStringKey, _ state: LoadState<[Track]>) -> TheatreShelf {
-        switch state {
-        case .idle, .loading:
-            return TheatreShelf(id: id, title: title, content: .loading)
-        case .failed(let error):
-            let retry = TheatreItem(
-                id: "\(id)-retry",
-                title: error.title,
-                subtitle: String(localized: "Try Again"),
-                artworkURL: nil,
-                kind: .retry(error)
-            )
-            return TheatreShelf(id: id, title: title, content: .items([retry]))
-        case .loaded(let tracks):
-            let queue = Array(tracks.prefix(Theatre.shelfLimit))
-            let items = queue.enumerated().map { index, track in
-                TheatreItem(
-                    id: "\(id)-\(index)-\(track.id)",
-                    title: track.title,
-                    subtitle: track.artist,
-                    artworkURL: track.largeArtworkURL ?? track.artworkURL,
-                    kind: .track(queue: queue, index: index)
-                )
+    private func trackShelf(
+        _ id: String,
+        _ title: LocalizedStringKey,
+        _ state: LoadState<[Track]>,
+        subtitle: String? = nil,
+        seeAll page: TheatrePage? = nil,
+        retry: @escaping () async -> Void = {}
+    ) -> TheatreShelf {
+        let shelf = TheatreShelf.from(state, id: id, title: title, subtitle: subtitle, retry: retry) { tracks, index in
+            TheatreItem.track(tracks, at: index, id: id, player: player) {
+                launchStage(from: .item(row: id, index: index))
             }
-            return TheatreShelf(id: id, title: title, content: .items(items))
         }
-    }
-
-    private var playlistShelf: TheatreShelf? {
-        switch library.playlists {
-        case .idle, .loading:
-            return TheatreShelf(id: "playlists", title: "Your Playlists", content: .loading)
-        case .failed(let error):
-            let retry = TheatreItem(id: "playlists-retry", title: error.title, subtitle: String(localized: "Try Again"), artworkURL: nil, kind: .retry(error))
-            return TheatreShelf(id: "playlists", title: "Your Playlists", content: .items([retry]))
-        case .loaded(let playlists):
-            let items = playlists.prefix(Theatre.shelfLimit).map { playlist in
-                TheatreItem(
-                    id: "playlist-\(playlist.id)",
-                    title: playlist.title,
-                    subtitle: String(localized: "\(playlist.itemCount) songs"),
-                    artworkURL: playlist.largeArtworkURL ?? playlist.artworkURL,
-                    kind: .playlist(playlist)
-                )
-            }
-            return TheatreShelf(id: "playlists", title: "Your Playlists", content: .items(items))
+        // A shelf showing only part of what there is ends in a way to see all of it.
+        guard let page, let count = state.value?.count, count > Theatre.shelfLimit else { return shelf }
+        let seeAll = TheatreItem.seeAll(id: "\(id).all", subtitle: String(localized: "\(count) songs")) {
+            router.showTheatrePage(page)
         }
+        return TheatreShelf(id: id, title: title, subtitle: subtitle, content: .items(shelf.items + [seeAll]))
     }
 
-    /// What the arrows can reach on a shelf: none of a loading one's placeholders.
-    private func slot(_ shelf: TheatreShelf) -> TheatreModel.ShelfSlot? {
-        shelf.items.isEmpty ? nil : TheatreModel.ShelfSlot(id: shelf.id, count: shelf.items.count)
-    }
-
-    private func focusedShelf(in shelves: [TheatreShelf]) -> TheatreShelf? {
-        guard case .tile(let shelfID, _) = model.focus else { return nil }
-        return shelves.first { $0.id == shelfID }
-    }
-
-    private func focusedItem(in shelves: [TheatreShelf]) -> TheatreItem? {
-        guard case .tile(_, let index) = model.focus, let items = focusedShelf(in: shelves)?.items,
-              items.indices.contains(index) else { return nil }
-        return items[index]
-    }
-
-    // MARK: Acting
-
-    private func activate(_ activation: TheatreActivation, in shelves: [TheatreShelf]) {
-        guard case .tile(let shelfID, let index) = activation.target,
-              let shelf = shelves.first(where: { $0.id == shelfID }),
-              shelf.items.indices.contains(index) else { return }
-        switch shelf.items[index].kind {
-        case .track(let queue, let start):
-            if activation.isShuffled {
-                player.play(queue.shuffled())
-            } else {
-                player.play(queue, startingAt: start)
-            }
-            showStage(from: activation.target)
-        case .playlist(let playlist):
-            Task {
-                do {
-                    let tracks = try await library.entries(in: playlist).map(\.track)
-                    guard !tracks.isEmpty else { return }
-                    player.play(activation.isShuffled ? tracks.shuffled() : tracks)
-                    showStage(from: activation.target)
-                } catch where !error.isCancellation {
-                    playlistError = AppError(error)
-                } catch {}
-            }
-        case .retry:
-            Task { await retry(shelfID) }
+    private var playlistShelf: TheatreShelf {
+        let shelf = TheatreShelf.from(library.playlists, id: "playlists", title: "Your Playlists", retry: library.loadPlaylists) { playlists, index in
+            TheatreItem.playlist(playlists[index], menus: menus, router: router)
         }
+        guard let count = library.playlists.value?.count, count > Theatre.shelfLimit else { return shelf }
+        let seeAll = TheatreItem.seeAll(id: "playlists.all", subtitle: String(localized: "\(count) playlists")) {
+            router.theatreScreen = .playlists
+        }
+        return TheatreShelf(id: shelf.id, title: shelf.title, content: .items(shelf.items + [seeAll]))
     }
 
-    private func showStage(from tile: TheatreFocusID) {
+    private func launchStage(from tile: TheatreFocusID) {
         model.launchTile = tile
         router.theatreScreen = .stage
     }
-
-    private func retry(_ shelfID: String) async {
-        switch shelfID {
-        case "playlists": await library.loadPlaylists()
-        case "liked": await feed.loadLiked(force: true)
-        case "recentlyAdded": await feed.loadRecentlyAdded(force: true)
-        case "subscriptions": await feed.loadSubscriptionUploads(force: true)
-        case "trending": await feed.loadTrending(force: true)
-        default: break
-        }
-    }
 }
 
-/// One shelf: its title, then its tiles in a row that slides to keep the focus in view.
-private struct TheatreShelfRow: View {
-    let shelf: TheatreShelf
-    let tileSide: CGFloat
-    let artworkNamespace: Namespace.ID
-
-    @Environment(TheatreModel.self) private var model
-
-    private var focusedIndex: Int? {
-        if case .tile(shelf.id, let index) = model.focus { index } else { nil }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theatre.shelfTitleSpacing - Theatre.shelfFocusRoom) {
-            Text(shelf.title)
-                .font(Typography.theatreShelfTitle)
-                .foregroundStyle(Palette.onPlayer)
-                .opacity(focusedIndex != nil ? Opacity.opaque : Opacity.secondaryOnMedia)
-                .padding(.horizontal, Theatre.edgeMargin)
-                .animation(Theatre.focusSpring, value: focusedIndex != nil)
-                .accessibilityAddTraits(.isHeader)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: Theatre.tileSpacing) {
-                        switch shelf.content {
-                        case .loading:
-                            ForEach(0..<Theatre.placeholderTiles, id: \.self) { _ in
-                                TheatrePlaceholderTile(side: tileSide)
-                            }
-                        case .items(let items):
-                            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                                TheatreTile(
-                                    item: item,
-                                    focusID: .tile(shelf: shelf.id, index: index),
-                                    side: tileSide,
-                                    artworkNamespace: artworkNamespace
-                                )
-                                .id(index)
-                            }
-                        }
-                    }
-                    .padding(.vertical, Theatre.shelfFocusRoom)
-                }
-                .contentMargins(.horizontal, Theatre.edgeMargin, for: .scrollContent)
-                .scrollIndicators(.hidden)
-                .scrollClipDisabled()
-                .onChange(of: focusedIndex) { _, index in
-                    guard let index, model.focusMovedByKeyboard else { return }
-                    withAnimation(Theatre.focusSpring) {
-                        proxy.scrollTo(index, anchor: .center)
-                    }
-                }
+extension TheatreItem {
+    /// A playlist: Return opens it, ⇧Return shuffles it.
+    static func playlist(_ playlist: Playlist, menus: TheatreMenuContext, router: AppRouter) -> TheatreItem {
+        TheatreItem(
+            id: "playlist.\(playlist.id)",
+            title: playlist.title,
+            subtitle: String(localized: "\(playlist.itemCount) songs"),
+            artworkURL: playlist.largeArtworkURL ?? playlist.artworkURL,
+            symbol: "music.note.list",
+            hints: [.open, .shuffle, .more],
+            menu: .playlist(playlist)
+        ) { kind in
+            if kind == .alternate {
+                menus.play(playlist, shuffled: true)
+            } else {
+                router.showTheatrePage(.playlist(playlist))
             }
         }
     }
 }
 
-extension View {
-    /// Part of Theatre Mode's entrance: hidden until it arrives, then rising into place a
-    /// little after the part before it.
-    func cascade(step: Int) -> some View {
-        modifier(TheatreCascade(step: step))
+// MARK: - Discover
+
+/// Theatre Mode's Discover: what's trending on the service, then every genre to explore.
+struct TheatreDiscoverView: View {
+    let size: CGSize
+    let artworkNamespace: Namespace.ID
+
+    @Environment(HomeFeed.self) private var feed
+    @Environment(ServiceHub.self) private var hub
+    @Environment(PlayerController.self) private var player
+    @Environment(AppRouter.self) private var router
+    @Environment(TheatreModel.self) private var model
+
+    var body: some View {
+        TheatreShelvesPage(
+            key: .section(.discover),
+            size: size,
+            artworkNamespace: artworkNamespace,
+            hero: TheatreHeroContent(
+                eyebrow: "Discover",
+                title: String(localized: "Browse"),
+                subtitle: hub.catalog.chartDescription,
+                artworkURL: feed.trending.value?.first?.largeArtworkURL
+            ),
+            buttons: buttons,
+            shelves: shelves
+        )
+        .task(id: hub.current) { await feed.loadTrending(force: false) }
+    }
+
+    private var buttons: [TheatreButton] {
+        guard let chart = feed.trending.value, !chart.isEmpty else { return [] }
+        return [
+            TheatreButton(id: "discover.chart", title: "Top Songs", systemImage: "chart.line.uptrend.xyaxis", isProminent: true) { _ in
+                router.showTheatrePage(.chart)
+            },
+            TheatreButton(id: "discover.shuffle", title: "Shuffle the Chart", systemImage: "shuffle") { _ in
+                player.play(chart.shuffled())
+                router.theatreScreen = .stage
+            },
+        ]
+    }
+
+    private var shelves: [TheatreShelf] {
+        var shelves: [TheatreShelf] = []
+        // Some regions have no chart; the genres still work.
+        if feed.trending.value?.isEmpty != true {
+            shelves.append(TheatreShelf.from(
+                feed.trending,
+                id: "chart",
+                title: "Trending Now",
+                retry: { await feed.loadTrending(force: true) }
+            ) { tracks, index in
+                TheatreItem.track(tracks, at: index, id: "chart", player: player, badge: "\(index + 1)") {
+                    model.launchTile = .item(row: "chart", index: index)
+                    router.theatreScreen = .stage
+                }
+            })
+        }
+        let genres = MusicGenre.all.enumerated().map { index, genre in
+            TheatreItem(
+                id: "genre.\(genre.id)",
+                title: genre.name,
+                subtitle: String(localized: "Top Songs"),
+                symbol: genre.systemImage,
+                tint: Palette.genreTints[index % Palette.genreTints.count],
+                hints: [.open]
+            ) { _ in
+                router.showTheatrePage(.genre(genre))
+            }
+        }
+        shelves.append(TheatreShelf(id: "genres", title: "Browse by Genre", content: .items(genres)))
+        return shelves
     }
 }
 
-private struct TheatreCascade: ViewModifier {
-    let step: Int
-    @Environment(TheatreModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+// MARK: - Playlists
 
-    func body(content: Content) -> some View {
-        content
-            .opacity(model.hasArrived ? Opacity.opaque : Opacity.hidden)
-            .offset(y: model.hasArrived || isReduceMotionEnabled ? 0 : Theatre.cascadeOffset)
-            .animation(Theatre.enter.delay(Double(step) * Theatre.cascadeStep), value: model.hasArrived)
+/// Theatre Mode's Playlists: every playlist as a big tile in a grid, after a New Playlist tile.
+struct TheatrePlaylistsView: View {
+    let size: CGSize
+    let artworkNamespace: Namespace.ID
+
+    @Environment(ServiceHub.self) private var hub
+    @Environment(LibraryStore.self) private var library
+    @Environment(AppRouter.self) private var router
+    @Environment(TheatreModel.self) private var model
+    @Environment(TheatreMenuContext.self) private var menus
+
+    var body: some View {
+        TheatreShelvesPage(
+            key: .section(.playlists),
+            size: size,
+            artworkNamespace: artworkNamespace,
+            hero: TheatreHeroContent(
+                eyebrow: "Library",
+                title: String(localized: "Playlists"),
+                subtitle: subtitle,
+                artworkURL: library.playlists.value?.first.flatMap { $0.largeArtworkURL ?? $0.artworkURL }
+            ),
+            shelves: shelves,
+            wrapsShelves: true,
+            status: status
+        )
+        .task(id: hub.connectionKey) {
+            if hub.catalog.isConnected {
+                await library.loadPlaylists()
+            } else {
+                library.reset()
+            }
+        }
+    }
+
+    private var canCreate: Bool {
+        hub.catalog.isConnected && hub.catalog.capabilities.contains(.createPlaylists)
+    }
+
+    private var subtitle: String {
+        guard let playlists = library.playlists.value else { return "" }
+        return String(localized: "\(playlists.count) playlists")
+    }
+
+    private var shelves: [TheatreShelf] {
+        guard hub.catalog.isConnected, case .loaded(let playlists) = library.playlists else { return [] }
+        var items = playlists.map { TheatreItem.playlist($0, menus: menus, router: router) }
+        if canCreate {
+            items.insert(TheatreItem(
+                id: "playlists.new",
+                title: String(localized: "New Playlist"),
+                subtitle: String(localized: "Create"),
+                symbol: "plus",
+                tint: Palette.brand,
+                hints: [TheatreHint(key: "↩", label: "Create")]
+            ) { _ in
+                model.isCreatingPlaylist = true
+            }, at: 0)
+        }
+        guard !items.isEmpty else { return [] }
+        return [TheatreShelf(id: "playlists", title: "Your Playlists", content: .items(items))]
+    }
+
+    private var status: TheatreStatusView.Status? {
+        if !hub.catalog.isConfigured || !hub.catalog.isConnected {
+            return .empty(title: "Connect to See Playlists", systemImage: "music.note.list", message: LocalizedStringKey(hub.catalog.connectPrompt))
+        }
+        switch library.playlists {
+        case .idle, .loading: return .loading("Loading playlists…")
+        case .failed(let error): return .failed(error)
+        case .loaded: return .empty(title: "No Playlists Yet", systemImage: "music.note.list", message: "Playlists you make show up here.")
+        }
     }
 }
 #endif

@@ -1,18 +1,25 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
 
 /// Something in Theatre Mode the glowing focus can rest on.
 enum TheatreFocusID: Hashable {
-    /// The top bar's Home and Now Playing.
+    /// A section in the top bar.
     case screen(TheatreScreen)
-    /// A tile on a Home shelf.
-    case tile(shelf: String, index: Int)
+    /// The top bar's Settings.
+    case settings
+    /// An item in one of a page's rows: a tile on a shelf, a song in a list.
+    case item(row: String, index: Int)
+    /// A named button, like a page's Play or Shuffle, or the search field.
+    case action(String)
     /// The stage's progress bar, where ← and → move through the song.
     case progress
+    /// The stage's volume, where ← and → turn it down and up.
+    case volume
     case control(StageControl)
 }
 
-/// The stage's controls, left to right.
+/// The stage's controls.
 enum StageControl: Hashable, CaseIterable {
     case previous
     case playPause
@@ -20,6 +27,40 @@ enum StageControl: Hashable, CaseIterable {
     case shuffle
     case repeatMode
     case lyrics
+    case upNext
+    case like
+    /// The song or its music video.
+    case version
+    case more
+}
+
+/// What sits beside the stage's song, as in the usual window's Now Playing panel.
+enum StagePanel: Hashable {
+    case lyrics
+    case upNext
+}
+
+/// Names of Theatre Mode's buttons that more than one view refers to.
+enum TheatreActionID {
+    static let searchField = "search-field"
+}
+
+/// A page or section in Theatre Mode, which remembers where its focus was.
+enum TheatrePageKey: Hashable {
+    case section(TheatreScreen)
+    case page(TheatrePage)
+}
+
+/// A row the arrows move along: a shelf's tiles, a song in a list, the stage's controls.
+struct TheatreFocusRow: Equatable {
+    let id: String
+    let items: [TheatreFocusID]
+    /// ← and → adjust the row's item (the progress bar, the volume) rather than moving on.
+    var adjusts = false
+    /// Where ← goes from the row's first item, and → from its last, as from a page's header
+    /// across to its list.
+    var leadingExit: TheatreFocusID?
+    var trailingExit: TheatreFocusID?
 }
 
 enum TheatreMove {
@@ -39,25 +80,34 @@ enum TheatreMove {
     }
 }
 
-/// A request to act on what's focused: Return, or a click.
-struct TheatreActivation: Equatable {
+/// ← or → on a row that adjusts its item.
+struct TheatreAdjustment {
     let target: TheatreFocusID
-    let isShuffled: Bool
+    let isForward: Bool
+}
+
+/// A request to act on something: Return, a click, ⇧Return or ⌥Return.
+struct TheatreActivation: Equatable {
+    enum Kind: Equatable {
+        /// Return or a click: play, open, press.
+        case primary
+        /// ⇧Return: shuffle.
+        case alternate
+        /// ⌥Return: the More menu.
+        case more
+    }
+
+    let target: TheatreFocusID
+    let kind: Kind
     /// Tells repeated activations of the same target apart.
     let serial: Int
 }
 
-/// Theatre Mode's state: where the focus is, how it got there, and whether the stage has gone
-/// quiet. The arrows move the focus with plain grid math, like a console's: across a shelf,
-/// and up or down to the nearest tile in the next one.
+/// Theatre Mode's state: where the focus is and how it got there, which page is showing, the
+/// More menu, and whether the stage has gone quiet. The arrows move the focus with plain grid
+/// math, like a console's: along a row, and up or down to the nearest item in the next one.
 @Observable
 final class TheatreModel {
-    /// A Home shelf the focus can enter: its ID and how many tiles it has.
-    struct ShelfSlot: Equatable {
-        let id: String
-        let count: Int
-    }
-
     private(set) var focus: TheatreFocusID?
     /// Keyboard moves scroll the focus into view; the pointer's don't, as that would slide
     /// the content out from under it.
@@ -65,7 +115,7 @@ final class TheatreModel {
     private(set) var activation: TheatreActivation?
     /// The tile that started the song, which the stage's artwork grows out of.
     var launchTile: TheatreFocusID?
-    var showsLyrics = false
+    var stagePanel: StagePanel?
     /// The pointer is near the window's top edge, so the traffic lights show.
     var isChromeRevealed = false
     /// Nothing has been pressed or moved for a while.
@@ -74,142 +124,210 @@ final class TheatreModel {
     private(set) var activity = 0
     /// Set once Theatre Mode has made its entrance, which cascades in from this.
     var hasArrived = false
-    /// The artwork drifting behind Home, following the focus once it rests.
-    var homeBackdropURL: URL?
+    /// The artwork drifting behind the pages, following the focus once it rests.
+    var ambientURL: URL?
 
-    /// Home's shelves with tiles, top to bottom.
-    var shelves: [ShelfSlot] = [] {
-        didSet { if shelves != oldValue { validateFocus() } }
-    }
+    /// The More menu, or a confirmation, over everything.
+    private(set) var menu: TheatreMenu?
+    var menuIndex = 0
 
-    @ObservationIgnored private var lastHomeFocus: TheatreFocusID?
+    /// Sheets and prompts Theatre Mode shares with the usual window.
+    var isCreatingPlaylist = false
+    var renamingPlaylist: Playlist?
+    var deletingPlaylist: Playlist?
+    var error: AppError?
+
+    private(set) var activeKey = TheatrePageKey.section(.home)
+    /// Each page's rows, which it reports as it lays out.
+    @ObservationIgnored private var rowsByKey: [TheatrePageKey: [TheatreFocusRow]] = [:]
+    @ObservationIgnored private var lastFocus: [TheatrePageKey: TheatreFocusID] = [:]
+    /// The focus waits in the top bar while the page has nothing to focus, and moves into the
+    /// page once it does.
+    @ObservationIgnored private var isFocusParked = false
     @ObservationIgnored private var lastPointerMove = Date.distantPast
     @ObservationIgnored private var lastPointerLocation: CGPoint?
     @ObservationIgnored private var activations = 0
     @ObservationIgnored private var lastActivityBump = Date.distantPast
 
+    private var rows: [TheatreFocusRow] { rowsByKey[activeKey] ?? [] }
+
+    private var currentScreen: TheatreScreen {
+        if case .section(let screen) = activeKey { return screen }
+        return lastSection
+    }
+
+    @ObservationIgnored private var lastSection = TheatreScreen.home
+
+    // MARK: Pages
+
+    /// A page reports what can be focused on it, top to bottom.
+    func setRows(_ rows: [TheatreFocusRow], for key: TheatrePageKey) {
+        guard rowsByKey[key] != rows else { return }
+        rowsByKey[key] = rows
+        guard key == activeKey else { return }
+        if let focus, isValid(focus), !(isFocusParked && !rows.isEmpty) { return }
+        restoreFocus()
+    }
+
+    /// Another page or section came on screen. The focus stays in the top bar if it's moving
+    /// along it; otherwise it goes back to where it last was on that page.
+    func show(_ key: TheatrePageKey, section: TheatreScreen) {
+        guard key != activeKey else { return }
+        if let focus, !isTopBar(focus) { lastFocus[activeKey] = focus }
+        lastSection = section
+        activeKey = key
+        if let focus, isTopBar(focus), !isFocusParked { return }
+        restoreFocus()
+    }
+
+    private func restoreFocus() {
+        if let last = lastFocus[activeKey], isValid(last) {
+            isFocusParked = false
+            setFocus(last)
+        } else if let first = rows.first?.items.first {
+            isFocusParked = false
+            setFocus(first)
+        } else {
+            isFocusParked = true
+            setFocus(.screen(currentScreen))
+        }
+    }
+
     // MARK: Focus
 
     func setFocus(_ target: TheatreFocusID?, byKeyboard: Bool = true) {
         focusMovedByKeyboard = byKeyboard
+        if let target, !isTopBar(target) { isFocusParked = false }
         guard focus != target else { return }
         focus = target
-        if case .tile = target { lastHomeFocus = target }
     }
 
-    /// Where the focus lands on arriving at a screen.
-    func defaultFocus(on screen: TheatreScreen) -> TheatreFocusID {
-        switch screen {
-        case .home:
-            if let last = lastHomeFocus, isValid(last) { return last }
-            return shelves.first.map { .tile(shelf: $0.id, index: 0) } ?? .screen(.home)
-        case .stage:
-            return .control(.playPause)
-        }
-    }
-
-    func screenDidChange(to screen: TheatreScreen) {
-        if case .screen = focus { return }
-        setFocus(defaultFocus(on: screen))
-    }
-
-    /// Moves the focus one step. Returns the direction to seek in when ← or → land on the
-    /// progress bar, which moves through the song instead of moving the focus.
-    func move(_ direction: TheatreMove, on screen: TheatreScreen) -> TheatreMove? {
+    /// Moves the focus one step. Returns the adjustment when ← or → land on a row that adjusts
+    /// its item, like the progress bar.
+    func move(_ direction: TheatreMove) -> TheatreAdjustment? {
         guard let focus, isValid(focus) else {
-            setFocus(defaultFocus(on: screen))
+            restoreFocus()
             return nil
         }
-        switch focus {
-        case .screen:
-            switch direction {
-            case .left: setFocus(.screen(.home))
-            case .right: setFocus(.screen(.stage))
-            case .down:
-                if screen == .home {
-                    if let first = shelves.first { setFocus(.tile(shelf: first.id, index: nearestIndex(0, in: first))) }
-                } else {
-                    setFocus(.progress)
-                }
-            case .up: break
+        isFocusParked = false
+        if isTopBar(focus) {
+            moveInTopBar(from: focus, direction)
+            return nil
+        }
+        guard let (rowIndex, index) = position(of: focus) else { return nil }
+        let row = rows[rowIndex]
+        switch direction {
+        case .left, .right:
+            let isForward = direction == .right
+            if row.adjusts { return TheatreAdjustment(target: focus, isForward: isForward) }
+            let next = index + (isForward ? 1 : -1)
+            if row.items.indices.contains(next) {
+                setFocus(row.items[next])
+            } else if let exit = isForward ? row.trailingExit : row.leadingExit {
+                setFocus(exit)
             }
-        case .tile(let shelfID, let index):
-            guard let row = shelves.firstIndex(where: { $0.id == shelfID }) else { return nil }
-            switch direction {
-            case .left where index > 0:
-                setFocus(.tile(shelf: shelfID, index: index - 1))
-            case .right where index < shelves[row].count - 1:
-                setFocus(.tile(shelf: shelfID, index: index + 1))
-            case .up where row == 0:
-                setFocus(.screen(.home))
-            case .up:
-                let above = shelves[row - 1]
-                setFocus(.tile(shelf: above.id, index: nearestIndex(index, in: above)))
-            case .down where row < shelves.count - 1:
-                let below = shelves[row + 1]
-                setFocus(.tile(shelf: below.id, index: nearestIndex(index, in: below)))
-            default: break
+        case .up:
+            if rowIndex == 0 {
+                setFocus(.screen(currentScreen))
+            } else {
+                setFocus(nearest(index, in: rows[rowIndex - 1]))
             }
-        case .progress:
-            switch direction {
-            case .left, .right: return direction
-            case .up: setFocus(.screen(.stage))
-            case .down: setFocus(.control(.playPause))
-            }
-        case .control(let control):
-            let controls = StageControl.allCases
-            let index = controls.firstIndex(of: control) ?? 0
-            switch direction {
-            case .left where index > 0: setFocus(.control(controls[index - 1]))
-            case .right where index < controls.count - 1: setFocus(.control(controls[index + 1]))
-            case .up: setFocus(.progress)
-            default: break
+        case .down:
+            if rowIndex < rows.count - 1 {
+                setFocus(nearest(index, in: rows[rowIndex + 1]))
             }
         }
         return nil
     }
 
-    private func nearestIndex(_ index: Int, in shelf: ShelfSlot) -> Int {
-        min(index, max(shelf.count - 1, 0))
-    }
-
-    private func isValid(_ target: TheatreFocusID) -> Bool {
-        guard case .tile(let shelfID, let index) = target else { return true }
-        guard let shelf = shelves.first(where: { $0.id == shelfID }) else { return false }
-        return shelf.count > index
-    }
-
-    /// Shelves come and go as they load; a focus left on one that's gone finds the nearest
-    /// tile that's still there, and Home's first tile takes the focus once there is one.
-    private func validateFocus() {
-        switch focus {
-        case .tile(let shelfID, let index):
-            guard !isValid(.tile(shelf: shelfID, index: index)) else { return }
-            if let shelf = shelves.first(where: { $0.id == shelfID }), shelf.count > 0 {
-                setFocus(.tile(shelf: shelfID, index: shelf.count - 1))
-            } else {
-                setFocus(shelves.first.map { .tile(shelf: $0.id, index: 0) } ?? .screen(.home))
+    private func moveInTopBar(from focus: TheatreFocusID, _ direction: TheatreMove) {
+        let items = TheatreScreen.allCases.map(TheatreFocusID.screen) + [.settings]
+        let index = items.firstIndex(of: focus) ?? 0
+        switch direction {
+        case .left where index > 0: setFocus(items[index - 1])
+        case .right where index < items.count - 1: setFocus(items[index + 1])
+        case .down:
+            if let last = lastFocus[activeKey], isValid(last) {
+                setFocus(last)
+            } else if let first = rows.first?.items.first {
+                setFocus(first)
             }
-        case nil:
-            if let first = shelves.first { setFocus(.tile(shelf: first.id, index: 0)) }
-        default:
-            break
+        default: break
         }
+    }
+
+    private func nearest(_ index: Int, in row: TheatreFocusRow) -> TheatreFocusID {
+        row.items[min(index, row.items.count - 1)]
+    }
+
+    private func position(of focus: TheatreFocusID) -> (Int, Int)? {
+        for (rowIndex, row) in rows.enumerated() {
+            if let index = row.items.firstIndex(of: focus) { return (rowIndex, index) }
+        }
+        return nil
+    }
+
+    private func isTopBar(_ focus: TheatreFocusID) -> Bool {
+        switch focus {
+        case .screen, .settings: true
+        default: false
+        }
+    }
+
+    private func isValid(_ focus: TheatreFocusID) -> Bool {
+        isTopBar(focus) || position(of: focus) != nil
+    }
+
+    /// Remembers where the focus is on the page on screen, so coming back finds it there.
+    func rememberFocus() {
+        if let focus, !isTopBar(focus) { lastFocus[activeKey] = focus }
     }
 
     // MARK: Activation
 
-    /// Acts on the focus, as Return does.
-    func activate(isShuffled: Bool = false) {
+    /// Acts on the focus, as Return, ⇧Return and ⌥Return do.
+    func activate(_ kind: TheatreActivation.Kind = .primary) {
         guard let focus else { return }
-        activate(focus, isShuffled: isShuffled)
+        activate(focus, kind)
     }
 
     /// Acts on `target`, as a click does, focusing it first.
-    func activate(_ target: TheatreFocusID, isShuffled: Bool = false) {
+    func activate(_ target: TheatreFocusID, _ kind: TheatreActivation.Kind = .primary) {
         setFocus(target, byKeyboard: false)
         activations += 1
-        activation = TheatreActivation(target: target, isShuffled: isShuffled, serial: activations)
+        activation = TheatreActivation(target: target, kind: kind, serial: activations)
+    }
+
+    // MARK: More menu
+
+    func present(_ menu: TheatreMenu) {
+        rememberFocus()
+        self.menu = menu
+        menuIndex = menu.items.firstIndex { $0.isEnabled } ?? 0
+    }
+
+    func dismissMenu() {
+        menu = nil
+    }
+
+    func moveInMenu(_ direction: TheatreMove) {
+        guard let menu else { return }
+        let step = direction == .down || direction == .right ? 1 : -1
+        var index = menuIndex + step
+        while menu.items.indices.contains(index), !menu.items[index].isEnabled {
+            index += step
+        }
+        if menu.items.indices.contains(index) { menuIndex = index }
+    }
+
+    /// Closes the menu first, so an item that shows a sheet (Add to Playlist) can.
+    func chooseMenuItem(at index: Int? = nil) {
+        guard let menu else { return }
+        let index = index ?? menuIndex
+        guard menu.items.indices.contains(index), menu.items[index].isEnabled else { return }
+        let action = menu.items[index].action
+        self.menu = nil
+        action()
     }
 
     // MARK: Pointer and idling
@@ -250,6 +368,89 @@ final class TheatreModel {
 
     func becameIdle() {
         isIdle = true
+    }
+}
+
+// MARK: - Focusable
+
+extension View {
+    /// Makes this something Theatre Mode's focus can rest on: hovering focuses it, clicking or
+    /// Return acts on it, and ⌥Return or a secondary click opens its More menu.
+    func theatreFocusable(
+        _ id: TheatreFocusID,
+        menu: TheatreMenuSource? = nil,
+        perform: @escaping (TheatreActivation.Kind) -> Void
+    ) -> some View {
+        modifier(TheatreFocusable(id: id, menu: menu, perform: perform))
+    }
+
+    /// Reports a page's rows to Theatre Mode's focus as they change.
+    func theatreRows(_ rows: [TheatreFocusRow], for key: TheatrePageKey) -> some View {
+        modifier(TheatreRowsReporter(rows: rows, key: key))
+    }
+}
+
+private struct TheatreFocusable: ViewModifier {
+    let id: TheatreFocusID
+    let menu: TheatreMenuSource?
+    let perform: (TheatreActivation.Kind) -> Void
+
+    @Environment(TheatreModel.self) private var model
+    @Environment(TheatreMenuContext.self) private var menus
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(.rect)
+            .onContinuousHover { phase in
+                if case .active = phase, model.isPointing, model.menu == nil {
+                    model.setFocus(id, byKeyboard: false)
+                }
+            }
+            .onTapGesture { model.activate(id) }
+            .onChange(of: model.activation) { _, activation in
+                guard let activation, activation.target == id else { return }
+                if activation.kind == .more {
+                    if let menu { model.present(menus.menu(for: menu)) }
+                } else {
+                    perform(activation.kind)
+                }
+            }
+            .modifier(TheatreContextMenu(source: menu))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { model.activate(id) }
+    }
+}
+
+/// A secondary click shows the same actions as ⌥Return, as an ordinary menu.
+private struct TheatreContextMenu: ViewModifier {
+    let source: TheatreMenuSource?
+    @Environment(TheatreMenuContext.self) private var menus
+
+    func body(content: Content) -> some View {
+        if let source {
+            content.contextMenu {
+                ForEach(menus.menu(for: source).items) { item in
+                    Button(item.title, systemImage: item.systemImage, role: item.isDestructive ? .destructive : nil) {
+                        item.action()
+                    }
+                    .disabled(!item.isEnabled)
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+private struct TheatreRowsReporter: ViewModifier {
+    let rows: [TheatreFocusRow]
+    let key: TheatrePageKey
+    @Environment(TheatreModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.onChange(of: rows, initial: true) { _, rows in
+            model.setRows(rows, for: key)
+        }
     }
 }
 #endif

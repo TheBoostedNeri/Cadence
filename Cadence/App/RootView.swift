@@ -74,7 +74,8 @@ struct MainTabView: View {
             AccountView()
         }
         #endif
-        .addToPlaylistSheet(isActive: !player.isNowPlayingPresented)
+        // Theatre Mode leaves no Now Playing panel to present it.
+        .addToPlaylistSheet(isActive: !player.isNowPlayingPresented || router.isTheatreActive)
         .background(alignment: .bottomLeading) {
             // The YouTube player lives here whenever Now Playing isn't showing a music video:
             // songs show their artwork there instead, and Now Playing may be closed. Moving it

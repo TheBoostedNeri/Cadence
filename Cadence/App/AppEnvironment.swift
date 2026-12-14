@@ -93,20 +93,65 @@ final class AppRouter {
     /// Theatre Mode on the Mac: the whole window becomes a lean-back, console-style Cadence.
     /// Never remembered, so the app always opens as usual.
     var isTheatreActive = false
-    /// Theatre Mode's screen: its Home or the stage with the song playing.
-    var theatreScreen = TheatreScreen.home
+    /// Theatre Mode's section, picked in its top bar, like a tab. Another section starts from
+    /// its top, but the stage is only visited: leaving it returns to the page it was opened from.
+    var theatreScreen = TheatreScreen.home {
+        didSet {
+            guard theatreScreen != oldValue else { return }
+            if theatreScreen == .stage {
+                theatreReturn = oldValue
+            } else if !(oldValue == .stage && theatreScreen == theatreReturn) {
+                theatrePath = []
+            }
+        }
+    }
+    /// Pages opened on top of Theatre Mode's section, like a tab's navigation stack.
+    var theatrePath: [TheatrePage] = []
+    /// The section the stage was opened from, which Esc goes back to.
+    private(set) var theatreReturn = TheatreScreen.home
 
     func toggleTheatre() {
         if isTheatreActive { exitTheatre() } else { enterTheatre() }
     }
 
-    func enterTheatre(showing screen: TheatreScreen = .home) {
-        theatreScreen = screen
+    /// Theatre Mode opens on the section matching the tab on screen.
+    func enterTheatre() {
+        theatreScreen = TheatreScreen(selectedTab)
+        theatrePath = []
         isTheatreActive = true
     }
 
     func exitTheatre() {
         isTheatreActive = false
+        theatrePath = []
+    }
+
+    /// Picks a tab, or in Theatre Mode its matching section, as ⌘1 to ⌘4 and ⌘F do.
+    func select(_ tab: AppTab) {
+        if isTheatreActive {
+            theatreScreen = TheatreScreen(tab)
+        } else {
+            selectedTab = tab
+        }
+    }
+
+    /// Opens a page in Theatre Mode, over the section the stage was opened from if it's showing.
+    func showTheatrePage(_ page: TheatrePage) {
+        if theatreScreen == .stage { theatreScreen = theatreReturn }
+        theatrePath.append(page)
+    }
+
+    /// Esc in Theatre Mode: off the stage, back a page, back Home, then out.
+    func theatreGoBack() {
+        if theatreScreen == .stage {
+            theatreScreen = theatreReturn
+        } else if !theatrePath.isEmpty {
+            theatrePath.removeLast()
+        } else if theatreScreen != .home {
+            theatreScreen = .home
+        } else {
+            exitTheatre()
+        }
     }
 
     func path(for tab: AppTab) -> Binding<NavigationPath> {
@@ -121,27 +166,64 @@ final class AppRouter {
         pendingPlaylistAddition = PlaylistAddition(tracks: tracks)
     }
 
-    /// Opens the album `track` is from in the tab on screen.
+    /// Opens the album `track` is from in the tab on screen, or over Theatre Mode.
     func showAlbum(for track: Track) {
-        paths[selectedTab, default: NavigationPath()].append(CatalogPage.album(track))
+        show(.album(track))
     }
 
     /// Opens an album picked from an artist's page. `track` is the song the artist was opened from,
     /// which decides how the album plays.
     func showAlbum(id: String, openedFrom track: Track) {
-        paths[selectedTab, default: NavigationPath()].append(CatalogPage.catalogAlbum(id: id, openedFrom: track))
+        show(.catalogAlbum(id: id, openedFrom: track))
     }
 
-    /// Opens the artist of `track` in the tab on screen.
+    /// Opens the artist of `track` in the tab on screen, or over Theatre Mode.
     func showArtist(for track: Track) {
-        paths[selectedTab, default: NavigationPath()].append(CatalogPage.artist(track))
+        show(.artist(track))
+    }
+
+    private func show(_ page: CatalogPage) {
+        if isTheatreActive {
+            showTheatrePage(.catalog(page))
+        } else {
+            paths[selectedTab, default: NavigationPath()].append(page)
+        }
     }
 }
 
-/// Theatre Mode's two screens.
-enum TheatreScreen: Hashable {
+/// Theatre Mode's sections, the tabs of the usual window plus the stage with the song playing.
+enum TheatreScreen: Hashable, CaseIterable {
     case home
+    case discover
+    case playlists
+    case recents
+    case search
     case stage
+
+    /// The section showing what `tab` shows.
+    init(_ tab: AppTab) {
+        switch tab {
+        case .home: self = .home
+        case .discover: self = .discover
+        case .playlists, .playlist: self = .playlists
+        case .recents: self = .recents
+        case .search: self = .search
+        }
+    }
+}
+
+/// A page opened over a Theatre Mode section.
+enum TheatrePage: Hashable {
+    /// An album or artist, as "Go to Album" and "Go to Artist" open them.
+    case catalog(CatalogPage)
+    case playlist(Playlist)
+    case genre(MusicGenre)
+    /// The whole of the service's chart.
+    case chart
+    /// Every song recently added to the user's playlists.
+    case recentlyAdded
+    /// All of an artist's songs, from Top Songs' See All.
+    case artistSongs(Artist, openedFrom: Track)
 }
 
 struct PlaylistAddition: Identifiable {

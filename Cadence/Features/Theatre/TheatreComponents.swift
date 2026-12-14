@@ -1,0 +1,637 @@
+#if os(macOS)
+import SwiftUI
+
+// MARK: - Models
+
+/// A key and what it does, shown along the bottom of the hero: "↩ Play", "⌥↩ More".
+struct TheatreHint: Identifiable {
+    let key: String
+    let label: LocalizedStringKey
+    var id: String { key }
+
+    static let play = TheatreHint(key: "↩", label: "Play")
+    static let open = TheatreHint(key: "↩", label: "Open")
+    static let shuffle = TheatreHint(key: "⇧↩", label: "Shuffle")
+    static let more = TheatreHint(key: "⌥↩", label: "More")
+}
+
+/// Something on a Theatre Mode shelf or grid: a song, a playlist, an album, a genre, or a way
+/// to see more.
+struct TheatreItem: Identifiable {
+    let id: String
+    let title: String
+    let subtitle: String
+    var artworkURL: URL?
+    var symbol = "music.note"
+    /// Genre tiles are a color with a symbol, rather than artwork.
+    var tint: Color?
+    /// A chart's rank.
+    var badge: String?
+    /// The song, which the tile marks while it plays.
+    var track: Track?
+    var hints: [TheatreHint] = [.play, .more]
+    var menu: TheatreMenuSource?
+    let perform: (TheatreActivation.Kind) -> Void
+}
+
+/// A titled row of tiles.
+struct TheatreShelf: Identifiable {
+    enum Content {
+        case loading
+        case items([TheatreItem])
+    }
+
+    let id: String
+    let title: LocalizedStringKey
+    var subtitle: String?
+    let content: Content
+
+    var items: [TheatreItem] {
+        if case .items(let items) = content { items } else { [] }
+    }
+
+    var focusRow: TheatreFocusRow? {
+        items.isEmpty ? nil : TheatreFocusRow(id: id, items: items.indices.map { .item(row: id, index: $0) })
+    }
+
+    /// A shelf of `state`'s items, a placeholder while it loads, and a single Try Again tile
+    /// if it fails. Empty shelves have nothing to show and are dropped by the page.
+    static func from<Value>(
+        _ state: LoadState<[Value]>,
+        id: String,
+        title: LocalizedStringKey,
+        subtitle: String? = nil,
+        retry: @escaping () async -> Void,
+        item: ([Value], Int) -> TheatreItem
+    ) -> TheatreShelf {
+        switch state {
+        case .idle, .loading:
+            return TheatreShelf(id: id, title: title, subtitle: subtitle, content: .loading)
+        case .failed(let error):
+            return TheatreShelf(id: id, title: title, subtitle: subtitle, content: .items([.retry(id: "\(id).retry", error: error, retry: retry)]))
+        case .loaded(let values):
+            let shown = Array(values.prefix(Theatre.shelfLimit))
+            return TheatreShelf(id: id, title: title, subtitle: subtitle, content: .items(shown.indices.map { item(shown, $0) }))
+        }
+    }
+}
+
+extension TheatreItem {
+    /// A song on a shelf, playing the shelf from it.
+    static func track(
+        _ tracks: [Track],
+        at index: Int,
+        id: String,
+        player: PlayerController,
+        badge: String? = nil,
+        onPlay: @escaping () -> Void = {}
+    ) -> TheatreItem {
+        let track = tracks[index]
+        return TheatreItem(
+            id: "\(id).\(index).\(track.id)",
+            title: track.title,
+            subtitle: track.artist,
+            artworkURL: track.largeArtworkURL ?? track.artworkURL,
+            badge: badge,
+            track: track,
+            hints: [.play, .shuffle, .more],
+            menu: .track(track)
+        ) { kind in
+            if kind == .alternate {
+                player.play(tracks.shuffled())
+            } else {
+                player.play(tracks, startingAt: index)
+            }
+            onPlay()
+        }
+    }
+
+    /// Stands in for a shelf that failed to load.
+    static func retry(id: String, error: AppError, retry: @escaping () async -> Void) -> TheatreItem {
+        TheatreItem(
+            id: id,
+            title: error.title,
+            subtitle: String(localized: "Try Again"),
+            symbol: "arrow.clockwise",
+            tint: .white.opacity(Opacity.controlFill),
+            hints: [TheatreHint(key: "↩", label: "Try Again")]
+        ) { _ in
+            Task { await retry() }
+        }
+    }
+
+    /// The last tile of a shelf that shows only part of what there is.
+    static func seeAll(id: String, subtitle: String, perform: @escaping () -> Void) -> TheatreItem {
+        TheatreItem(
+            id: id,
+            title: String(localized: "See All"),
+            subtitle: subtitle,
+            symbol: "arrow.right",
+            tint: .white.opacity(Opacity.controlFill),
+            hints: [.open]
+        ) { _ in perform() }
+    }
+}
+
+/// A big labelled button, like a page's Play and Shuffle.
+struct TheatreButton: Identifiable {
+    let id: String
+    let title: LocalizedStringKey
+    let systemImage: String
+    var isProminent = false
+    var isEnabled = true
+    var menu: TheatreMenuSource?
+    let perform: (TheatreActivation.Kind) -> Void
+}
+
+/// A song in a Theatre Mode list.
+struct TheatreSong: Identifiable {
+    enum Leading {
+        case artwork
+        case number(Int)
+        case rank(Int)
+    }
+
+    let id: String
+    let track: Track
+    var leading = Leading.artwork
+    /// Shown at the end of the row: its length, or when it was played or added.
+    var detail: String?
+    var showsArtist = true
+    var menu: TheatreMenuSource?
+    let play: (TheatreActivation.Kind) -> Void
+}
+
+// MARK: - Tiles
+
+/// A big square tile. Focused, it grows, lifts on a deep shadow and glows in the app color,
+/// like a console's.
+struct TheatreTile: View {
+    let item: TheatreItem
+    let focusID: TheatreFocusID
+    let side: CGFloat
+    let artworkNamespace: Namespace.ID
+
+    @Environment(TheatreModel.self) private var model
+    @Environment(PlayerController.self) private var player
+
+    private var isFocused: Bool { model.focus == focusID }
+
+    private var isCurrent: Bool {
+        guard let track = item.track, let current = player.currentTrack else { return false }
+        return track.id == current.id || CatalogPlayback.isCurrent(track, in: player)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theatre.tileTitleSpacing) {
+            artwork
+                .scaleEffect(isFocused ? Theatre.focusScale : 1, anchor: .bottom)
+                .zIndex(1)
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                Text(item.title)
+                    .font(Typography.theatreTileTitle)
+                Text(item.subtitle)
+                    .font(Typography.theatreTileSubtitle)
+                    .opacity(Opacity.secondaryOnMedia)
+            }
+            .lineLimit(1)
+            .foregroundStyle(Palette.onPlayer)
+            .frame(width: side, alignment: .leading)
+        }
+        .opacity(isFocused ? Opacity.opaque : Theatre.unfocusedOpacity)
+        .animation(Theatre.focusSpring, value: isFocused)
+        .theatreFocusable(focusID, menu: item.menu, perform: item.perform)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var artwork: some View {
+        let shape = RoundedRectangle(cornerRadius: Theatre.tileCornerRadius, style: .continuous)
+        ZStack(alignment: .bottomTrailing) {
+            if let tint = item.tint {
+                shape.fill(tint.gradient)
+                    .overlay {
+                        Image(systemName: item.symbol)
+                            .font(Typography.theatreTileSymbol)
+                            .foregroundStyle(Palette.onPlayer)
+                    }
+            } else {
+                ArtworkView(url: item.artworkURL, size: side, cornerRadius: Theatre.tileCornerRadius, placeholderSymbol: item.symbol)
+            }
+            if let badge = item.badge {
+                Text(badge)
+                    .font(Typography.theatreShelfTitle)
+                    .foregroundStyle(Palette.onPlayer)
+                    .padding(.horizontal, Spacing.medium)
+                    .padding(.vertical, Spacing.xSmall)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(Spacing.small)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            if isCurrent {
+                NowPlayingBars()
+                    .padding(Spacing.small)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(shape)
+        .overlay {
+            shape
+                .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
+        }
+        // Each tile is its own source; the stage's artwork takes the ID of the tile that
+        // started the song, so it grows out of that tile and settles back into it.
+        .matchedGeometryEffect(id: focusID, in: artworkNamespace)
+        .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
+        .shadow(
+            color: Palette.shadow,
+            radius: isFocused ? Theatre.focusShadowRadius : Elevation.shadowRadius / 2,
+            y: isFocused ? Theatre.focusShadowOffsetY : Elevation.shadowOffsetY / 2
+        )
+        .animation(Motion.standard, value: isCurrent)
+    }
+}
+
+/// A tile waiting for its shelf to load, gently pulsing.
+struct TheatrePlaceholderTile: View {
+    let side: CGFloat
+    @State private var isDimmed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theatre.tileTitleSpacing) {
+            RoundedRectangle(cornerRadius: Theatre.tileCornerRadius, style: .continuous)
+                .fill(.white.opacity(Opacity.controlFill))
+                .frame(width: side, height: side)
+            Capsule()
+                .fill(.white.opacity(Opacity.controlFill))
+                .frame(width: side * Theatre.placeholderTitleFraction, height: Theatre.FontSize.tileTitle)
+        }
+        .opacity(isDimmed ? Opacity.unavailable : Opacity.opaque)
+        .onAppear {
+            withAnimation(Theatre.placeholderPulse) {
+                isDimmed = true
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// One shelf: its title, then its tiles in a row that slides to keep the focus in view.
+struct TheatreShelfRow: View {
+    let shelf: TheatreShelf
+    let tileSide: CGFloat
+    let artworkNamespace: Namespace.ID
+
+    @Environment(TheatreModel.self) private var model
+
+    private var focusedIndex: Int? {
+        if case .item(shelf.id, let index) = model.focus { index } else { nil }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theatre.shelfTitleSpacing - Theatre.shelfFocusRoom) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+                Text(shelf.title)
+                    .font(Typography.theatreShelfTitle)
+                if let subtitle = shelf.subtitle {
+                    Text(subtitle)
+                        .font(Typography.theatreTileSubtitle)
+                        .opacity(Opacity.secondaryOnMedia)
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(Palette.onPlayer)
+            .opacity(focusedIndex != nil ? Opacity.opaque : Opacity.secondaryOnMedia)
+            .padding(.horizontal, Theatre.edgeMargin)
+            .animation(Theatre.focusSpring, value: focusedIndex != nil)
+            .accessibilityAddTraits(.isHeader)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: Theatre.tileSpacing) {
+                        switch shelf.content {
+                        case .loading:
+                            ForEach(0..<Theatre.placeholderTiles, id: \.self) { _ in
+                                TheatrePlaceholderTile(side: tileSide)
+                            }
+                        case .items(let items):
+                            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                                TheatreTile(
+                                    item: item,
+                                    focusID: .item(row: shelf.id, index: index),
+                                    side: tileSide,
+                                    artworkNamespace: artworkNamespace
+                                )
+                                .id(index)
+                            }
+                        }
+                    }
+                    .padding(.vertical, Theatre.shelfFocusRoom)
+                }
+                .contentMargins(.horizontal, Theatre.edgeMargin, for: .scrollContent)
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+                .onChange(of: focusedIndex) { _, index in
+                    guard let index, model.focusMovedByKeyboard else { return }
+                    withAnimation(Theatre.focusSpring) {
+                        proxy.scrollTo(index, anchor: .center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Buttons and rows
+
+/// A big capsule button, like a page's Play and Shuffle. Focused, it grows and glows.
+struct TheatreActionButton: View {
+    let button: TheatreButton
+    @Environment(TheatreModel.self) private var model
+
+    private var isFocused: Bool { model.focus == .action(button.id) }
+
+    var body: some View {
+        Label(button.title, systemImage: button.systemImage)
+            .font(Typography.theatreTileTitle)
+            .foregroundStyle(button.isProminent ? Palette.onBrand : Palette.onPlayer)
+            .padding(.horizontal, Spacing.xLarge)
+            .padding(.vertical, Spacing.medium)
+            .background {
+                Capsule()
+                    .fill(Palette.brand)
+                    .opacity(button.isProminent ? Opacity.opaque : Opacity.hidden)
+            }
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .overlay {
+                Capsule()
+                    .strokeBorder(isFocused ? Palette.onPlayer : .clear, lineWidth: Theatre.focusRingWidth)
+            }
+            .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
+            .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+            .opacity(button.isEnabled ? Opacity.opaque : Opacity.inactive)
+            .animation(Theatre.focusSpring, value: isFocused)
+            .theatreFocusable(.action(button.id), menu: button.menu) { kind in
+                if button.isEnabled { button.perform(kind) }
+            }
+            .accessibilityElement(children: .combine)
+    }
+}
+
+/// A row of big buttons.
+struct TheatreButtonRow: View {
+    let buttons: [TheatreButton]
+
+    var body: some View {
+        HStack(spacing: Spacing.medium) {
+            ForEach(buttons) { TheatreActionButton(button: $0) }
+        }
+    }
+}
+
+/// A song in a big list: its number, rank or artwork, the title and artist, and its length.
+/// Focused, it lifts onto glass, ringed in the app color.
+struct TheatreSongRow: View {
+    let song: TheatreSong
+    let focusID: TheatreFocusID
+
+    @Environment(TheatreModel.self) private var model
+    @Environment(PlayerController.self) private var player
+
+    private var isFocused: Bool { model.focus == focusID }
+
+    private var isCurrent: Bool {
+        guard let current = player.currentTrack else { return false }
+        return song.track.id == current.id || CatalogPlayback.isCurrent(song.track, in: player)
+    }
+
+    var body: some View {
+        HStack(spacing: Spacing.large) {
+            leading
+                .frame(width: Theatre.songRowArtwork, height: Theatre.songRowArtwork)
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                Text(song.track.title)
+                    .font(Typography.theatreTileTitle)
+                    .foregroundStyle(isCurrent ? Palette.brand : Palette.onPlayer)
+                if song.showsArtist {
+                    Text(song.track.artist)
+                        .font(Typography.theatreTileSubtitle)
+                        .opacity(Opacity.secondaryOnMedia)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: Spacing.medium)
+            if isCurrent {
+                NowPlayingBars()
+            }
+            if let detail = song.detail {
+                Text(detail)
+                    .font(Typography.theatreTime)
+                    .opacity(Opacity.secondaryOnMedia)
+            }
+        }
+        .foregroundStyle(Palette.onPlayer)
+        .padding(.horizontal, Spacing.large)
+        .padding(.vertical, Spacing.small)
+        .background {
+            RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
+                .fill(.white.opacity(isFocused ? Opacity.switchSelection : 0))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
+                .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
+        }
+        .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity / 2 : 0), radius: Theatre.focusGlowRadius)
+        .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)
+        .animation(Theatre.focusSpring, value: isFocused)
+        .theatreFocusable(focusID, menu: song.menu, perform: song.play)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+
+    @ViewBuilder private var leading: some View {
+        switch song.leading {
+        case .artwork:
+            ArtworkView(url: song.track.artworkURL ?? song.track.largeArtworkURL, size: Theatre.songRowArtwork, cornerRadius: Radius.small)
+        case .number(let number):
+            Text(number, format: .number)
+                .font(Typography.theatreTime)
+                .opacity(Opacity.secondaryOnMedia)
+        case .rank(let rank):
+            Text(rank, format: .number)
+                .font(Typography.theatreShelfTitle)
+        }
+    }
+}
+
+// MARK: - Small pieces
+
+/// The song playing, marked by moving bars on glass.
+struct NowPlayingBars: View {
+    @Environment(PlayerController.self) private var player
+
+    var body: some View {
+        Image(systemName: "waveform")
+            .font(Typography.theatreKeycap)
+            .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
+            .foregroundStyle(Palette.onPlayer)
+            .frame(width: Theatre.equalizerSide, height: Theatre.equalizerSide)
+            .glassEffect(.regular, in: .circle)
+            .accessibilityLabel("Now Playing")
+    }
+}
+
+/// A key drawn like a keyboard's, for the hints along the screen: "↩ Play", "esc Exit".
+struct TheatreKeyHint: View {
+    let key: String
+    let label: LocalizedStringKey
+
+    init(key: String, label: LocalizedStringKey) {
+        self.key = key
+        self.label = label
+    }
+
+    init(_ hint: TheatreHint) {
+        self.init(key: hint.key, label: hint.label)
+    }
+
+    var body: some View {
+        HStack(spacing: Spacing.xSmall) {
+            Text(key)
+                .font(Typography.theatreKeycap)
+                .padding(.horizontal, Spacing.small)
+                .padding(.vertical, Spacing.xxSmall)
+                .background(.white.opacity(Opacity.switchSelection), in: .rect(cornerRadius: Radius.small))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.small)
+                        .strokeBorder(.white.opacity(Opacity.inactive), lineWidth: 1)
+                }
+            Text(label)
+                .font(Typography.theatreKeycap)
+                .opacity(Opacity.secondaryOnMedia)
+        }
+        .foregroundStyle(Palette.onPlayer)
+    }
+}
+
+/// A big round control on the stage. Focused, it grows and glows; switched on (Shuffle,
+/// Repeat, Lyrics), it fills with the app color.
+struct TheatreControlButton: View {
+    let control: StageControl
+    let symbol: String
+    let label: LocalizedStringKey
+    var isPrimary = false
+    var isSmall = false
+    var isOn = false
+    var isEnabled = true
+    var menu: TheatreMenuSource?
+    let perform: () -> Void
+
+    @Environment(TheatreModel.self) private var model
+
+    private var isFocused: Bool { model.focus == .control(control) }
+
+    private var side: CGFloat {
+        isPrimary ? Theatre.stagePrimaryControlSide : isSmall ? Theatre.stageSmallControlSide : Theatre.stageControlSide
+    }
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(isPrimary ? Typography.theatrePrimaryControl : isSmall ? Typography.theatreSmallControl : Typography.theatreControl)
+            .contentTransition(.symbolEffect(.replace))
+            .foregroundStyle(isOn ? Palette.onBrand : Palette.onPlayer)
+            .frame(width: side, height: side)
+            .background {
+                Circle()
+                    .fill(Palette.brand)
+                    .opacity(isOn ? Opacity.opaque : Opacity.hidden)
+            }
+            .glassEffect(.regular.interactive(), in: .circle)
+            .overlay {
+                Circle()
+                    .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                    .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
+            }
+            .shadow(color: Palette.brand.opacity(isFocused ? Theatre.glowOpacity : 0), radius: Theatre.focusGlowRadius)
+            .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+            .opacity(isEnabled ? Opacity.opaque : Opacity.inactive)
+            .animation(Theatre.focusSpring, value: isFocused)
+            .animation(Motion.standard, value: isOn)
+            .theatreFocusable(.control(control), menu: menu) { _ in
+                if isEnabled { perform() }
+            }
+            .help(Text(label))
+            .accessibilityElement()
+            .accessibilityLabel(label)
+    }
+}
+
+/// Loading, empty and failed pages, large and centered.
+struct TheatreStatusView: View {
+    enum Status {
+        case loading(LocalizedStringKey)
+        case empty(title: LocalizedStringKey, systemImage: String, message: LocalizedStringKey)
+        case failed(AppError)
+    }
+
+    let status: Status
+
+    var body: some View {
+        VStack(spacing: Spacing.large) {
+            switch status {
+            case .loading(let message):
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(Palette.onPlayer)
+                Text(message)
+                    .font(Typography.theatreHeroSubtitle)
+            case .empty(let title, let systemImage, let message):
+                Image(systemName: systemImage)
+                    .font(Typography.theatreTileSymbol)
+                Text(title)
+                    .font(Typography.theatreStageArtist.weight(.bold))
+                Text(message)
+                    .font(Typography.theatreTileTitle)
+                    .multilineTextAlignment(.center)
+                    .opacity(Opacity.secondaryOnMedia)
+            case .failed(let error):
+                Image(systemName: error.systemImage)
+                    .font(Typography.theatreTileSymbol)
+                Text(error.title)
+                    .font(Typography.theatreStageArtist.weight(.bold))
+                Text(error.message)
+                    .font(Typography.theatreTileTitle)
+                    .multilineTextAlignment(.center)
+                    .opacity(Opacity.secondaryOnMedia)
+            }
+        }
+        .foregroundStyle(Palette.onPlayer)
+        .frame(maxWidth: Theatre.heroTextMaxWidth)
+        .padding(Theatre.edgeMargin)
+    }
+}
+
+// MARK: - Entrance
+
+extension View {
+    /// Part of Theatre Mode's entrance: hidden until it arrives, then rising into place a
+    /// little after the part before it.
+    func cascade(step: Int) -> some View {
+        modifier(TheatreCascade(step: step))
+    }
+}
+
+private struct TheatreCascade: ViewModifier {
+    let step: Int
+    @Environment(TheatreModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(model.hasArrived ? Opacity.opaque : Opacity.hidden)
+            .offset(y: model.hasArrived || isReduceMotionEnabled ? 0 : Theatre.cascadeOffset)
+            .animation(Theatre.enter.delay(Double(step) * Theatre.cascadeStep), value: model.hasArrived)
+    }
+}
+#endif

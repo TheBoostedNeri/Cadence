@@ -288,8 +288,15 @@ enum Theatre {
     static let tileTitleSpacing: CGFloat = 10
     static let shelfSpacing: CGFloat = 28
     static let shelfTitleSpacing: CGFloat = 14
-    /// Shelves fade out over this share of their list's height as they rise under the hero.
-    static let shelfFadeLength: CGFloat = 0.08
+    /// The strip at the top holding the top bar. Home scrolls up under it, blurring
+    /// progressively toward the window's top edge.
+    static let topBarHeight: CGFloat = 96
+    /// The hero is gone once it has scrolled this share of its height under the top bar, and
+    /// it drifts up this much faster than the page as it goes.
+    static let heroFadeDistanceFraction: CGFloat = 0.5
+    static let heroScrollDrift: CGFloat = 0.4
+    /// The hero's fade is worked out in this many steps rather than on every frame.
+    static let heroFadeSteps: Double = 20
     /// The small capitals over the hero's title, spaced out.
     static let eyebrowTracking: CGFloat = 1.5
     /// Room above and below a shelf's tiles, so a focused one grows without being clipped.
@@ -318,16 +325,33 @@ enum Theatre {
     static let stageCornerRadius: CGFloat = 24
     static let stageControlSide: CGFloat = 60
     static let stagePrimaryControlSide: CGFloat = 84
+    /// Like, Lyrics, Up Next and More, under the playback buttons.
+    static let stageSmallControlSide: CGFloat = 44
     static let stageControlSpacing: CGFloat = 18
     static let progressHeight: CGFloat = 6
     static let focusedProgressHeight: CGFloat = 12
     /// How far ← and → move through the song while the progress bar is focused.
     static let seekStep: TimeInterval = 10
+    /// How far ← and → turn the volume.
+    static let volumeStep: Double = 0.1
     /// The traffic lights show while the pointer is this close to the window's top edge.
     static let chromeRevealHeight: CGFloat = 48
     static let nextUpArtwork: CGFloat = 48
     static let chipArtwork: CGFloat = 26
     static let chipTitleMaxWidth: CGFloat = 220
+    // Song lists
+    /// A song list's header column: a share of the window's width, within these bounds.
+    static let listHeaderWidthFraction: CGFloat = 0.3
+    static let listHeaderMinWidth: CGFloat = 280
+    static let listHeaderMaxWidth: CGFloat = 420
+    /// The header's artwork, at most this share of the window's height.
+    static let listArtworkHeightFraction: CGFloat = 0.36
+    static let songRowArtwork: CGFloat = 44
+
+    /// The More menu's pane.
+    static let menuWidth: CGFloat = 420
+    /// A focused row in a list or menu grows a little, as tiles do.
+    static let focusedRowScale: CGFloat = 1.02
     static let equalizerSide: CGFloat = 26
 
     // MARK: Focus
@@ -342,9 +366,6 @@ enum Theatre {
     /// Tiles beside the focused one step back a little.
     static let unfocusedOpacity: Double = 0.72
     static let glowOpacity: Double = 0.7
-    /// Shelves scrolling away under the hero fade and shrink this far.
-    static let departingShelfOpacity: Double = 0.15
-    static let departingShelfScale: CGFloat = 0.94
     /// Moving the pointer counts as pointing for this long, so content scrolling under a still
     /// pointer never steals the focus from the keyboard.
     static let pointerGrace: TimeInterval = 0.6
@@ -369,6 +390,9 @@ enum Theatre {
     static let recedeScale: CGFloat = 0.94
     static let recedeBlur: CGFloat = 20
     static let arriveScale: CGFloat = 1.06
+    /// A page sinking back as the next rises from behind it.
+    static let pageDepthScale: CGFloat = 0.97
+    static let pageDepthBlur: CGFloat = 12
     /// A new song's artwork slides in from the side, growing from this size.
     static let trackChangeScale: CGFloat = 0.9
     static let trackChangeOffset: CGFloat = 120
@@ -392,6 +416,7 @@ enum Theatre {
         static let wordmark: CGFloat = 20
         static let keycap: CGFloat = 12
         static let control: CGFloat = 24
+        static let smallControl: CGFloat = 17
         static let primaryControl: CGFloat = 36
         static let time: CGFloat = 13
         static let tileSymbol: CGFloat = 44

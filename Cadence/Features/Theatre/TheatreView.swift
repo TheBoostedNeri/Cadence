@@ -2,22 +2,70 @@
 import SwiftUI
 
 /// Theatre Mode: the whole window becomes a lean-back, console-style Cadence, without going
-/// full screen. Home's shelves as big tiles and a stage for the song playing, over the
-/// artwork's colors drifting behind everything. The arrows move a glowing focus, Return plays,
-/// Esc steps back, and Space still plays and pauses. The pointer works too: hovering moves the
-/// focus and clicking plays.
+/// full screen. Everything the usual window does, redesigned for the couch: Home, Discover,
+/// Playlists, Recently Played and Search as big tiles and lists, albums, artists and playlists
+/// opening over them, and a stage for the song playing, over the artwork's colors drifting
+/// behind everything. The arrows move a glowing focus, Return plays or opens, ⇧Return
+/// shuffles, ⌥Return opens the More menu, Esc steps back, and Space still plays and pauses.
+/// The pointer works too: hovering moves the focus, clicking acts, a secondary click shows
+/// the More menu.
 struct TheatreView: View {
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
-    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+    @Environment(LibraryStore.self) private var library
+    @Environment(ServiceHub.self) private var hub
+    @Environment(YouTubeLikes.self) private var likes
     @State private var model = TheatreModel()
-    @FocusState private var hasKeyFocus: Bool
+    @State private var menus: TheatreMenuContext?
+
+    var body: some View {
+        ZStack {
+            Palette.playerBackground
+            if let menus {
+                TheatreRoot(model: model)
+                    .environment(menus)
+            }
+        }
+        .onAppear {
+            menus = TheatreMenuContext(player: player, router: router, library: library, hub: hub, likes: likes, model: model)
+        }
+    }
+}
+
+/// Where Theatre Mode's keyboard focus is: on Theatre Mode itself, which handles the arrows,
+/// or in Search's field.
+enum TheatreKeyFocus: Hashable {
+    case root
+    case searchField
+}
+
+private struct TheatreRoot: View {
+    @Bindable var model: TheatreModel
+
+    @Environment(AppRouter.self) private var router
+    @Environment(PlayerController.self) private var player
+    @Environment(TheatreMenuContext.self) private var menus
+    @Environment(\.openURL) private var openURL
+    @Environment(\.openSettings) private var openSettings
+    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+    @FocusState private var keyFocus: TheatreKeyFocus?
     @Namespace private var artworkNamespace
 
     private var screen: TheatreScreen { router.theatreScreen }
 
+    /// The page on screen: the stage, the page opened last, or the section itself.
+    private var activeKey: TheatrePageKey {
+        if screen == .stage { return .section(.stage) }
+        return router.theatrePath.last.map(TheatrePageKey.page) ?? .section(screen)
+    }
+
     /// The stage puts its controls, the top bar and the pointer away while music plays untouched.
-    private var isQuiet: Bool { model.isIdle && screen == .stage && player.isPlaying }
+    private var isQuiet: Bool { model.isIdle && screen == .stage && player.isPlaying && model.menu == nil }
+
+    private var isSheetShowing: Bool {
+        model.isCreatingPlaylist || model.renamingPlaylist != nil || model.deletingPlaylist != nil
+            || router.pendingPlaylistAddition != nil || model.error != nil
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -25,14 +73,20 @@ struct TheatreView: View {
             ZStack(alignment: .top) {
                 backdrop
                     .cascade(step: 0)
-                screenContent(size: size)
-                TheatreTopBar(isQuiet: isQuiet)
+                pageContent(size: size)
+                TheatreTopBar(isQuiet: isQuiet, openSettings: { openSettings() })
                     .opacity(model.hasArrived && !isQuiet ? Opacity.opaque : Opacity.hidden)
                     .offset(y: model.hasArrived || isReduceMotionEnabled ? 0 : Theatre.topBarDrop)
                     .animation(Theatre.enter, value: model.hasArrived)
                     .animation(Theatre.enter, value: isQuiet)
+                if let menu = model.menu {
+                    TheatreMenuOverlay(menu: menu)
+                        .transition(isReduceMotionEnabled ? .opacity : .opacity.combined(with: .scale(scale: Theatre.arriveScale)))
+                        .zIndex(2)
+                }
             }
             .frame(width: size.width, height: size.height)
+            .animation(Theatre.focusSpring, value: model.menu != nil)
         }
         .ignoresSafeArea()
         .environment(model)
@@ -42,21 +96,28 @@ struct TheatreView: View {
         .toolbarVisibility(.hidden, for: .windowToolbar)
         .focusable()
         .focusEffectDisabled()
-        .focused($hasKeyFocus)
+        .focused($keyFocus, equals: .root)
         .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
             guard press.modifiers.isDisjoint(with: [.command, .option, .control]), let move = TheatreMove(press.key) else {
                 return .ignored
             }
             model.keyPressed()
-            if let seek = model.move(move, on: screen) {
-                let step = seek == .left ? -Theatre.seekStep : Theatre.seekStep
-                player.seek(to: min(max(player.currentTime + step, 0), max(player.duration, 0)))
+            if model.menu != nil {
+                model.moveInMenu(move)
+            } else if let adjustment = model.move(move) {
+                adjust(adjustment)
             }
             return .handled
         }
         .onKeyPress(.return, phases: .down) { press in
             model.keyPressed()
-            model.activate(isShuffled: press.modifiers.contains(.shift))
+            if model.menu != nil {
+                model.chooseMenuItem()
+            } else if press.modifiers.contains(.option) {
+                model.activate(.more)
+            } else {
+                model.activate(press.modifiers.contains(.shift) ? .alternate : .primary)
+            }
             return .handled
         }
         .onKeyPress(.escape) {
@@ -76,28 +137,62 @@ struct TheatreView: View {
             }
         }
         .onChange(of: model.activation) { _, activation in
-            if case .screen(let target) = activation?.target { show(target) }
+            switch activation?.target {
+            case .screen(let target): show(target)
+            case .settings: openSettings()
+            default: break
+            }
         }
-        .onChange(of: screen) { _, screen in
-            model.screenDidChange(to: screen)
+        .onChange(of: activeKey, initial: true) { _, key in
+            model.show(key, section: screen)
             model.noteActivity()
         }
         .onChange(of: isQuiet) { _, isQuiet in
             if isQuiet { NSCursor.setHiddenUntilMouseMoves(true) }
         }
-        .onChange(of: hasKeyFocus) { _, hasFocus in
-            // Clicking a tile or a control mustn't leave the arrows with nothing to move.
-            if !hasFocus { hasKeyFocus = true }
+        .onChange(of: model.focus) { _, focus in
+            // Search's field takes the typing while the focus rests on it.
+            if focus == .action(TheatreActionID.searchField) {
+                keyFocus = .searchField
+            } else if keyFocus == .searchField {
+                keyFocus = .root
+            }
+        }
+        .onChange(of: model.menu != nil) { _, isShowing in
+            if isShowing { keyFocus = .root }
+        }
+        .onChange(of: keyFocus) { _, focus in
+            switch focus {
+            case nil:
+                // Clicking a tile or a control mustn't leave the arrows with nothing to move.
+                if !isSheetShowing { keyFocus = .root }
+            case .searchField:
+                if model.focus != .action(TheatreActionID.searchField) {
+                    model.setFocus(.action(TheatreActionID.searchField), byKeyboard: false)
+                }
+            case .root:
+                break
+            }
+        }
+        .onChange(of: isSheetShowing) { _, isShowing in
+            if !isShowing, keyFocus == nil { keyFocus = .root }
         }
         .task(id: model.activity) {
             try? await Task.sleep(for: Theatre.idleDelay)
             guard !Task.isCancelled else { return }
             model.becameIdle()
         }
+        .sheet(isPresented: $model.isCreatingPlaylist) {
+            CreatePlaylistSheet()
+        }
+        .playlistEditor(renaming: $model.renamingPlaylist, deleting: $model.deletingPlaylist) {
+            // A deleted playlist's page has nothing left to show.
+            if case .playlist = router.theatrePath.last { router.theatrePath.removeLast() }
+        }
+        .errorAlert($model.error)
         .onAppear {
-            hasKeyFocus = true
-            // Home's first tile takes the focus as its shelves arrive (see `TheatreModel.shelves`).
-            if screen == .stage { model.setFocus(model.defaultFocus(on: .stage)) }
+            menus.openURL = openURL
+            keyFocus = .root
             model.hasArrived = true
         }
     }
@@ -105,10 +200,10 @@ struct TheatreView: View {
     // MARK: Backdrop
 
     private var backdropURL: URL? {
-        switch screen {
-        case .home: model.homeBackdropURL
-        case .stage: player.currentTrack.flatMap { $0.largeArtworkURL ?? $0.artworkURL }
+        if screen == .stage {
+            return player.currentTrack.flatMap { $0.largeArtworkURL ?? $0.artworkURL }
         }
+        return model.ambientURL
     }
 
     /// The artwork's colors, drifting behind everything, crossfading as the focus or the song
@@ -138,54 +233,129 @@ struct TheatreView: View {
         .accessibilityHidden(true)
     }
 
-    // MARK: Screens
+    // MARK: Pages
 
-    /// Home and the stage trade places: Home's shelves sink away as the stage rises, and the
-    /// artwork of the tile that started the song grows into the stage's.
-    @ViewBuilder private func screenContent(size: CGSize) -> some View {
-        ZStack {
-            switch screen {
-            case .home:
-                TheatreHomeView(size: size, artworkNamespace: artworkNamespace)
-                    .transition(homeTransition)
-            case .stage:
-                TheatreStageView(size: size, artworkNamespace: artworkNamespace, isQuiet: isQuiet)
-                    .transition(stageTransition)
-            }
+    /// Pages trade places in depth: the one leaving sinks back and blurs as the next rises from
+    /// behind it. The artwork of a tile that started a song grows into the stage's.
+    private func pageContent(size: CGSize) -> some View {
+        let key = activeKey
+        return ZStack {
+            page(for: key, size: size)
+                .id(key)
+                .transition(key == .section(.stage) ? stageTransition : pageTransition)
         }
-        .animation(Theatre.screenChange, value: screen)
+        .animation(Theatre.screenChange, value: key)
     }
 
-    private var homeTransition: AnyTransition {
-        isReduceMotionEnabled ? .opacity : .opacity.combined(with: .offset(y: Theatre.cascadeOffset * 2))
+    @ViewBuilder private func page(for key: TheatrePageKey, size: CGSize) -> some View {
+        switch key {
+        case .section(.home):
+            TheatreHomeView(size: size, artworkNamespace: artworkNamespace)
+        case .section(.discover):
+            TheatreDiscoverView(size: size, artworkNamespace: artworkNamespace)
+        case .section(.playlists):
+            TheatrePlaylistsView(size: size, artworkNamespace: artworkNamespace)
+        case .section(.recents):
+            TheatreRecentsView(size: size)
+        case .section(.search):
+            TheatreSearchView(size: size, keyFocus: $keyFocus)
+        case .section(.stage):
+            TheatreStageView(size: size, artworkNamespace: artworkNamespace, isQuiet: isQuiet)
+        case .page(.playlist(let playlist)):
+            TheatrePlaylistPage(playlist: playlist, size: size)
+        case .page(.genre(let genre)):
+            TheatreGenrePage(genre: genre, size: size)
+        case .page(.chart):
+            TheatreChartPage(size: size)
+        case .page(.recentlyAdded):
+            TheatreRecentlyAddedPage(size: size)
+        case .page(.artistSongs(let artist, let track)):
+            TheatreArtistSongsPage(artist: artist, openedFrom: track, size: size)
+        case .page(.catalog(.album(let track))):
+            TheatreAlbumPage(track: track, size: size)
+        case .page(.catalog(.catalogAlbum(let id, let track))):
+            TheatreAlbumPage(track: track, albumID: id, size: size)
+        case .page(.catalog(.artist(let track))):
+            TheatreArtistPage(track: track, size: size, artworkNamespace: artworkNamespace)
+        }
+    }
+
+    private var pageTransition: AnyTransition {
+        isReduceMotionEnabled ? .opacity : .modifier(
+            active: TheatrePageDepth(phase: .insertion),
+            identity: TheatrePageDepth(phase: .identity)
+        )
     }
 
     private var stageTransition: AnyTransition {
         isReduceMotionEnabled ? .opacity : .opacity.combined(with: .scale(scale: Theatre.arriveScale))
     }
 
-    private func show(_ target: TheatreScreen) {
-        router.theatreScreen = target
+    // MARK: Acting
+
+    /// ← and → on the progress bar move through the song; on the volume they turn it.
+    private func adjust(_ adjustment: TheatreAdjustment) {
+        switch adjustment.target {
+        case .progress:
+            let step = adjustment.isForward ? Theatre.seekStep : -Theatre.seekStep
+            player.seek(to: min(max(player.currentTime + step, 0), max(player.duration, 0)))
+        case .volume:
+            let step = adjustment.isForward ? Theatre.volumeStep : -Theatre.volumeStep
+            player.setVolume(min(max(player.volume + step, 0), PlaybackPolicy.fullVolume))
+        default:
+            break
+        }
     }
 
-    /// Esc: from the stage back to Home, and from Home out of Theatre Mode.
+    /// Picking the section on screen again goes back to its top, as a tab does.
+    private func show(_ target: TheatreScreen) {
+        if target == screen {
+            router.theatrePath = []
+        } else {
+            router.theatreScreen = target
+        }
+    }
+
+    /// Esc: closes the More menu, then steps back a page at a time, then Home, then out.
     private func goBack() {
-        switch screen {
-        case .stage: router.theatreScreen = .home
-        case .home: router.exitTheatre()
+        if model.menu != nil {
+            model.dismissMenu()
+        } else {
+            router.theatreGoBack()
         }
     }
 }
 
-/// Theatre Mode's top bar: the wordmark, Home and Now Playing, and the song playing, the
-/// time and how to leave.
+/// A page sinking back as it leaves, or rising from behind as it arrives.
+private struct TheatrePageDepth: ViewModifier {
+    enum Phase {
+        case insertion
+        case identity
+    }
+
+    let phase: Phase
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(phase == .identity ? 1 : Theatre.pageDepthScale)
+            .blur(radius: phase == .identity ? 0 : Theatre.pageDepthBlur)
+            .opacity(phase == .identity ? Opacity.opaque : Opacity.hidden)
+    }
+}
+
+/// Theatre Mode's top bar: the wordmark, its sections and Now Playing, then the song playing,
+/// the time, Settings and how to leave. A section shows its name while it's picked or focused,
+/// and just its symbol otherwise.
 private struct TheatreTopBar: View {
     let isQuiet: Bool
+    let openSettings: () -> Void
 
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
     @Environment(TheatreModel.self) private var model
     @Namespace private var selection
+
+    private var screen: TheatreScreen { router.theatreScreen }
 
     var body: some View {
         ZStack {
@@ -194,7 +364,7 @@ private struct TheatreTopBar: View {
                     .font(Typography.theatreWordmark)
                     .foregroundStyle(Palette.onPlayer)
                 Spacer()
-                if router.theatreScreen == .home, let track = player.currentTrack {
+                if screen != .stage, let track = player.currentTrack {
                     nowPlayingChip(track)
                         .transition(.opacity.combined(with: .scale))
                 }
@@ -204,11 +374,12 @@ private struct TheatreTopBar: View {
                         .monospacedDigit()
                         .foregroundStyle(Palette.onPlayer)
                 }
-                TheatreKeyHint(key: "esc", label: router.theatreScreen == .stage ? "Back" : "Exit")
+                settingsButton
+                TheatreKeyHint(key: "esc", label: screen == .home && router.theatrePath.isEmpty ? "Exit" : "Back")
             }
-            screenPicker
+            sectionPicker
         }
-        .animation(Motion.standard, value: router.theatreScreen)
+        .animation(Motion.standard, value: screen)
         .padding(.horizontal, Theatre.edgeMargin)
         .padding(.top, Theatre.topBarInset)
         .background(alignment: .top) {
@@ -220,45 +391,83 @@ private struct TheatreTopBar: View {
         }
     }
 
-    private var screenPicker: some View {
+    private var sectionPicker: some View {
         HStack(spacing: Theatre.topBarItemSpacing) {
-            pill(.home, title: "Home", symbol: "house.fill")
-            pill(.stage, title: "Now Playing", symbol: "play.circle.fill")
+            ForEach(TheatreScreen.allCases, id: \.self) { screen in
+                pill(screen)
+            }
         }
         .padding(Theatre.topBarItemSpacing)
         .glassEffect(.regular, in: .capsule)
     }
 
-    private func pill(_ screen: TheatreScreen, title: LocalizedStringKey, symbol: String) -> some View {
-        let isSelected = router.theatreScreen == screen
+    private func pill(_ screen: TheatreScreen) -> some View {
+        let isSelected = self.screen == screen
         let isFocused = model.focus == .screen(screen)
-        return Label(title, systemImage: symbol)
+        return HStack(spacing: Spacing.small) {
+            Image(systemName: screen.theatreSymbol)
+            if isSelected || isFocused {
+                Text(screen.theatreTitle)
+                    .lineLimit(1)
+                    .transition(.opacity.combined(with: .scale(scale: Theatre.trackChangeScale, anchor: .leading)))
+            }
+        }
+        .font(Typography.theatreTopBar)
+        .foregroundStyle(Palette.onPlayer)
+        .padding(.horizontal, Spacing.large)
+        .padding(.vertical, Spacing.small)
+        .background {
+            if isSelected {
+                Capsule()
+                    .fill(.white.opacity(Opacity.switchSelection))
+                    .matchedGeometryEffect(id: "selection", in: selection)
+            }
+        }
+        .overlay {
+            Capsule()
+                .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
+                .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
+        }
+        .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+        .animation(Theatre.focusSpring, value: isFocused)
+        .animation(Theatre.focusSpring, value: isSelected)
+        .contentShape(.capsule)
+        .onContinuousHover { phase in
+            if case .active = phase, model.isPointing, model.menu == nil {
+                model.setFocus(.screen(screen), byKeyboard: false)
+            }
+        }
+        .onTapGesture { model.activate(.screen(screen)) }
+        .help(Text(screen.theatreTitle))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(screen.theatreTitle))
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var settingsButton: some View {
+        let isFocused = model.focus == .settings
+        return Image(systemName: "gearshape.fill")
             .font(Typography.theatreTopBar)
             .foregroundStyle(Palette.onPlayer)
-            .padding(.horizontal, Spacing.large)
-            .padding(.vertical, Spacing.small)
-            .background {
-                if isSelected {
-                    Capsule()
-                        .fill(.white.opacity(Opacity.switchSelection))
-                        .matchedGeometryEffect(id: "selection", in: selection)
-                }
-            }
+            .padding(Spacing.small)
+            .glassEffect(.regular.interactive(), in: .circle)
             .overlay {
-                Capsule()
+                Circle()
                     .strokeBorder(Palette.brand, lineWidth: Theatre.focusRingWidth)
                     .opacity(isFocused ? Opacity.opaque : Opacity.hidden)
             }
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .animation(Theatre.focusSpring, value: isFocused)
-            .contentShape(.capsule)
+            .contentShape(.circle)
             .onContinuousHover { phase in
-                if case .active = phase, model.isPointing {
-                    model.setFocus(.screen(screen), byKeyboard: false)
+                if case .active = phase, model.isPointing, model.menu == nil {
+                    model.setFocus(.settings, byKeyboard: false)
                 }
             }
-            .onTapGesture { model.activate(.screen(screen)) }
-            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .onTapGesture { model.activate(.settings) }
+            .help("Settings")
+            .accessibilityLabel("Settings")
+            .accessibilityAddTraits(.isButton)
     }
 
     private func nowPlayingChip(_ track: Track) -> some View {
@@ -282,6 +491,30 @@ private struct TheatreTopBar: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Shows the song playing")
+    }
+}
+
+extension TheatreScreen {
+    var theatreTitle: LocalizedStringKey {
+        switch self {
+        case .home: "Home"
+        case .discover: "Discover"
+        case .playlists: "Playlists"
+        case .recents: "Recently Played"
+        case .search: "Search"
+        case .stage: "Now Playing"
+        }
+    }
+
+    var theatreSymbol: String {
+        switch self {
+        case .home: "house.fill"
+        case .discover: "square.grid.2x2.fill"
+        case .playlists: "music.note.list"
+        case .recents: "clock.fill"
+        case .search: "magnifyingglass"
+        case .stage: "play.circle.fill"
+        }
     }
 }
 

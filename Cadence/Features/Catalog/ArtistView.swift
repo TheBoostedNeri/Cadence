@@ -316,7 +316,7 @@ private struct ReleaseCard: View {
     }
 }
 
-private extension Track {
+extension Track {
     /// "Album · 2013", like the lines under Apple Music's top songs.
     var albumAndYear: String? {
         let parts = [albumTitle, releaseYear.map(String.init)].compactMap(\.self)
