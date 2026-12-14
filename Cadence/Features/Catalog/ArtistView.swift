@@ -15,12 +15,16 @@ struct ArtistView: View {
     @State private var pageSize: CGSize = .zero
     /// The name moves into the navigation bar once the header scrolls away, like Apple Music.
     @State private var isPastHeader = false
+    /// The page's sheet has reached the toolbar, covering the header (see HomeView).
+    @State private var isHeaderCovered = false
     @State private var isShowingAllSongs = false
 
     private var loadedArtist: Artist? { artist.value ?? nil }
 
-    /// Whether the header's artwork is under the window's toolbar.
-    private var isOverHeader: Bool { loadedArtist != nil && !isPastHeader }
+    /// Whether the header's artwork is under the window's toolbar. The sheet reaching the toolbar
+    /// ends it, the same moment the artwork behind is dropped, so the toolbar never blurs the
+    /// artwork on its way to showing the page.
+    private var isOverHeader: Bool { loadedArtist != nil && !isHeaderCovered }
 
     /// As tall as the page is wide, but never more than half of it, so wide windows keep content in view.
     private var headerHeight: CGFloat {
@@ -31,13 +35,16 @@ struct ArtistView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { Palette.backgroundGradient.ignoresSafeArea() }
-            .navigationTitle(isPastHeader ? loadedArtist?.name ?? "" : "")
-            .navigationTitleStyle(.inline)
             #if os(macOS)
+            .navigationTitle(isOverHeader ? "" : loadedArtist?.name ?? "")
+            .navigationTitleStyle(.inline)
             // As on Home: no bar over the header, so its artwork runs up to the window's top
             // edge and under the sidebar; the toolbar's background comes back once it scrolls away.
             .toolbarBackgroundVisibility(isOverHeader ? .hidden : .automatic, for: .windowToolbar)
             .scrollEdgeEffectHidden(isOverHeader, for: .top)
+            #else
+            .navigationTitle(isPastHeader ? loadedArtist?.name ?? "" : "")
+            .navigationTitleStyle(.inline)
             #endif
             .task {
                 if artist.value == nil { await load() }
@@ -89,7 +96,8 @@ struct ArtistView: View {
             url: headerArtworkURL(for: artist),
             height: headerHeight,
             placeholderSymbol: Self.headerPlaceholderSymbol,
-            parallaxRate: Layout.heroParallaxRate
+            parallaxRate: Layout.heroParallaxRate,
+            isShown: !isHeaderCovered
         )
         // The full height, bars included, so the tab bar shrinking on scroll doesn't resize
         // the header and jump the page (see HomeView).
@@ -103,6 +111,12 @@ struct ArtistView: View {
             geometry.contentOffset.y > headerHeight / 2
         } action: { _, isPast in
             isPastHeader = isPast
+        }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+                > headerHeight - Layout.heroSheetOverlap - Layout.heroToolbarClearance
+        } action: { _, isCovered in
+            isHeaderCovered = isCovered
         }
         .navigationDestination(isPresented: $isShowingAllSongs) {
             ArtistSongsView(artist: artist, openedFrom: track)
