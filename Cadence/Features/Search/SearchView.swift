@@ -89,6 +89,9 @@ final class SearchSession {
     var cache: [SearchKey: [Track]] = [:]
     /// True while a search is on its way, with earlier results possibly still on screen.
     private(set) var isSearching = false
+    /// Counts searches started, so one abandoned for a newer search doesn't clear
+    /// `isSearching` while the newer one is still loading.
+    @ObservationIgnored private var searchesStarted = 0
 
     func show(_ tracks: [Track], for text: String, from service: MusicService) {
         results = .loaded(tracks)
@@ -128,8 +131,10 @@ final class SearchSession {
                 return
             }
         }
+        searchesStarted += 1
+        let search = searchesStarted
         isSearching = true
-        defer { isSearching = false }
+        defer { if searchesStarted == search { isSearching = false } }
         let error = await refreshContent(Bindable(self).results) { try await hub.catalog.search(text) }
         guard !Task.isCancelled else { return }
         if let error {

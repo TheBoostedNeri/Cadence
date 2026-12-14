@@ -141,6 +141,18 @@ final class AppRouter {
         theatrePath.append(page)
     }
 
+    /// Opens Settings in Theatre Mode, leaving the stage if it's showing, unless it's already
+    /// the page on top.
+    func showTheatreSettings() {
+        if theatreScreen == .stage { theatreScreen = theatreReturn }
+        if theatrePath.last != .settings { theatrePath.append(.settings) }
+    }
+
+    /// Whether Theatre Mode's Settings is the page on screen.
+    var isTheatreSettingsShowing: Bool {
+        theatreScreen != .stage && theatrePath.last == .settings
+    }
+
     /// Esc in Theatre Mode: off the stage, back a page, back Home, then out.
     func theatreGoBack() {
         if theatreScreen == .stage {

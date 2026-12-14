@@ -20,9 +20,9 @@ struct AppCommands: Commands {
         // In Theatre Mode Settings opens inside it, as its gear does; otherwise in its window.
         CommandGroup(replacing: .appSettings) {
             if router.isTheatreActive {
-                Button("Settings…") { router.showTheatrePage(.settings) }
+                Button("Settings…") { router.showTheatreSettings() }
                     .keyboardShortcut(",")
-                    .disabled(router.theatrePath.last == .settings && router.theatreScreen != .stage)
+                    .disabled(router.isTheatreSettingsShowing)
             } else {
                 SettingsLink {
                     Text("Settings…")

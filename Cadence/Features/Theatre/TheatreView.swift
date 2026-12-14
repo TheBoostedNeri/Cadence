@@ -46,6 +46,7 @@ private struct TheatreRoot: View {
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
     @Environment(TheatreMenuContext.self) private var menus
+    @Environment(HomeFeed.self) private var feed
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
     @FocusState private var keyFocus: TheatreKeyFocus?
@@ -167,7 +168,7 @@ private struct TheatreRoot: View {
         .onChange(of: model.activation) { _, activation in
             switch activation?.target {
             case .screen(let target): show(target)
-            case .settings: showSettings()
+            case .settings: router.showTheatreSettings()
             default: break
             }
         }
@@ -175,6 +176,13 @@ private struct TheatreRoot: View {
             model.show(key, section: screen)
             model.noteActivity()
             sendSweep(from: previous, to: key)
+        }
+        .onChange(of: feed.refreshError, initial: true) { _, error in
+            // Shelf problems from any section show in Theatre Mode's own alert, and are cleared
+            // so the usual window doesn't show them again later.
+            guard let error else { return }
+            model.error = error
+            feed.refreshError = nil
         }
         .onChange(of: isQuiet) { _, isQuiet in
             if isQuiet { NSCursor.setHiddenUntilMouseMoves(true) }
@@ -358,15 +366,11 @@ private struct TheatreRoot: View {
         }
     }
 
-    /// Settings opens as a page over the section on screen, once.
-    private func showSettings() {
-        if router.theatrePath.last != .settings { router.showTheatrePage(.settings) }
-    }
-
-    /// Picking the section on screen again goes back to its top, as a tab does.
+    /// Picking the section on screen again goes back to its top, as a tab does. The stage has
+    /// no top: the pages under it are where Esc returns to, so they stay.
     private func show(_ target: TheatreScreen) {
         if target == screen {
-            router.theatrePath = []
+            if target != .stage { router.theatrePath = [] }
         } else {
             router.theatreScreen = target
         }
@@ -514,7 +518,7 @@ private struct TheatreTopBar: View {
     /// by the container, which ignores scales), and without moving what's beside it.
     private var settingsButton: some View {
         let isFocused = model.focus == .settings
-        let isShowing = router.theatrePath.last == .settings && screen != .stage
+        let isShowing = router.isTheatreSettingsShowing
         return Image(systemName: "gearshape.fill")
             .font(Typography.theatreTopBar)
             .foregroundStyle(isShowing ? Palette.onTheatreAccent : Palette.onPlayer)

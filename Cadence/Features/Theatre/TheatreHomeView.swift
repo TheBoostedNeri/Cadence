@@ -35,16 +35,12 @@ struct TheatreHomeView: View {
         )
         .task(id: hub.connectionKey) {
             await feed.load(force: false)
+            // Signed out, loading leaves Trending to the shelf itself, and a new service has
+            // just cleared it.
+            await feed.loadTrending(force: false)
             if hub.catalog.isConnected, library.playlists.value == nil {
                 await library.loadPlaylists()
             }
-        }
-        .task { await feed.loadTrending(force: false) }
-        .onChange(of: feed.refreshError) { _, error in
-            // Shown in Theatre Mode's own alert, and cleared so the next one shows too.
-            guard let error else { return }
-            model.error = error
-            feed.refreshError = nil
         }
     }
 
