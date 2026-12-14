@@ -3,7 +3,8 @@
 A native SwiftUI music player for iOS 26+ and macOS 26+ that browses YouTube with the official
 **YouTube Data API v3** and plays songs in YouTube's official **IFrame player**, with
 Liquid Glass throughout. Its only third-party dependencies are Sparkle, which updates the Mac app,
-and YouTubeKit, for the iPhone and iPad's experimental Downloads. An Android version, in Kotlin
+YouTubeKit, for the iPhone and iPad's experimental Downloads, and NewPipeExtractor, for the same
+on Android. An Android version, in Kotlin
 and Jetpack Compose, lives in `android/`.
 
 ## Features
@@ -25,7 +26,7 @@ and Jetpack Compose, lives in `android/`.
 - Every song has a ⋯ menu: Play Next, Play Last, Add to Playlist, Go to Album or Artist, Share
 - Pick several songs in Discover and add them to a playlist together
 - Recently Played, kept separately for each service
-- **Downloads** (experimental, iPhone and iPad): save YouTube songs, or a whole playlist, and play them with no connection
+- **Downloads** (experimental, iPhone, iPad and Android): save YouTube songs, or a whole playlist, and play them with no connection
 
 ### 💻 iPad and Mac
 - **iPad**: sidebar, song grids, Now Playing beside the app, and keyboard shortcuts
@@ -60,9 +61,9 @@ After adding or removing files, run `xcodegen generate`. You can also add the fi
 
 ## Android
 
-The Android app (Android 10 and later) has the same features as the iPhone app with YouTube: Home, Discover with genres, Search, albums and artists, your playlists, likes, Recently Played, Now Playing with synced lyrics and Up Next (Shuffle, Repeat, Autoplay), and the experimental background play, which shows a media notification and lock-screen controls. Apple Music isn't available on Android.
+The Android app (Android 10 and later) has the same features as the iPhone app with YouTube: Home, Discover with genres, Search, albums and artists, your playlists, likes, Recently Played, Now Playing with synced lyrics and Up Next (Shuffle, Repeat, Autoplay), the experimental background play, which shows a media notification and lock-screen controls, and experimental Downloads. Apple Music isn't available on Android.
 
-It uses only Google's AndroidX and Jetpack Compose libraries, and reads its settings from the same `Config/Secrets.xcconfig` as the iPhone app:
+It uses Google's AndroidX and Jetpack Compose libraries, plus [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (from JitPack) for Downloads, and reads its settings from the same `Config/Secrets.xcconfig` as the iPhone app:
 
 - `YOUTUBE_API_KEY`: requests name the iPhone app's bundle ID, so the key restricted to iOS apps works as it is.
 - `GOOGLE_CLIENT_ID`: sign-in uses the iPhone app's OAuth client in a Chrome Custom Tab, and Google sends it back to the app through the client's reversed ID.
@@ -96,6 +97,7 @@ Both are off by default, unofficial, and for personal use only. Turn them on in 
 
 - **YouTube Background Play** keeps YouTube playing in the background and with the phone locked.
 - **YouTube Downloads** (iPhone and iPad) saves a song's audio from YouTube with [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit). It runs on the device; YouTubeKit's remote mode, which would send video IDs to another server, is never used. Downloaded songs play from the file, in the background too, with their artwork and lyrics saved for offline use. Find them under **Playlists → Downloads**. Downloads stop working whenever YouTube changes how it serves songs, until YouTubeKit (and Cadence) are updated; songs already downloaded keep playing. Album songs cost one YouTube search (100 units) the first time, to find their video.
+- **YouTube Downloads** (Android) works the same way, with [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) finding the audio on the phone and Android's own `MediaPlayer` playing the file. Find downloads in the Playlists tab's top bar, or under Settings → Downloaded Songs. NewPipeExtractor is licensed under the GPL 3.0, and every APK built from this repository includes it: fine for personal use, but sharing builds publicly would strictly mean releasing Cadence under a GPL-compatible license too. When YouTube changes, bump `newpipeExtractor` in `android/gradle/libs.versions.toml` to the latest release and rebuild.
 
 ## Project layout
 

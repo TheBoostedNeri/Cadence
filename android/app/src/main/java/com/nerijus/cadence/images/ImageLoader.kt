@@ -31,6 +31,10 @@ class ImageLoader(context: Context) {
         }
     }
 
+    /** A saved copy of the image at a URL, such as a downloaded song's artwork, used instead of
+     *  the network. */
+    @Volatile var localImage: ((String) -> File?)? = null
+
     /** The image already in memory, so a screen can show it without a loading frame. */
     fun cached(url: String, sizePx: Int): Bitmap? = memory.get(key(url, sizePx))
 
@@ -47,6 +51,8 @@ class ImageLoader(context: Context) {
     }
 
     private fun download(url: String): ByteArray {
+        // Downloaded songs keep their artwork in the app's files, so it shows offline.
+        localImage?.invoke(url)?.let { file -> runCatching { return file.readBytes() } }
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NetworkPolicy.CONNECT_TIMEOUT_MILLIS

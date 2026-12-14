@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.FileDownloadOff
 import androidx.compose.material.icons.outlined.MusicOff
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nerijus.cadence.config.YouTubePlayerErrorCode
@@ -68,6 +69,8 @@ sealed class AppError : Exception() {
     data object Decoding : AppError()
     data class Playback(val failure: PlaybackFailure, val code: Int? = null) : AppError()
     data class LyricsService(val statusCode: Int) : AppError()
+    /** A song couldn't be saved for offline listening. */
+    data class Download(val detail: String) : AppError()
 
     val title: String
         get() = when (this) {
@@ -98,6 +101,7 @@ sealed class AppError : Exception() {
                 PlaybackFailure.NoSongVersion -> "No Song Version"
             }
             is LyricsService -> "Lyrics Unavailable"
+            is Download -> "Couldn't Download"
         }
 
     override val message: String
@@ -129,6 +133,7 @@ sealed class AppError : Exception() {
                 PlaybackFailure.NoSongVersion -> "Cadence couldn't find this song's audio on YouTube."
             }
             is LyricsService -> "The lyrics service returned an error ($statusCode). Try again later."
+            is Download -> detail
         }
 
     val icon: ImageVector
@@ -145,12 +150,13 @@ sealed class AppError : Exception() {
             NotFound -> Icons.Filled.QuestionMark
             is Playback -> Icons.Outlined.MusicOff
             is LyricsService -> Icons.Outlined.ChatBubbleOutline
+            is Download -> Icons.Outlined.FileDownloadOff
             is Server, Decoding -> Icons.Filled.Warning
         }
 
     val isRetryable: Boolean
         get() = when (this) {
-            Offline, is Network, is Server, Decoding, ApiNotEnabled, is LyricsService, is AuthorizationFailed -> true
+            Offline, is Network, is Server, Decoding, ApiNotEnabled, is LyricsService, is AuthorizationFailed, is Download -> true
             is Playback -> failure == PlaybackFailure.PlayerConfiguration || failure == PlaybackFailure.PlayerError
             else -> false
         }

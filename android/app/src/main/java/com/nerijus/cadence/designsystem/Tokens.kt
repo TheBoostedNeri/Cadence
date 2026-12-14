@@ -39,6 +39,9 @@ object IconSize {
     /** Now Playing's Play and Pause, large and frameless like Apple Music's. */
     val transportPrimary = 56.dp
     val transportSecondary = 40.dp
+    /** The downloaded symbol beside a song, and its progress ring while it downloads. */
+    val downloadBadge = 16.dp
+    val downloadRingWidth = 2.dp
 }
 
 /** Square artwork sizes. */

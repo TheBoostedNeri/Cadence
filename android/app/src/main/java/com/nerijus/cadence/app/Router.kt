@@ -23,6 +23,8 @@ sealed interface Route {
     data class PlaylistDetail(val playlist: Playlist) : Route
     data class Genre(val genre: MusicGenre) : Route
     data object TrendingChart : Route
+    /** Songs saved on this device for offline listening. */
+    data object Downloads : Route
     data class RecentlyAdded(val entries: List<AddedTrack>) : Route
 }
 

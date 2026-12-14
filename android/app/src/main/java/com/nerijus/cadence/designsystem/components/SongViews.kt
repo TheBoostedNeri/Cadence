@@ -71,6 +71,8 @@ import com.nerijus.cadence.designsystem.ArtworkSize
 import com.nerijus.cadence.designsystem.Layout
 import com.nerijus.cadence.designsystem.Radius
 import com.nerijus.cadence.designsystem.Spacing
+import com.nerijus.cadence.features.downloads.DownloadBadge
+import com.nerijus.cadence.features.downloads.DownloadMenuItems
 import com.nerijus.cadence.model.AppError
 import com.nerijus.cadence.model.Playlist
 import com.nerijus.cadence.model.PlaylistPrivacy
@@ -128,6 +130,7 @@ fun TrackMenu(
         MenuItem("Play Next", Icons.AutoMirrored.Filled.PlaylistPlay) { pick { player.playNext(track) } }
         MenuItem("Play Last", Icons.AutoMirrored.Filled.QueueMusic) { pick { player.playLast(track) } }
         MenuItem("Add to Playlist…", Icons.AutoMirrored.Filled.PlaylistAdd) { pick { router.addToPlaylist(listOf(track)) } }
+        DownloadMenuItems(track, ::pick)
         // These open in the tab behind; Now Playing closes to show them.
         if (showsAlbum) MenuItem("Go to Album", Icons.Filled.Album) { pick { closeNowPlaying(); router.showAlbum(track) } }
         if (showsArtist) MenuItem("Go to Artist", Icons.Filled.Mic) { pick { closeNowPlaying(); router.showArtist(track) } }
@@ -214,6 +217,7 @@ fun TrackRow(
                 )
             }
         }
+        DownloadBadge(track)
         track.duration?.let { seconds ->
             Text(
                 TimeFormatting.string(seconds),
