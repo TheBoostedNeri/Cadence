@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import com.nerijus.cadence.designsystem.Layout
 import com.nerijus.cadence.designsystem.Motion
 import com.nerijus.cadence.designsystem.Spacing
+import com.nerijus.cadence.designsystem.components.ErrorDialog
 import com.nerijus.cadence.designsystem.components.isWideWindow
 import com.nerijus.cadence.features.catalog.AlbumScreen
 import com.nerijus.cadence.features.catalog.ArtistScreen
@@ -48,6 +49,7 @@ import com.nerijus.cadence.features.catalog.ArtistSongsScreen
 import com.nerijus.cadence.features.discover.DiscoverScreen
 import com.nerijus.cadence.features.discover.GenreScreen
 import com.nerijus.cadence.features.discover.TrendingChartScreen
+import com.nerijus.cadence.features.downloads.DownloadsScreen
 import com.nerijus.cadence.features.home.HomeScreen
 import com.nerijus.cadence.features.home.RecentlyAddedScreen
 import com.nerijus.cadence.features.onboarding.OnboardingScreen
@@ -155,6 +157,8 @@ fun CadenceApp() {
             if (!container.settings.hasCompletedOnboarding) OnboardingScreen()
         }
 
+        ErrorDialog(container.downloads.failure) { container.downloads.failure = null }
+
         router.pendingPlaylistAddition?.let { tracks ->
             AddToPlaylistSheet(tracks, onDismiss = { router.pendingPlaylistAddition = null })
         }
@@ -217,6 +221,7 @@ private fun Page(entry: RouteEntry?, tab: AppTab, pageStates: SaveableStateHolde
                     is Route.PlaylistDetail -> PlaylistDetailScreen(route.playlist)
                     is Route.Genre -> GenreScreen(route.genre)
                     Route.TrendingChart -> TrendingChartScreen()
+                    Route.Downloads -> DownloadsScreen()
                     is Route.RecentlyAdded -> RecentlyAddedScreen(route.entries)
                 }
             }

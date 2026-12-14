@@ -180,8 +180,9 @@ fun NowPlayingScreen(player: PlayerController) {
     // The spring back after a pull that didn't close it; a new pull stops it where it is.
     val springBack = remember { arrayOfNulls<Job>(1) }
     var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
-    // Music videos show their video, as the Song and Video switch chooses; songs show artwork.
-    val showsVideo = track.showsVideo
+    // Music videos show their video, as the Song and Video switch chooses; songs show artwork,
+    // as do downloads, which play from their file.
+    val showsVideo = track.showsVideo && !player.isPlayingDownload
     val artworkSlot = remember { ArtworkSlot() }
     val videoCollapse = remember { VideoCollapse() }
     // Up Next opens at its top, under the full-size video.

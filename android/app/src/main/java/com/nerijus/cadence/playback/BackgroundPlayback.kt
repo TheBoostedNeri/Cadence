@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * With background play on, shows what's playing in a media notification and on the lock screen,
+ * With background play on, or while a downloaded song plays, shows what's playing in a media notification and on the lock screen,
  * takes headset and system media controls, and keeps the app running with `PlaybackService`
  * while the song plays behind other apps.
  */
@@ -53,8 +53,11 @@ class BackgroundPlayback(
         )
         active = this
         job = scope.launch {
-            snapshotFlow { Snapshot(settings.isBackgroundPlayEnabled, player.currentTrack, player.status, player.seekCount) }
-                .collectLatest(::update)
+            snapshotFlow {
+                // Downloaded songs don't use YouTube's player, so they get these controls either way.
+                val isEnabled = settings.isBackgroundPlayEnabled || player.isPlayingDownload
+                Snapshot(isEnabled, player.currentTrack, player.status, player.seekCount)
+            }.collectLatest(::update)
         }
     }
 

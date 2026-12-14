@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.nerijus.cadence.app.LocalBottomBarSpace
 import com.nerijus.cadence.app.LocalAppContainer
+import com.nerijus.cadence.app.LocalDownloads
 import com.nerijus.cadence.app.LocalPlayer
 import com.nerijus.cadence.app.LocalRouter
 import com.nerijus.cadence.app.Route
@@ -60,10 +62,12 @@ import com.nerijus.cadence.designsystem.components.TrackRow
 import com.nerijus.cadence.designsystem.components.icon
 import com.nerijus.cadence.designsystem.components.rememberLoader
 import com.nerijus.cadence.features.account.ConnectAccountButton
+import com.nerijus.cadence.features.downloads.DownloadListMenuItems
 import com.nerijus.cadence.model.AppError
 import com.nerijus.cadence.model.LoadState
 import com.nerijus.cadence.model.Playlist
 import com.nerijus.cadence.model.PlaylistEntry
+import com.nerijus.cadence.model.Track
 import kotlinx.coroutines.launch
 
 /** The user's YouTube playlists. Long-press one, or use its ⋯, to rename or delete it. */
@@ -73,6 +77,7 @@ fun PlaylistsScreen() {
     val library = container.library
     val router = LocalRouter.current
     val isSignedIn = container.auth.isSignedIn
+    val downloads = LocalDownloads.current
     var isCreating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
@@ -85,6 +90,12 @@ fun PlaylistsScreen() {
     TabPage(
         "Playlists",
         actions = {
+            // Downloads open even signed out, so they're there offline.
+            if (downloads.isEnabled) {
+                IconButton(onClick = { router.push(Route.Downloads) }) {
+                    Icon(Icons.Outlined.DownloadForOffline, contentDescription = "Downloads")
+                }
+            }
             if (isSignedIn) {
                 IconButton(onClick = { isCreating = true }) { Icon(Icons.Filled.Add, contentDescription = "New Playlist") }
             }
@@ -156,10 +167,21 @@ private fun EditablePlaylistRow(playlist: Playlist, onOpen: () -> Unit, onRename
     }
 }
 
-/** Rename and Delete for one of the user's playlists. */
+/** Rename and Delete for one of the user's playlists, and Download All on its page. */
 @Composable
-fun PlaylistEditMenu(expanded: Boolean, onDismiss: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+fun PlaylistEditMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    tracks: List<Track> = emptyList(),
+) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        // Download All, on a playlist's own page.
+        DownloadListMenuItems(tracks) { action ->
+            onDismiss()
+            action()
+        }
         MenuItem("Rename…", Icons.Filled.Edit) {
             onDismiss()
             onRename()
@@ -206,7 +228,13 @@ fun PlaylistDetailScreen(playlist: Playlist) {
         actions = {
             Box {
                 IconButton(onClick = { isMenuShown = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
-                PlaylistEditMenu(isMenuShown, onDismiss = { isMenuShown = false }, onRename = { renaming = current }, onDelete = { deleting = current })
+                PlaylistEditMenu(
+                    isMenuShown,
+                    onDismiss = { isMenuShown = false },
+                    onRename = { renaming = current },
+                    onDelete = { deleting = current },
+                    tracks = tracks,
+                )
             }
         },
     ) {

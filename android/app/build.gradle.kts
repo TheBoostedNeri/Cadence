@@ -42,8 +42,8 @@ android {
         // Android 10: WebView updates through the Play Store, which YouTube's player relies on.
         minSdk = 29
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.4.0"
+        versionCode = 10
+        versionName = "0.4.1"
 
         // The key is restricted to iOS apps, so requests name the iPhone app's bundle ID, as the
         // Mac app's do. Empty when Config/Secrets.xcconfig doesn't set them.
@@ -81,6 +81,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildFeatures {
@@ -99,5 +100,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material3.navigation.suite)
     implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.newpipe.extractor)
+    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
