@@ -44,6 +44,62 @@ extension View {
     }
 }
 
+extension View {
+    /// A progressive blur for a row scrolling behind what sits in its scroll view's safe area
+    /// at the top and bottom, as the More menu's rows pass behind its header and hints: sharp in
+    /// the open part between them, blurring and dimming more and more the further it goes
+    /// behind. Like `theatreEdgeBlur()`, each row carries its own; in the open it costs nothing.
+    func theatreScrollEdgeBlur() -> some View {
+        let blur = TheatreBandBlur(
+            clearInset: Theatre.scrollEdgeClearInset,
+            reach: Theatre.scrollEdgeBlurReach,
+            radius: Theatre.topBlurRadius,
+            dim: Theatre.scrollEdgeDim
+        )
+        return visualEffect { content, proxy in
+            // The scroll view's space starts at the top of its open part, below its safe area.
+            content.bandBlur(
+                blur,
+                frame: proxy.frame(in: .scrollView),
+                openHeight: proxy.bounds(of: .scrollView)?.height ?? 0
+            )
+        }
+    }
+}
+
+private nonisolated struct TheatreBandBlur: Sendable {
+    /// How far inside the open part a row starts to blur and fade, so it's mostly gone by the
+    /// time it reaches the header or hints, as on iOS.
+    let clearInset: CGFloat
+    /// How far behind them it's gone altogether.
+    let reach: CGFloat
+    let radius: CGFloat
+    let dim: CGFloat
+}
+
+private extension VisualEffect {
+    /// Two passes of `bandBlur`, across then down, only while the row is behind something.
+    nonisolated func bandBlur(_ blur: TheatreBandBlur, frame: CGRect, openHeight: CGFloat) -> some VisualEffect {
+        func pass(direction: CGPoint, dim: CGFloat) -> Shader {
+            ShaderLibrary.bandBlur(
+                .float(frame.minY),
+                .float(-blur.reach),
+                .float(blur.clearInset),
+                .float(openHeight - blur.clearInset),
+                .float(openHeight + blur.reach),
+                .float(blur.radius),
+                .float(dim),
+                .float2(direction)
+            )
+        }
+        let isBehind = openHeight > 0
+            && (frame.minY < blur.clearInset || frame.maxY > openHeight - blur.clearInset)
+        let reach = CGSize(width: blur.radius, height: blur.radius)
+        return layerEffect(pass(direction: CGPoint(x: 1, y: 0), dim: 0), maxSampleOffset: reach, isEnabled: isBehind)
+            .layerEffect(pass(direction: CGPoint(x: 0, y: 1), dim: blur.dim), maxSampleOffset: reach, isEnabled: isBehind)
+    }
+}
+
 private nonisolated struct TheatreEdgeBlur: Sendable {
     let fullAt: CGFloat
     let clearAt: CGFloat

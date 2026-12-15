@@ -82,3 +82,42 @@ constant int kTapsPerSide = 16;
     }
     return total / half(weightTotal);
 }
+
+/// One pass of a blur that grows toward both ends of a scroll view, for rows scrolling behind
+/// what sits over its top and bottom: a row blurs itself by where it is in the scroll view,
+/// sharp between `topClear` and `bottomClear`, blurred by `maxRadius` above `topFull` and below
+/// `bottomFull`, and dimmed by up to `dim` as it blurs, so what's over it stays legible. Run it
+/// twice, across then down, as `variableBlur`; only the second pass should pass `dim`.
+///
+/// - `top`: the view's top edge, down from the scroll view's top.
+[[ stitchable ]] half4 bandBlur(
+    float2 position,
+    SwiftUI::Layer layer,
+    float top,
+    float topFull,
+    float topClear,
+    float bottomClear,
+    float bottomFull,
+    float maxRadius,
+    float dim,
+    float2 direction
+) {
+    float y = top + position.y;
+    float topProgress = 1.0 - smoothstep(topFull, topClear, y);
+    float bottomProgress = smoothstep(bottomClear, bottomFull, y);
+    float progress = max(topProgress, bottomProgress);
+    float radius = maxRadius * progress;
+    if (radius < 0.5) {
+        return layer.sample(position);
+    }
+
+    half4 total = half4(0.0);
+    float weightTotal = 0.0;
+    for (int i = -kTapsPerSide; i <= kTapsPerSide; i++) {
+        float t = float(i) / float(kTapsPerSide);
+        float weight = exp(-4.0 * t * t);
+        total += layer.sample(position + direction * (t * radius)) * half(weight);
+        weightTotal += weight;
+    }
+    return total / half(weightTotal) * half(1.0 - dim * progress);
+}

@@ -106,7 +106,7 @@ private struct TheatreRoot: View {
                         .zIndex(2)
                 }
                 if let menu = model.menu {
-                    TheatreMenuOverlay(menu: menu, maxRowsHeight: size.height * Theatre.menuRowsHeightFraction, keyFocus: $keyFocus)
+                    TheatreMenuOverlay(menu: menu, maxHeight: size.height * Theatre.menuHeightFraction, keyFocus: $keyFocus)
                         .frame(width: size.width, height: size.height)
                         .transition(menuTransition(in: size))
                         .zIndex(3)
@@ -490,7 +490,7 @@ private struct TheatreTopBar: View {
 
     private func pill(_ screen: TheatreScreen) -> some View {
         let isSelected = self.screen == screen
-        let isFocused = model.focus == .screen(screen)
+        let isFocused = model.shows(.screen(screen))
         return HStack(spacing: Spacing.small) {
             Image(systemName: screen.theatreSymbol)
             if isSelected {
@@ -511,8 +511,12 @@ private struct TheatreTopBar: View {
         .animation(Theatre.focusSpring, value: isSelected)
         .contentShape(.capsule)
         .onContinuousHover { phase in
-            if case .active = phase, model.isPointing, model.menu == nil {
-                model.setFocus(.screen(screen), byKeyboard: false)
+            switch phase {
+            case .active:
+                model.pointerEntered(.screen(screen))
+                if model.isPointing, model.menu == nil { model.setFocus(.screen(screen), byKeyboard: false) }
+            case .ended:
+                model.pointerExited(.screen(screen))
             }
         }
         .onTapGesture { model.activate(.screen(screen)) }
@@ -552,7 +556,7 @@ private struct TheatreTopBar: View {
     /// A button as tall as a section's pill, for Settings or Back: round around its symbol, and
     /// a pill once it's picked and shows its name too.
     private func barPill(_ id: TheatreFocusID, symbol: String, title: LocalizedStringKey, isSelected: Bool) -> some View {
-        let isFocused = model.focus == id
+        let isFocused = model.shows(id)
         return HStack(spacing: Spacing.small) {
             Image(systemName: symbol)
                 .contentTransition(.symbolEffect(.replace))
@@ -572,8 +576,12 @@ private struct TheatreTopBar: View {
         .animation(Theatre.focusSpring, value: isSelected)
         .contentShape(.capsule)
         .onContinuousHover { phase in
-            if case .active = phase, model.isPointing, model.menu == nil {
-                model.setFocus(id, byKeyboard: false)
+            switch phase {
+            case .active:
+                model.pointerEntered(id)
+                if model.isPointing, model.menu == nil { model.setFocus(id, byKeyboard: false) }
+            case .ended:
+                model.pointerExited(id)
             }
         }
         .onTapGesture { model.activate(id) }
@@ -582,29 +590,85 @@ private struct TheatreTopBar: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
+    /// The song playing, on glass as tall as Settings and Back: its round artwork and title,
+    /// which show Now Playing, then Play or Pause and Next.
     private func nowPlayingChip(_ track: Track) -> some View {
         HStack(spacing: Spacing.small) {
-            ArtworkView(url: track.artworkURL ?? track.largeArtworkURL, size: Theatre.chipArtwork, cornerRadius: Radius.small)
-            Text(track.title)
-                .font(Typography.theatreTileSubtitle)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: Theatre.chipTitleMaxWidth, alignment: .leading)
-                .layoutPriority(-1)
-            Image(systemName: "waveform")
-                .font(Typography.theatreKeycap)
-                .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
+            HStack(spacing: Spacing.small) {
+                ArtworkView(
+                    url: track.artworkURL ?? track.largeArtworkURL,
+                    size: Theatre.topBarPillHeight,
+                    cornerRadius: Theatre.topBarPillHeight / 2
+                )
+                Text(track.title)
+                    .font(Typography.theatreTileSubtitle)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: Theatre.chipTitleMaxWidth, alignment: .leading)
+                    .layoutPriority(-1)
+            }
+            .contentShape(.rect)
+            .onTapGesture { model.activate(.screen(.stage)) }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Shows the song playing")
+            TheatreChipControl(
+                symbol: player.isPlaying ? "pause.fill" : "play.fill",
+                label: player.isPlaying ? "Pause" : "Play"
+            ) {
+                player.togglePlayPause()
+            }
+            TheatreChipControl(symbol: "forward.fill", label: "Next", isEnabled: player.hasNext) {
+                if player.hasNext { player.next() }
+            }
         }
         .foregroundStyle(Palette.onPlayer)
-        .padding(.leading, Spacing.xSmall)
-        .padding(.trailing, Spacing.medium)
-        .padding(.vertical, Spacing.xSmall)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .contentShape(.capsule)
-        .onTapGesture { model.activate(.screen(.stage)) }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Shows the song playing")
+        .frame(minHeight: Theatre.topBarPillHeight)
+        .padding(Theatre.topBarItemSpacing)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// A playback button in the top bar's Now Playing chip: a symbol in a circle as tall as the
+/// bar's pills, holding the menu's sheen under the pointer and dipping as it's pressed.
+private struct TheatreChipControl: View {
+    let symbol: String
+    let label: LocalizedStringKey
+    var isEnabled = true
+    let action: () -> Void
+
+    @State private var isHovered = false
+    @State private var presses = 0
+    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(Typography.theatreTopBar)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: Theatre.topBarPillHeight, height: Theatre.topBarPillHeight)
+            .background {
+                Circle()
+                    .fill(.white.opacity(Theatre.Glass.sheenOpacity))
+                    .opacity(isHovered && isEnabled ? Opacity.opaque : Opacity.hidden)
+            }
+            .keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? 0 : presses) { view, scale in
+                view.scaleEffect(scale)
+            } keyframes: { _ in
+                CubicKeyframe(Theatre.Glass.pressDip, duration: Theatre.Glass.pressDipDuration)
+                SpringKeyframe(1, duration: Theatre.Glass.pressSettle, spring: .bouncy)
+            }
+            .opacity(isEnabled ? Opacity.opaque : Opacity.inactive)
+            .animation(Theatre.focusSpring, value: isHovered)
+            .contentShape(.circle)
+            .onHover { isHovered = $0 }
+            .onTapGesture {
+                presses += 1
+                action()
+            }
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
     }
 }
 

@@ -359,7 +359,6 @@ enum Theatre {
     /// How far ← and → turn the volume.
     static let volumeStep: Double = 0.1
     static let nextUpArtwork: CGFloat = 48
-    static let chipArtwork: CGFloat = 26
     static let chipTitleMaxWidth: CGFloat = 220
     // Song lists
     /// A song list's header column: a share of the window's width, within these bounds.
@@ -382,6 +381,14 @@ enum Theatre {
 
     /// The More menu's pane.
     static let menuWidth: CGFloat = 420
+    /// Rows scrolling behind a menu's header or hints start to blur and fade this far before
+    /// them (inside the room rows keep from them at rest, so those stay sharp), and are gone
+    /// altogether this far behind, so the header and hints over them stay clean.
+    static let scrollEdgeClearInset: CGFloat = 12
+    static let scrollEdgeBlurReach: CGFloat = 28
+    static let scrollEdgeDim: CGFloat = 1
+    /// How far behind a menu's header or hints a row may reach and still count as clear.
+    static let menuClearSlack: CGFloat = 4
     /// Room around the menu's rows for its sheen to swell into.
     static let menuFocusRoom: CGFloat = 16
     /// Theatre Mode's spinner: its sizes, how thick its arc is for its size, how much of a
@@ -391,8 +398,8 @@ enum Theatre {
     static let spinnerLineFraction: CGFloat = 0.1
     static let spinnerArc: CGFloat = 0.72
     static let spinnerTurn: TimeInterval = 0.9
-    /// The menu's rows scroll past this share of the window's height.
-    static let menuRowsHeightFraction: CGFloat = 0.5
+    /// The menu's rows scroll once it would be taller than this share of the window's height.
+    static let menuHeightFraction: CGFloat = 0.75
     /// A focused row in a list or menu grows a little, as tiles do.
     static let focusedRowScale: CGFloat = 1.02
     static let equalizerSide: CGFloat = 26
@@ -411,6 +418,8 @@ enum Theatre {
     /// Moving the pointer counts as pointing for this long, so content scrolling under a still
     /// pointer never steals the focus from the keyboard.
     static let pointerGrace: TimeInterval = 0.6
+    /// How long the pointer rests over nothing before the focus's highlight goes away.
+    static let focusHideDelay: Duration = .milliseconds(250)
 
     // MARK: Motion
 

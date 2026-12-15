@@ -175,7 +175,7 @@ struct TheatreTile: View {
     @Environment(TheatreModel.self) private var model
     @Environment(PlayerController.self) private var player
 
-    private var isFocused: Bool { model.focus == focusID }
+    private var isFocused: Bool { model.shows(focusID) }
 
     private var isCurrent: Bool {
         guard let track = item.track, let current = player.currentTrack else { return false }
@@ -349,7 +349,7 @@ struct TheatreActionButton: View {
     let button: TheatreButton
     @Environment(TheatreModel.self) private var model
 
-    private var isFocused: Bool { model.focus == .action(button.id) }
+    private var isFocused: Bool { model.shows(.action(button.id)) }
 
     var body: some View {
         Label(button.title, systemImage: button.systemImage)
@@ -395,7 +395,7 @@ struct TheatreSongRow: View {
     @Environment(TheatreModel.self) private var model
     @Environment(PlayerController.self) private var player
 
-    private var isFocused: Bool { model.focus == focusID }
+    private var isFocused: Bool { model.shows(focusID) }
 
     private var isCurrent: Bool {
         guard let current = player.currentTrack else { return false }
@@ -527,7 +527,7 @@ struct TheatreControlButton: View {
     @Environment(TheatreModel.self) private var model
     @State private var presses = 0
 
-    private var isFocused: Bool { model.focus == .control(control) }
+    private var isFocused: Bool { model.shows(.control(control)) }
 
     private var side: CGFloat { isPrimary ? Theatre.stagePrimaryControlSide : Theatre.stageControlSide }
 

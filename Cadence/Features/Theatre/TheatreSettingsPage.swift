@@ -426,7 +426,7 @@ private struct TheatreSettingRow: View {
 
     @Environment(TheatreModel.self) private var model
 
-    private var isFocused: Bool { focusID != nil && model.focus == focusID }
+    private var isFocused: Bool { model.shows(focusID) }
 
     var body: some View {
         let content = HStack(spacing: Spacing.large) {
@@ -556,7 +556,7 @@ private struct TheatreSwatch: View {
 
     @Environment(TheatreModel.self) private var model
 
-    private var isFocused: Bool { model.focus == focusID }
+    private var isFocused: Bool { model.shows(focusID) }
 
     var body: some View {
         Circle()

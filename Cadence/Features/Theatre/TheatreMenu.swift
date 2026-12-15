@@ -446,33 +446,58 @@ final class TheatreMenuContext {
     }
 }
 
+/// Where a menu's rows are in their scroll view, each with how tall its open part is in its
+/// x. A reference, so scrolling doesn't redraw the menu.
+final class TheatreMenuRowLayout {
+    var rows: [Int: CGRect] = [:]
+}
+
 /// The More menu over Theatre Mode: a pane of glass that grows out of the item it's for, with
 /// the actions on it and a sheen flowing down them to the one chosen. Theatre Mode dims the
 /// screen behind it.
 struct TheatreMenuOverlay: View {
     let menu: TheatreMenu
-    /// The most height the pane's rows take before they scroll.
-    let maxRowsHeight: CGFloat
+    /// The most height the pane takes before its rows scroll.
+    let maxHeight: CGFloat
     var keyFocus: FocusState<TheatreKeyFocus?>.Binding
     @Environment(TheatreModel.self) private var model
+    /// Where the rows are in the scroll view as it scrolls, read when needed rather than
+    /// redrawn for.
+    @State private var layout = TheatreMenuRowLayout()
 
+    /// The rows fill the pane, scrolling behind the header over their top and the hints under
+    /// their bottom, which blur them away as they pass, as a bar's edge does on iOS.
     var body: some View {
+        rows
+            .frame(width: Theatre.menuWidth)
+            .clipShape(.rect(cornerRadius: Theatre.stageCornerRadius))
+            .glassEffect(.regular, in: .rect(cornerRadius: Theatre.stageCornerRadius))
+            .shadow(color: Palette.shadow, radius: Theatre.focusShadowRadius, y: Theatre.focusShadowOffsetY)
+            .foregroundStyle(Palette.onPlayer)
+    }
+
+    /// The header, and the name to type when there is one, over the rows' top.
+    private var top: some View {
         VStack(alignment: .leading, spacing: Spacing.large) {
             header
             if let field = menu.field {
                 fieldView(field)
             }
-            rows
-            HStack(spacing: Spacing.large) {
-                TheatreKeyHint(key: "↩", label: "Choose")
-                TheatreKeyHint(key: "esc", label: "Close")
-            }
         }
-        .padding(Spacing.xLarge)
-        .frame(width: Theatre.menuWidth)
-        .glassEffect(.regular, in: .rect(cornerRadius: Theatre.stageCornerRadius))
-        .shadow(color: Palette.shadow, radius: Theatre.focusShadowRadius, y: Theatre.focusShadowOffsetY)
-        .foregroundStyle(Palette.onPlayer)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding([.horizontal, .top], Spacing.xLarge)
+        .contentShape(.rect)
+    }
+
+    /// The keys' hints, under the rows' bottom.
+    private var hints: some View {
+        HStack(spacing: Spacing.large) {
+            TheatreKeyHint(key: "↩", label: "Choose")
+            TheatreKeyHint(key: "esc", label: "Close")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding([.horizontal, .bottom], Spacing.xLarge)
+        .contentShape(.rect)
     }
 
     private var header: some View {
@@ -498,33 +523,53 @@ struct TheatreMenuOverlay: View {
         }
     }
 
-    /// The rows, scrolling once there are more than fit, with the chosen one kept in view.
+    /// The rows, scrolling once there are more than fit, with the chosen one and the next kept
+    /// clear of the header and hints. Those sit in the scroll view's safe area, so the rows
+    /// start below the header and end above the hints, and scroll behind them; in its space the
+    /// open part between them runs from 0 to its height.
     private var rows: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 VStack(spacing: Spacing.xSmall) {
                     ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
                         row(item, index: index)
+                            .theatreScrollEdgeBlur()
+                            .onGeometryChange(for: CGRect.self) { geometry in
+                                var frame = geometry.frame(in: .scrollView)
+                                // How tall the open part is, carried in the frame's x.
+                                frame.origin.x = geometry.bounds(of: .scrollView)?.height ?? 0
+                                return frame
+                            } action: { frame in
+                                layout.rows[index] = frame
+                            }
                             .id(index)
                     }
                 }
                 .theatreLensHost(TheatreMenuLensKey.self, material: .sheen)
-                // Room for the sheen to swell and stretch past a row without the scroll view
-                // cutting its edges off. The sides take it back outside, so the rows keep their
-                // width in the pane; above and below it stays, as space from the header and hints.
+                // Room for the sheen to swell and stretch past a row without its edges cut off,
+                // which is also the space between the rows and the header and hints.
                 .padding(Theatre.menuFocusRoom)
+                .padding(.horizontal, Spacing.xLarge - Theatre.menuFocusRoom)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
-            .frame(maxHeight: maxRowsHeight)
+            .safeAreaInset(edge: .top, spacing: Spacing.none) { top }
+            .safeAreaInset(edge: .bottom, spacing: Spacing.none) { hints }
+            .frame(maxHeight: maxHeight)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, -Theatre.menuFocusRoom)
             .onChange(of: model.menuIndex) { previous, index in
                 withAnimation(Theatre.focusSpring) {
                     proxy.theatreReveal(index, from: previous, count: menu.items.count)
                 }
             }
         }
+    }
+
+    /// Whether a row is out in the open, not behind the header or hints.
+    private func isClear(_ index: Int) -> Bool {
+        guard let frame = layout.rows[index] else { return true }
+        let openHeight = frame.minX
+        return frame.minY >= -Theatre.menuClearSlack && frame.maxY <= openHeight + Theatre.menuClearSlack
     }
 
     /// A name to type: Return chooses the row picked, ↑ and ↓ move through the rows, and Esc
@@ -572,9 +617,17 @@ struct TheatreMenuOverlay: View {
             .animation(Theatre.focusSpring, value: isFocused)
             .contentShape(.rect)
             .onContinuousHover { phase in
-                if case .active = phase, item.isEnabled { model.menuIndex = index }
+                // Rows behind the header or hints don't take the pointer's pick.
+                if case .active = phase, item.isEnabled, isClear(index) { model.menuIndex = index }
             }
-            .onTapGesture { model.chooseMenuItem(at: index) }
+            .onTapGesture {
+                // A row behind the header or hints is brought out first.
+                if isClear(index) {
+                    model.chooseMenuItem(at: index)
+                } else if item.isEnabled {
+                    model.menuIndex = index
+                }
+            }
             .accessibilityAddTraits(.isButton)
     }
 }

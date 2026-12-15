@@ -172,7 +172,7 @@ private struct TheatreTopBarReporter: ViewModifier {
     @Environment(TheatreModel.self) private var model
 
     func body(content: Content) -> some View {
-        let isFocused = model.focus == id
+        let isFocused = model.shows(id)
         return content.anchorPreference(key: TheatreTopBarLensKey.self, value: .bounds) { anchor in
             let target = TheatreLensTarget(id: id, bounds: anchor, shape: shape)
             return TheatreTopBarLenses(focus: isFocused ? target : nil, selection: isSelected ? target : nil)
@@ -186,7 +186,7 @@ private struct TheatreFocusLens<Key: PreferenceKey>: ViewModifier where Key.Valu
     @Environment(TheatreModel.self) private var model
 
     func body(content: Content) -> some View {
-        content.modifier(TheatreLensReporter<Key>(id: id, shape: shape, isFocused: model.focus == id))
+        content.modifier(TheatreLensReporter<Key>(id: id, shape: shape, isFocused: model.shows(id)))
     }
 }
 

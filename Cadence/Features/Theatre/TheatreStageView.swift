@@ -620,7 +620,7 @@ private struct TheatreProgressBar: View {
     @Environment(TheatreModel.self) private var model
     @Environment(PlayerController.self) private var player
 
-    private var isFocused: Bool { model.focus == .progress }
+    private var isFocused: Bool { model.shows(.progress) }
 
     private var fraction: Double {
         guard player.duration > 0 else { return 0 }
@@ -671,7 +671,7 @@ private struct TheatreVolumeBar: View {
     @Environment(TheatreModel.self) private var model
     @Environment(PlayerController.self) private var player
 
-    private var isFocused: Bool { model.focus == .volume }
+    private var isFocused: Bool { model.shows(.volume) }
 
     var body: some View {
         HStack(spacing: Spacing.medium) {

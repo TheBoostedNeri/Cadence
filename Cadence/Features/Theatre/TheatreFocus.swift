@@ -125,6 +125,11 @@ struct TheatreActivation: Equatable {
 @Observable
 final class TheatreModel {
     private(set) var focus: TheatreFocusID?
+    /// The highlight is away: the pointer's in use and resting over nothing that takes the
+    /// focus. The focus itself stays, for the keyboard to pick up where it was.
+    private(set) var isFocusHidden = false
+    @ObservationIgnored private var hoveredItem: TheatreFocusID?
+    @ObservationIgnored private var hideTask: Task<Void, Never>?
     /// Keyboard moves scroll the focus into view; the pointer's don't, as that would slide
     /// the content out from under it.
     private(set) var focusMovedByKeyboard = true
@@ -224,6 +229,11 @@ final class TheatreModel {
     }
 
     // MARK: Focus
+
+    /// Whether `id` has the focus and it's showing, for drawing it focused.
+    func shows(_ id: TheatreFocusID?) -> Bool {
+        id != nil && focus == id && !isFocusHidden
+    }
 
     func setFocus(_ target: TheatreFocusID?, byKeyboard: Bool = true) {
         focusMovedByKeyboard = byKeyboard
@@ -402,6 +412,33 @@ final class TheatreModel {
         lastPointerLocation = location
         lastPointerMove = .now
         noteActivity()
+        if hoveredItem == nil { hideFocusSoon() }
+    }
+
+    /// The pointer is over `id`, which takes the focus: the highlight shows.
+    func pointerEntered(_ id: TheatreFocusID) {
+        hoveredItem = id
+        hideTask?.cancel()
+        hideTask = nil
+        if isFocusHidden { isFocusHidden = false }
+    }
+
+    func pointerExited(_ id: TheatreFocusID) {
+        guard hoveredItem == id else { return }
+        hoveredItem = nil
+        hideFocusSoon()
+    }
+
+    /// Puts the highlight away once the pointer has rested over nothing for a moment, so
+    /// crossing the gap between two tiles doesn't blink it.
+    private func hideFocusSoon() {
+        guard !isFocusHidden, hideTask == nil else { return }
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: Theatre.focusHideDelay)
+            guard let self, !Task.isCancelled else { return }
+            hideTask = nil
+            if hoveredItem == nil, isPointing, menu == nil { isFocusHidden = true }
+        }
     }
 
     func pointerLeft() {
@@ -416,6 +453,9 @@ final class TheatreModel {
     /// A key was pressed: the keyboard takes over from the pointer.
     func keyPressed() {
         lastPointerMove = .distantPast
+        hideTask?.cancel()
+        hideTask = nil
+        if isFocusHidden { isFocusHidden = false }
         noteActivity()
     }
 
@@ -481,12 +521,16 @@ private struct TheatreFocusable: ViewModifier {
             .modifier(TheatreLensReporter<TheatrePageLensKey>(
                 id: id,
                 shape: lens ?? .row,
-                isFocused: lens != nil && model.focus == id
+                isFocused: lens != nil && model.shows(id)
             ))
             .contentShape(.rect)
             .onContinuousHover { phase in
-                if case .active = phase, model.isPointing, model.menu == nil {
-                    model.setFocus(id, byKeyboard: false)
+                switch phase {
+                case .active:
+                    model.pointerEntered(id)
+                    if model.isPointing, model.menu == nil { model.setFocus(id, byKeyboard: false) }
+                case .ended:
+                    model.pointerExited(id)
                 }
             }
             .onTapGesture { model.activate(id) }
