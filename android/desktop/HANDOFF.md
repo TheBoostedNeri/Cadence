@@ -112,7 +112,11 @@ for about 2 seconds when playback resumes, despite `controls: 0`.
    - Downloads: NewPipeExtractor is plain Java and works as it is. Local playback needs an
      audio player.
    - Media keys and Windows' media overlay (SMTC). Done: see `WindowsMediaControls` below.
-   - An installer (MSI through Compose's packaging) and updates.
+   - An installer (MSI through Compose's packaging) and updates. The MSI is done: per user (no
+     administrator prompt, in `%LOCALAPPDATA%`), with Start menu and desktop shortcuts, and
+     the workflow uploads it. The runtime is trimmed to the modules the app uses (see
+     `modules(...)`); Chromium is most of what's left. It hasn't been installed on this PC.
+     Updates are still to do: the per-user install lets the app replace itself.
 3. Port Theatre Mode itself, then a Mac-style main window (sidebar and player bar).
 
 ## The shared module so far

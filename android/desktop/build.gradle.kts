@@ -98,14 +98,29 @@ compose.desktop {
             packageVersion = appVersion
             description = "Cadence for Windows"
             vendor = "Cadence"
-            // JCEF's natives (libcef, jcef_helper) come with its module; ship the whole runtime
-            // until the exact set of modules is known.
-            includeAllModules = true
+            // What :desktop:suggestRuntimeModules finds the code uses, with JCEF (whose module
+            // brings Chromium's natives), plus the screen reader bridge and Windows' certificate
+            // store, which are loaded by name rather than linked.
+            modules(
+                "java.instrument",
+                "java.net.http",
+                "jcef",
+                "jdk.dynalink",
+                "jdk.httpserver",
+                "jdk.unsupported",
+                "jdk.accessibility",
+                "jdk.crypto.mscapi",
+            )
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
             windows {
                 // Rendered from src/main/resources/icon/Cadence.svg, the iPhone app's icon flattened.
                 iconFile.set(project.file("icons/Cadence.ico"))
+                // Installs for the user who runs it, in %LOCALAPPDATA%, with no administrator
+                // prompt, so the app can later update itself.
+                perUserInstall = true
+                menu = true
                 menuGroup = "Cadence"
+                shortcut = true
                 upgradeUuid = "6b6f7a59-3f2e-4b8a-9a4f-2f4f8c1d5e21"
             }
         }

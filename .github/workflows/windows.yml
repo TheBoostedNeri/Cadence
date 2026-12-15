@@ -1,5 +1,6 @@
 # Builds the Windows app (android/desktop, part of the Gradle project in android/) on a Windows
-# runner and uploads it as a zip: unzip it and run Cadence.exe. Runs on demand, and on pushes
+# runner and uploads it twice: as a zip (unzip it and run Cadence.exe, nothing to install) and
+# as an MSI installer that installs it for the current user. Runs on demand, and on pushes
 # that change the desktop app or the code it shares with the Android app.
 name: Windows
 
@@ -58,7 +59,17 @@ jobs:
             test -f "$runtime_bin/$file" || { echo "Missing $file"; exit 1; }
           done
 
+      - name: Build the installer
+        run: ./gradlew --no-daemon :desktop:packageMsi
+
       - uses: actions/upload-artifact@v4
         with:
           name: Cadence-Windows
           path: android/desktop/build/compose/binaries/main/app/Cadence
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cadence-Windows-Installer
+          path: android/desktop/build/compose/binaries/main/msi/*.msi
+          # Already compressed.
+          compression-level: 0

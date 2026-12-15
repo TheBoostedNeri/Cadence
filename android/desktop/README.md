@@ -28,7 +28,11 @@ JAVA_HOME=/path/to/jbrsdk_jcef/Contents/Home ./gradlew :desktop:run       # macO
 $env:JAVA_HOME = "C:\path\to\jbrsdk_jcef"; .\gradlew.bat :desktop:run      # Windows (PowerShell)
 ```
 
-`:desktop:createDistributable` builds the app with its runtime in `desktop/build/compose/binaries`.
+`:desktop:createDistributable` builds the app with its runtime in `desktop/build/compose/binaries`:
+a `Cadence` folder whose `Cadence.exe` runs as it is, with nothing to install. It can't be one
+file, since Java and Chromium come with it (about 580 MB unpacked). `:desktop:packageMsi` builds
+an installer of the same app, which installs it for the current user, without an administrator
+prompt, in `%LOCALAPPDATA%`, with Start menu and desktop shortcuts and an uninstaller.
 `:shared:desktopTest` and `:desktop:test` run the tests. The app reads `YOUTUBE_API_KEY` and
 `CADENCE_BUNDLE_IDENTIFIER` from `Config/Base.xcconfig` and the git-ignored `Config/Secrets.xcconfig`,
 as the Android app does; without a key, Discover and Home ask for one.
@@ -49,8 +53,8 @@ Google issues desktop clients a secret but doesn't treat it as confidential in i
 PKCE protects the sign-in. Connect opens Google in your browser, which then returns to a server
 the app runs on `127.0.0.1` for that one redirect. The tokens are kept in
 `%LOCALAPPDATA%\Cadence\Account`, encrypted for your Windows account with the Data Protection API.
-The **Windows** GitHub workflow builds it on Windows and uploads it as a zip: unzip it and run
-`Cadence.exe`.
+The **Windows** GitHub workflow builds it on Windows and uploads both: `Cadence-Windows`, a zip
+to unzip and run `Cadence.exe` from, and `Cadence-Windows-Installer`, the MSI.
 
 ## Keys in the Theatre spike
 
