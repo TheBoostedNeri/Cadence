@@ -174,6 +174,11 @@ class WindowsUpdater(
             fun quotedPath(file: File) = "('\"' + ${literal(file.absolutePath)} + '\"')"
             return listOf(
                 "Wait-Process -Id $pid -Timeout 60 -ErrorAction SilentlyContinue",
+                // Chromium's helpers run from the app's folder and can outlive Cadence for a few
+                // seconds; while they hold its files the installer fails (error 1306).
+                "\$folder = ${literal(app.absoluteFile.parentFile.absolutePath + File.separator)}",
+                "\$until = (Get-Date).AddSeconds(30)",
+                "while ((Get-Date) -lt \$until -and (Get-Process | Where-Object { \$_.Path -and \$_.Path.StartsWith(\$folder, [StringComparison]::OrdinalIgnoreCase) })) { Start-Sleep -Milliseconds 500 }",
                 "Start-Process ${literal(msiexec)} -Wait -ArgumentList @('/i', ${quotedPath(installer)}, '/passive', '/norestart', '/l*v', ${quotedPath(log)})",
                 "Start-Process ${literal(app.absolutePath)}",
             ).joinToString("\n")

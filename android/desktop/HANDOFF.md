@@ -123,8 +123,13 @@ for about 2 seconds when playback resumes, despite `controls: 0`.
      row (the shared `AppUpdates`, null on Android). An installed copy downloads the MSI (only
      from this repository's releases), checks size and hash, and a hidden PowerShell waits for
      Cadence to close, runs msiexec /passive and reopens it. A copy from the zip opens the
-     release page instead. Tested against a local server, and the restart script with stand-ins
-     for msiexec and Cadence; a real update from one installed version to the next hasn't run.
+     release page instead. A real update ran on this PC: an installed 0.5.0 updated itself to
+     0.5.1 from a local server and reopened, leaving one Cadence installed. The first try failed
+     (error 1306) because Chromium's helpers outlived Cadence and held its files, and the failed
+     install left the shortcuts behind after uninstalling; the script now also waits for every
+     process run from the app's folder. That fix is tested with stand-ins, not in another real
+     update. Run Cadence from the Start menu or a terminal when testing this: started from inside
+     the Claude desktop app its files land in that app's private storage and msiexec fails (1622).
 3. Port Theatre Mode itself, then a Mac-style main window (sidebar and player bar).
 
 ## The shared module so far

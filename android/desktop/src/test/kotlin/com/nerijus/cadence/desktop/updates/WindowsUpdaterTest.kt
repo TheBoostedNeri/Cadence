@@ -111,7 +111,12 @@ class WindowsUpdaterTest {
         val folder = File(directory, "it's a folder").apply { mkdirs() }
         val record = File(folder, "record.txt")
         val msiexec = File(folder, "fake msiexec.cmd").apply {
-            writeText("@echo off\r\necho installer %* >> \"${record.absolutePath}\"\r\n")
+            writeText(
+                "@echo off\r\n" +
+                    "tasklist /fi \"imagename eq cadence-check-helper.exe\" | find /i \"cadence-check-helper.exe\" >nul && " +
+                    "echo a helper was still running >> \"${record.absolutePath}\"\r\n" +
+                    "echo installer %* >> \"${record.absolutePath}\"\r\n",
+            )
         }
         val app = File(folder, "fake Cadence.cmd").apply {
             writeText("@echo off\r\necho reopened >> \"${record.absolutePath}\"\r\n")
@@ -120,6 +125,10 @@ class WindowsUpdaterTest {
         val log = File(folder, "install.log")
         // Cadence, still closing.
         val cadence = ProcessBuilder("powershell.exe", "-NoProfile", "-Command", "Start-Sleep -Seconds 3").start()
+        // One of Chromium's helpers, run from the app's folder, outliving Cadence by a few seconds.
+        val helperExe = File(folder, "cadence-check-helper.exe")
+        File(System.getenv("SystemRoot"), "System32\\PING.EXE").copyTo(helperExe, overwrite = true)
+        val helper = ProcessBuilder(helperExe.absolutePath, "-n", "6", "127.0.0.1").redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
 
         val script = WindowsUpdater.installerScript(cadence.pid(), msiexec.absolutePath, installer, log, app)
         val started = System.nanoTime()
@@ -130,7 +139,8 @@ class WindowsUpdaterTest {
         while (record.readLinesOrEmpty().none { it.contains("reopened") } && System.currentTimeMillis() < deadline) Thread.sleep(100)
 
         assertTrue(!cadence.isAlive, "Cadence should have closed first")
-        assertTrue((System.nanoTime() - started) / 1_000_000 >= 2_000, "It didn't wait for Cadence to close")
+        assertTrue(!helper.isAlive, "Chromium's helper should have closed first")
+        assertTrue((System.nanoTime() - started) / 1_000_000 >= 4_000, "It didn't wait for Cadence and its helpers to close")
         val lines = record.readLinesOrEmpty().map { it.trim() }
         assertEquals(
             listOf("installer /i \"${installer.absolutePath}\" /passive /norestart /l*v \"${log.absolutePath}\"", "reopened"),
