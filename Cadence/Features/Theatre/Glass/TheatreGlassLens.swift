@@ -85,6 +85,16 @@ struct TheatreMenuLensKey: PreferenceKey {
     }
 }
 
+/// The focus on a page that wears the menu's flat sheen rather than the glass lens, as
+/// Settings does.
+struct TheatreSheenLensKey: PreferenceKey {
+    static var defaultValue: TheatreLensTarget? { nil }
+
+    static func reduce(value: inout TheatreLensTarget?, nextValue: () -> TheatreLensTarget?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
 /// The focus in Now Playing's dock, a sheen over the dock's own glass.
 struct TheatreDockLensKey: PreferenceKey {
     static var defaultValue: TheatreLensTarget? { nil }
@@ -95,6 +105,11 @@ struct TheatreDockLensKey: PreferenceKey {
 }
 
 extension View {
+    /// Asks the page's sheen to rest on this view while it has the focus.
+    func theatreSheenLens(_ id: TheatreFocusID, shape: TheatreLensShape) -> some View {
+        modifier(TheatreFocusLens<TheatreSheenLensKey>(id: id, shape: shape))
+    }
+
     /// Asks the dock's lens to rest on this view while it has the focus.
     func theatreDockLens(_ id: TheatreFocusID, shape: TheatreLensShape) -> some View {
         modifier(TheatreFocusLens<TheatreDockLensKey>(id: id, shape: shape))

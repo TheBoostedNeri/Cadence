@@ -330,10 +330,10 @@ struct TheatreShelfRow: View {
                 .contentMargins(.horizontal, Theatre.edgeMargin, for: .scrollContent)
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
-                .onChange(of: focusedIndex) { _, index in
+                .onChange(of: focusedIndex) { previous, index in
                     guard let index, model.focusMovedByKeyboard else { return }
                     withAnimation(Theatre.focusSpring) {
-                        proxy.scrollTo(index, anchor: .center)
+                        proxy.theatreReveal(index, from: previous, count: shelf.items.count)
                     }
                 }
             }
@@ -551,7 +551,6 @@ struct TheatreControlButton: View {
             presses += 1
             if isEnabled { perform() }
         }
-        .help(Text(label))
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -599,6 +598,28 @@ private struct TheatreControlFace<Symbol: View>: View {
     }
 }
 
+/// Theatre Mode's own spinner: an arc of white turning, in place of the system's.
+struct TheatreSpinner: View {
+    var side: CGFloat = Theatre.spinnerSide
+
+    private var lineWidth: CGFloat { side * Theatre.spinnerLineFraction }
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate
+                .truncatingRemainder(dividingBy: Theatre.spinnerTurn) / Theatre.spinnerTurn
+            Circle()
+                .trim(from: 0, to: Theatre.spinnerArc)
+                .stroke(Palette.onPlayer, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(turn * 360))
+                .padding(lineWidth / 2)
+        }
+        .frame(width: side, height: side)
+        .accessibilityElement()
+        .accessibilityLabel("Loading")
+    }
+}
+
 /// Loading, empty and failed pages, large and centered.
 struct TheatreStatusView: View {
     enum Status {
@@ -613,9 +634,7 @@ struct TheatreStatusView: View {
         VStack(spacing: Spacing.large) {
             switch status {
             case .loading(let message):
-                ProgressView()
-                    .controlSize(.large)
-                    .tint(Palette.onPlayer)
+                TheatreSpinner()
                 Text(message)
                     .font(Typography.theatreHeroSubtitle)
             case .empty(let title, let systemImage, let message):

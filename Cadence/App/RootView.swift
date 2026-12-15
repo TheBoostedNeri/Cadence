@@ -75,9 +75,12 @@ struct MainTabView: View {
             AccountView()
         }
         #endif
-        // Theatre Mode leaves no Now Playing panel to present it.
-        .addToPlaylistSheet(isActive: !player.isNowPlayingPresented || router.isTheatreActive)
-        .errorAlert(Binding(get: { downloads.failure }, set: { downloads.failure = $0 }))
+        // Theatre Mode offers the playlists, and shows download problems, in its own pane.
+        .addToPlaylistSheet(isActive: !player.isNowPlayingPresented && !router.isTheatreActive)
+        .errorAlert(Binding(
+            get: { router.isTheatreActive ? nil : downloads.failure },
+            set: { downloads.failure = $0 }
+        ))
         .background(alignment: .bottomLeading) {
             // The YouTube player lives here whenever Now Playing isn't showing a music video:
             // songs show their artwork there instead, and Now Playing may be closed. Moving it

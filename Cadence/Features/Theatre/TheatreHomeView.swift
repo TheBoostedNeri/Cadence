@@ -337,7 +337,7 @@ struct TheatrePlaylistsView: View {
                 tint: Palette.theatreTileFill,
                 hints: [TheatreHint(key: "↩", label: "Create")]
             ) { _ in
-                model.isCreatingPlaylist = true
+                model.present(menus.newPlaylist())
             }, at: 0)
         }
         guard !items.isEmpty else { return [] }

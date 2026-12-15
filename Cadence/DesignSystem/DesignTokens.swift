@@ -380,6 +380,17 @@ enum Theatre {
 
     /// The More menu's pane.
     static let menuWidth: CGFloat = 420
+    /// Room around the menu's rows for its sheen to swell into.
+    static let menuFocusRoom: CGFloat = 16
+    /// Theatre Mode's spinner: its sizes, how thick its arc is for its size, how much of a
+    /// circle the arc is, and how long one turn takes.
+    static let spinnerSide: CGFloat = 36
+    static let smallSpinnerSide: CGFloat = 16
+    static let spinnerLineFraction: CGFloat = 0.1
+    static let spinnerArc: CGFloat = 0.72
+    static let spinnerTurn: TimeInterval = 0.9
+    /// The menu's rows scroll past this share of the window's height.
+    static let menuRowsHeightFraction: CGFloat = 0.5
     /// A focused row in a list or menu grows a little, as tiles do.
     static let focusedRowScale: CGFloat = 1.02
     static let equalizerSide: CGFloat = 26

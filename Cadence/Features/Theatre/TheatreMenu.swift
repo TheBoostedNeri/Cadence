@@ -3,13 +3,25 @@ import AppKit
 import SwiftUI
 
 /// Theatre Mode's More menu, opened with ⌥Return: a song's, a playlist's or Up Next's actions,
-/// as big rows the arrows move through. It also asks before anything is cleared or deleted.
+/// as big rows the arrows move through. The same pane does all of Theatre Mode's asking, where
+/// the usual window would show an alert or a sheet: it confirms before anything is cleared or
+/// deleted, reports problems, takes a playlist's name in a field of its own, and offers the
+/// playlists to add songs to.
 struct TheatreMenu {
     let title: String
     var subtitle: String?
     var artworkURL: URL?
     var symbol = "ellipsis"
+    /// A name to type, between the title and the rows.
+    var field: TheatreMenuField?
     let items: [TheatreMenuItem]
+}
+
+struct TheatreMenuField {
+    let placeholder: LocalizedStringKey
+    /// What's in it to begin with, such as a playlist's name to rename.
+    var text = ""
+    let maxLength: Int
 }
 
 struct TheatreMenuItem: Identifiable {
@@ -18,6 +30,8 @@ struct TheatreMenuItem: Identifiable {
     let systemImage: String
     var isDestructive = false
     var isEnabled = true
+    /// Only chosen with a name in the menu's field that fits.
+    var needsText = false
     let action: () -> Void
 }
 
@@ -147,11 +161,13 @@ final class TheatreMenuContext {
             },
         ]
         if hub.catalog.isConnected && hub.catalog.capabilities.contains(.editPlaylists) {
-            items.append(TheatreMenuItem(title: "Rename…", systemImage: "pencil") {
-                model.renamingPlaylist = playlist
+            items.append(TheatreMenuItem(title: "Rename…", systemImage: "pencil") { [weak self] in
+                guard let self else { return }
+                model.present(renaming(playlist))
             })
-            items.append(TheatreMenuItem(title: "Delete Playlist…", systemImage: "trash", isDestructive: true) {
-                model.deletingPlaylist = playlist
+            items.append(TheatreMenuItem(title: "Delete Playlist…", systemImage: "trash", isDestructive: true) { [weak self] in
+                guard let self else { return }
+                model.present(deleting(playlist))
             })
         }
         return TheatreMenu(
@@ -217,6 +233,203 @@ final class TheatreMenuContext {
         )
     }
 
+    // MARK: Playlist prompts
+
+    /// A new playlist's name, then Create, once for each visibility where the service has them.
+    /// With `tracks`, they're added to it once it's made.
+    func newPlaylist(adding tracks: [Track] = []) -> TheatreMenu {
+        let library = library
+        let model = model
+        let hasPrivacy = hub.catalog.capabilities.contains(.playlistPrivacy)
+        let privacies: [PlaylistPrivacy] = hasPrivacy ? PlaylistPrivacy.allCases : [.private]
+        let creates = privacies.map { privacy in
+            TheatreMenuItem(
+                title: hasPrivacy ? "Create \(privacy.title) Playlist" : "Create Playlist",
+                systemImage: hasPrivacy ? privacy.systemImage : "plus",
+                needsText: true
+            ) { [weak self] in
+                let title = model.trimmedMenuText
+                Task {
+                    do {
+                        let playlist = try await library.createPlaylist(title: title, privacy: privacy)
+                        if !tracks.isEmpty { await self?.add(tracks, to: playlist) }
+                    } catch {
+                        model.error = AppError(error)
+                    }
+                }
+            }
+        }
+        return TheatreMenu(
+            title: String(localized: "New Playlist"),
+            subtitle: String(localized: "Names can be up to \(YouTubeAPILimits.maxPlaylistTitleLength) characters."),
+            symbol: "music.note.list",
+            field: TheatreMenuField(placeholder: "Playlist name", maxLength: YouTubeAPILimits.maxPlaylistTitleLength),
+            items: creates + [TheatreMenuItem(title: "Cancel", systemImage: "xmark") {}]
+        )
+    }
+
+    private func renaming(_ playlist: Playlist) -> TheatreMenu {
+        let library = library
+        let model = model
+        return TheatreMenu(
+            title: String(localized: "Rename Playlist"),
+            subtitle: String(localized: "Names can be up to \(YouTubeAPILimits.maxPlaylistTitleLength) characters."),
+            artworkURL: playlist.artworkURL ?? playlist.largeArtworkURL,
+            symbol: "pencil",
+            field: TheatreMenuField(placeholder: "Playlist name", text: playlist.title, maxLength: YouTubeAPILimits.maxPlaylistTitleLength),
+            items: [
+                TheatreMenuItem(title: "Rename", systemImage: "pencil", needsText: true) {
+                    let title = model.trimmedMenuText
+                    guard title != playlist.title else { return }
+                    Task {
+                        do {
+                            try await library.rename(playlist, to: title)
+                        } catch {
+                            model.error = AppError(error)
+                        }
+                    }
+                },
+                TheatreMenuItem(title: "Cancel", systemImage: "xmark") {},
+            ]
+        )
+    }
+
+    private func deleting(_ playlist: Playlist) -> TheatreMenu {
+        let library = library
+        let router = router
+        let model = model
+        return confirm(
+            String(localized: "Delete \u{201C}\(playlist.title)\u{201D}?"),
+            message: String(localized: "This deletes the playlist from your \(hub.current.name) account and can't be undone. The songs themselves aren't affected."),
+            action: "Delete Playlist"
+        ) {
+            Task {
+                do {
+                    try await library.delete(playlist)
+                    // A deleted playlist's page has nothing left to show.
+                    if case .playlist = router.theatrePath.last { router.theatrePath.removeLast() }
+                } catch {
+                    model.error = AppError(error)
+                }
+            }
+        }
+    }
+
+    // MARK: Adding to playlists
+
+    /// Offers the user's playlists to add `tracks` to, loading them first; or says why it can't.
+    func offerPlaylists(for tracks: [Track]) {
+        let router = router
+        if let other = tracks.first(where: { $0.source != hub.current })?.source {
+            model.present(notice(
+                title: String(localized: "Different Service"),
+                message: String(localized: "These songs are from \(other.name). Switch to it in Settings to add them to a playlist there."),
+                symbol: "arrow.left.arrow.right"
+            ))
+            return
+        }
+        guard hub.catalog.isConfigured else {
+            model.error = .missingConfiguration(.googleClientID)
+            return
+        }
+        guard hub.catalog.isConnected else {
+            model.present(TheatreMenu(
+                title: String(localized: "Connect to Save Songs"),
+                subtitle: hub.catalog.connectPrompt,
+                symbol: "text.badge.plus",
+                items: [
+                    TheatreMenuItem(title: "Open Settings", systemImage: "gearshape") { router.showTheatreSettings() },
+                    TheatreMenuItem(title: "Cancel", systemImage: "xmark") {},
+                ]
+            ))
+            return
+        }
+        Task {
+            if library.playlists.value == nil { await library.loadPlaylists() }
+            switch library.playlists {
+            case .loaded(let playlists):
+                model.present(playlistChoices(playlists, for: tracks))
+            case .failed(let error):
+                model.error = error
+            case .idle, .loading:
+                break
+            }
+        }
+    }
+
+    private func playlistChoices(_ playlists: [Playlist], for tracks: [Track]) -> TheatreMenu {
+        var items: [TheatreMenuItem] = []
+        if hub.catalog.capabilities.contains(.createPlaylists) {
+            items.append(TheatreMenuItem(title: "New Playlist…", systemImage: "plus") { [weak self] in
+                guard let self else { return }
+                model.present(newPlaylist(adding: tracks))
+            })
+        }
+        items += playlists.map { playlist in
+            TheatreMenuItem(title: LocalizedStringKey(playlist.title), systemImage: "music.note.list") { [weak self] in
+                Task { await self?.add(tracks, to: playlist) }
+            }
+        }
+        let track = tracks.count == 1 ? tracks.first : nil
+        return TheatreMenu(
+            title: String(localized: "Add to Playlist"),
+            subtitle: track.map { "\($0.title) · \($0.artist)" } ?? String(localized: "\(tracks.count) songs"),
+            artworkURL: tracks.first.flatMap { $0.artworkURL ?? $0.largeArtworkURL },
+            symbol: "text.badge.plus",
+            items: items
+        )
+    }
+
+    /// Adds the songs in order, then says so. One YouTube has no video for is skipped and
+    /// counted; any other failure stops, leaving the songs before it added.
+    private func add(_ tracks: [Track], to playlist: Playlist) async {
+        var missing = 0
+        for track in tracks {
+            do {
+                try await library.add(track, to: playlist)
+            } catch AppError.playback(.noYouTubeMatch) {
+                missing += 1
+            } catch {
+                model.error = AppError(error)
+                return
+            }
+        }
+        let router = router
+        let message: String? = switch missing {
+        case 0: nil
+        case 1: String(localized: "One song has no video on YouTube, so it was left out. The rest were added.")
+        default: String(localized: "\(missing) songs have no video on YouTube, so they were left out. The rest were added.")
+        }
+        model.present(TheatreMenu(
+            title: String(localized: "Added to \(playlist.title)"),
+            subtitle: message,
+            artworkURL: playlist.artworkURL ?? playlist.largeArtworkURL,
+            symbol: "checkmark.circle",
+            items: [
+                TheatreMenuItem(title: "Done", systemImage: "checkmark") {},
+                TheatreMenuItem(title: "Go to Playlist", systemImage: "music.note.list") {
+                    router.showTheatrePage(.playlist(playlist))
+                },
+            ]
+        ))
+    }
+
+    // MARK: Notices
+
+    /// A problem, or something to know, with OK to close it.
+    func notice(title: String, message: String?, symbol: String) -> TheatreMenu {
+        TheatreMenu(
+            title: title,
+            subtitle: message,
+            symbol: symbol,
+            items: [TheatreMenuItem(title: "OK", systemImage: "checkmark") {}]
+        )
+    }
+
+    func notice(_ error: AppError) -> TheatreMenu {
+        notice(title: error.title, message: error.message, symbol: error.systemImage)
+    }
+
     // MARK: Confirmations
 
     /// Asks before something can't be undone, as the usual window's confirmation does.
@@ -238,17 +451,18 @@ final class TheatreMenuContext {
 /// screen behind it.
 struct TheatreMenuOverlay: View {
     let menu: TheatreMenu
+    /// The most height the pane's rows take before they scroll.
+    let maxRowsHeight: CGFloat
+    var keyFocus: FocusState<TheatreKeyFocus?>.Binding
     @Environment(TheatreModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.large) {
             header
-            VStack(spacing: Spacing.xSmall) {
-                ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
-                    row(item, index: index)
-                }
+            if let field = menu.field {
+                fieldView(field)
             }
-            .theatreLensHost(TheatreMenuLensKey.self, material: .sheen)
+            rows
             HStack(spacing: Spacing.large) {
                 TheatreKeyHint(key: "↩", label: "Choose")
                 TheatreKeyHint(key: "esc", label: "Close")
@@ -284,6 +498,66 @@ struct TheatreMenuOverlay: View {
         }
     }
 
+    /// The rows, scrolling once there are more than fit, with the chosen one kept in view.
+    private var rows: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                VStack(spacing: Spacing.xSmall) {
+                    ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
+                        row(item, index: index)
+                            .id(index)
+                    }
+                }
+                .theatreLensHost(TheatreMenuLensKey.self, material: .sheen)
+                // Room for the sheen to swell and stretch past a row without the scroll view
+                // cutting its edges off; the room is taken back outside, so the rows keep
+                // their place in the pane.
+                .padding(Theatre.menuFocusRoom)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .frame(maxHeight: maxRowsHeight)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(-Theatre.menuFocusRoom)
+            .onChange(of: model.menuIndex) { previous, index in
+                withAnimation(Theatre.focusSpring) {
+                    proxy.theatreReveal(index, from: previous, count: menu.items.count)
+                }
+            }
+        }
+    }
+
+    /// A name to type: Return chooses the row picked, ↑ and ↓ move through the rows, and Esc
+    /// closes the pane.
+    private func fieldView(_ field: TheatreMenuField) -> some View {
+        @Bindable var model = model
+        let isTooLong = model.trimmedMenuText.count > field.maxLength
+        return TextField(field.placeholder, text: $model.menuText)
+            .textFieldStyle(.plain)
+            .font(Typography.theatreTileTitle)
+            .focused(keyFocus, equals: .menuField)
+            .onSubmit { model.chooseMenuItem() }
+            .onKeyPress(.downArrow) {
+                model.moveInMenu(.down)
+                return .handled
+            }
+            .onKeyPress(.upArrow) {
+                model.moveInMenu(.up)
+                return .handled
+            }
+            .onKeyPress(.escape) {
+                model.dismissMenu()
+                return .handled
+            }
+            .padding(.horizontal, Spacing.large)
+            .padding(.vertical, Spacing.medium)
+            .background(.white.opacity(Opacity.tint), in: .capsule)
+            .overlay {
+                Capsule().strokeBorder(isTooLong ? Palette.destructive : .white.opacity(Opacity.inactive), lineWidth: 1)
+            }
+            .onAppear { keyFocus.wrappedValue = .menuField }
+    }
+
     private func row(_ item: TheatreMenuItem, index: Int) -> some View {
         let isFocused = model.menuIndex == index
         return Label(item.title, systemImage: item.systemImage)
@@ -294,7 +568,7 @@ struct TheatreMenuOverlay: View {
             .padding(.vertical, Spacing.medium)
             .theatreMenuLens(index: index, isFocused: isFocused)
             .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)
-            .opacity(item.isEnabled ? Opacity.opaque : Opacity.inactive)
+            .opacity(model.canChooseMenuItem(at: index) ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isFocused)
             .contentShape(.rect)
             .onContinuousHover { phase in

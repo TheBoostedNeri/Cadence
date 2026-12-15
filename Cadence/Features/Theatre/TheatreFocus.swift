@@ -8,6 +8,8 @@ enum TheatreFocusID: Hashable {
     case screen(TheatreScreen)
     /// The top bar's Settings.
     case settings
+    /// The top bar's Back, or Exit on Home, as Esc does.
+    case back
     /// An item in one of a page's rows: a tile on a shelf, a song in a list.
     case item(row: String, index: Int)
     /// A named button, like a page's Play or Shuffle, or the search field.
@@ -64,6 +66,17 @@ struct TheatreFocusRow: Equatable {
     /// Where ↑ and ↓ land coming from a row of a single item, such as the progress bar, which
     /// has no column to keep; nil for the row's first item.
     var entry: TheatreFocusID?
+}
+
+extension ScrollViewProxy {
+    /// Scrolls just far enough to show the focus, item `index` of `count`, and the item past it
+    /// on the way it moved from `previous`. The list holds still while the lens glides and
+    /// bounces from item to item across what's in view, and moves on only at its edges.
+    func theatreReveal(_ index: Int, from previous: Int?, count: Int) {
+        guard count > 0 else { return }
+        let step = previous.map { index < $0 ? -1 : 1 } ?? 0
+        scrollTo(min(max(index + step, 0), count - 1), anchor: nil)
+    }
 }
 
 enum TheatreMove {
@@ -128,18 +141,17 @@ final class TheatreModel {
     /// The artwork drifting behind the pages, following the focus once it rests.
     var ambientURL: URL?
 
-    /// The More menu, or a confirmation, over everything.
+    /// The More menu, or a confirmation, prompt or notice, over everything.
     private(set) var menu: TheatreMenu?
     var menuIndex = 0
+    /// What's typed in the menu's field.
+    var menuText = ""
     /// Where the focus lens was as the menu opened, which the menu grows out of.
     private(set) var menuOrigin: CGRect?
     /// Where the focus lens is drawn now, in Theatre Mode's space. Kept up by the lens itself.
     @ObservationIgnored var lensFrame: CGRect?
 
-    /// Sheets and prompts Theatre Mode shares with the usual window.
-    var isCreatingPlaylist = false
-    var renamingPlaylist: Playlist?
-    var deletingPlaylist: Playlist?
+    /// A problem to show, in the menu's pane.
     var error: AppError?
 
     private(set) var activeKey = TheatrePageKey.section(.home)
@@ -246,7 +258,7 @@ final class TheatreModel {
     }
 
     private func moveInTopBar(from focus: TheatreFocusID, _ direction: TheatreMove) {
-        let items = TheatreScreen.allCases.map(TheatreFocusID.screen) + [.settings]
+        let items = TheatreScreen.allCases.map(TheatreFocusID.screen) + [.settings, .back]
         let index = items.firstIndex(of: focus) ?? 0
         switch direction {
         case .left where index > 0: setFocus(items[index - 1])
@@ -259,6 +271,17 @@ final class TheatreModel {
             }
         default: break
         }
+    }
+
+    /// The first item of the row past `focus` on the way the focus moved up or down from
+    /// `previous`, for a list to scroll just far enough to show what's coming; `focus` itself
+    /// when it moved along its row, or has nothing beyond it.
+    func lookahead(for focus: TheatreFocusID, from previous: TheatreFocusID?) -> TheatreFocusID {
+        guard let (rowIndex, _) = position(of: focus),
+              let previous, let (previousRow, _) = position(of: previous), previousRow != rowIndex else { return focus }
+        let next = rowIndex + (previousRow < rowIndex ? 1 : -1)
+        guard rows.indices.contains(next), let item = rows[next].items.first else { return focus }
+        return item
     }
 
     private func nearest(_ index: Int, in row: TheatreFocusRow, from origin: TheatreFocusRow) -> TheatreFocusID {
@@ -275,7 +298,7 @@ final class TheatreModel {
 
     private func isTopBar(_ focus: TheatreFocusID) -> Bool {
         switch focus {
-        case .screen, .settings: true
+        case .screen, .settings, .back: true
         default: false
         }
     }
@@ -311,7 +334,20 @@ final class TheatreModel {
         // A confirmation opening from a menu grows where the menu was.
         if self.menu == nil { menuOrigin = lensFrame }
         self.menu = menu
+        menuText = menu.field?.text ?? ""
         menuIndex = menu.items.firstIndex { $0.isEnabled } ?? 0
+    }
+
+    var trimmedMenuText: String { menuText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Whether the menu's item at `index` can be chosen: it's enabled, and one that takes the
+    /// field's name has a name there that fits.
+    func canChooseMenuItem(at index: Int) -> Bool {
+        guard let menu, menu.items.indices.contains(index) else { return false }
+        let item = menu.items[index]
+        guard item.isEnabled else { return false }
+        guard item.needsText, let field = menu.field else { return true }
+        return !trimmedMenuText.isEmpty && trimmedMenuText.count <= field.maxLength
     }
 
     func dismissMenu() {
@@ -332,7 +368,7 @@ final class TheatreModel {
     func chooseMenuItem(at index: Int? = nil) {
         guard let menu else { return }
         let index = index ?? menuIndex
-        guard menu.items.indices.contains(index), menu.items[index].isEnabled else { return }
+        guard canChooseMenuItem(at: index) else { return }
         let action = menu.items[index].action
         self.menu = nil
         action()
@@ -430,29 +466,52 @@ private struct TheatreFocusable: ViewModifier {
                     perform(activation.kind)
                 }
             }
-            .modifier(TheatreContextMenu(source: menu))
+            .overlay {
+                // A secondary click opens the same pane as ⌥Return, not the system's menu.
+                if menu != nil {
+                    TheatreSecondaryClick { model.activate(id, .more) }
+                }
+            }
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.activate(id) }
     }
 }
 
-/// A secondary click shows the same actions as ⌥Return, as an ordinary menu.
-private struct TheatreContextMenu: ViewModifier {
-    let source: TheatreMenuSource?
-    @Environment(TheatreMenuContext.self) private var menus
+/// Catches a secondary click (a right click, or a Control-click) and nothing else: every
+/// other click, and the pointer's moves, pass through to the view beneath.
+private struct TheatreSecondaryClick: NSViewRepresentable {
+    let action: () -> Void
 
-    func body(content: Content) -> some View {
-        if let source {
-            content.contextMenu {
-                ForEach(menus.menu(for: source).items) { item in
-                    Button(item.title, systemImage: item.systemImage, role: item.isDestructive ? .destructive : nil) {
-                        item.action()
-                    }
-                    .disabled(!item.isEnabled)
-                }
+    func makeNSView(context: Context) -> SecondaryClickView {
+        SecondaryClickView()
+    }
+
+    func updateNSView(_ view: SecondaryClickView, context: Context) {
+        view.action = action
+    }
+
+    final class SecondaryClickView: NSView {
+        var action: () -> Void = {}
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard let event = NSApp.currentEvent, Self.isSecondary(event) else { return nil }
+            return super.hitTest(point)
+        }
+
+        override func rightMouseDown(with event: NSEvent) {
+            action()
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            if Self.isSecondary(event) { action() }
+        }
+
+        private static func isSecondary(_ event: NSEvent) -> Bool {
+            switch event.type {
+            case .rightMouseDown, .rightMouseUp: true
+            case .leftMouseDown, .leftMouseUp: event.modifierFlags.contains(.control)
+            default: false
             }
-        } else {
-            content
         }
     }
 }

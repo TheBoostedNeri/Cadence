@@ -413,10 +413,11 @@ struct TheatreListPage<Accessory: View>: View {
                 }
                 .scrollIndicators(.hidden)
                 .theatreTopBarRoom()
-                .onChange(of: model.focus) { _, focus in
+                .onChange(of: model.focus) { previous, focus in
                     guard model.focusMovedByKeyboard, case .item(songRowID, let index) = focus else { return }
+                    let from: Int? = if case .item(songRowID, let index) = previous { index } else { nil }
                     withAnimation(Theatre.focusSpring) {
-                        proxy.scrollTo(index, anchor: .center)
+                        proxy.theatreReveal(index, from: from, count: songs.count)
                     }
                 }
             }

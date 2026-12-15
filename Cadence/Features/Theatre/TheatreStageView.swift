@@ -43,6 +43,10 @@ struct TheatreStageView: View {
         let queue = upNextItems.indices.map { TheatreFocusID.item(row: Self.upNextRow, index: $0) }
         let firstQueued = model.stagePanel == .upNext ? (upNextButtons.first.map { .action($0.id) } ?? queue.first) : nil
         var rows: [TheatreFocusRow] = []
+        if case .failed(let error) = player.status {
+            // The failed song's buttons, over its artwork, first.
+            rows.append(TheatreFocusRow(id: "stage.failure", items: failureButtons(error, for: track).map { .action($0.id) }))
+        }
         if model.stagePanel == .upNext {
             let back = TheatreFocusID.control(.upNext)
             if !upNextButtons.isEmpty {
@@ -126,6 +130,10 @@ struct TheatreStageView: View {
                 case .lyrics:
                     LyricsPanel(track: track)
                         .environment(\.colorScheme, .dark)
+                        // Theatre Mode's own loading, empty and failed moments, and no system
+                        // menus on the lines.
+                        .environment(\.lyricsStateView) { AnyView(TheatreLyricsState(state: $0)) }
+                        .environment(\.showsLyricLineMenus, false)
                         .edgeFade(length: Theatre.lyricsFadeLength)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .transition(panelTransition)
@@ -206,19 +214,14 @@ struct TheatreStageView: View {
                 ZStack {
                     if track.showsVideo { artwork }
                     if player.status == .loading {
-                        ProgressView()
-                            .controlSize(.large)
-                            .tint(Palette.onPlayer)
+                        TheatreSpinner()
                             .padding(Spacing.large)
                             .glassEffect(.regular, in: .circle)
-                            .accessibilityLabel("Loading")
                     }
                 }
                 .transition(.opacity)
             case .buffering:
-                ProgressView()
-                    .controlSize(.large)
-                    .tint(Palette.onPlayer)
+                TheatreSpinner()
                     .accessibilityLabel("Buffering")
             case .failed(let error):
                 ZStack {
@@ -241,24 +244,34 @@ struct TheatreStageView: View {
                 .font(Typography.footnote)
                 .multilineTextAlignment(.center)
                 .opacity(Opacity.secondaryOnMedia)
-            HStack(spacing: Spacing.small) {
-                if error.isRetryable {
-                    Button("Try Again") { player.resume() }
-                        .buttonStyle(.glassProminent)
-                }
-                if player.hasNext {
-                    Button("Skip") { player.next() }
-                        .buttonStyle(.glass)
-                }
-                Button("Open in \(track.source.appName)") {
-                    player.pause()
-                    openURL(track.externalURL)
-                }
-                .buttonStyle(.glass)
-            }
+            TheatreButtonRow(buttons: failureButtons(error, for: track))
         }
         .foregroundStyle(Palette.onPlayer)
         .padding(Spacing.large)
+    }
+
+    /// What to do about a song that won't play: try again, skip it, or open it elsewhere.
+    private func failureButtons(_ error: AppError, for track: Track) -> [TheatreButton] {
+        var buttons: [TheatreButton] = []
+        if error.isRetryable {
+            buttons.append(TheatreButton(id: "stage.retry", title: "Try Again", systemImage: "arrow.clockwise", isProminent: true) { _ in
+                player.resume()
+            })
+        }
+        if player.hasNext {
+            buttons.append(TheatreButton(id: "stage.skip", title: "Skip", systemImage: "forward.fill") { _ in
+                player.next()
+            })
+        }
+        buttons.append(TheatreButton(
+            id: "stage.open",
+            title: LocalizedStringKey(String(localized: "Open in \(track.source.appName)")),
+            systemImage: "arrow.up.right.square"
+        ) { _ in
+            player.pause()
+            openURL(track.externalURL)
+        })
+        return buttons
     }
 
     // MARK: The song
@@ -523,10 +536,11 @@ struct TheatreStageView: View {
                     }
                     .scrollIndicators(.hidden)
                     .edgeFade(length: Theatre.lyricsFadeLength)
-                    .onChange(of: model.focus) { _, focus in
+                    .onChange(of: model.focus) { previous, focus in
                         guard model.focusMovedByKeyboard, case .item(Self.upNextRow, let index) = focus else { return }
+                        let from: Int? = if case .item(Self.upNextRow, let index) = previous { index } else { nil }
                         withAnimation(Theatre.focusSpring) {
-                            proxy.scrollTo(index, anchor: .center)
+                            proxy.theatreReveal(index, from: from, count: items.count)
                         }
                     }
                 }
@@ -570,6 +584,31 @@ struct TheatreStageView: View {
             TheatreKeyHint(key: "esc", label: "Pick something from Home")
         }
         .foregroundStyle(Palette.onPlayer)
+    }
+}
+
+/// The Lyrics panel's moments without lyrics, as Theatre Mode's status and buttons.
+private struct TheatreLyricsState: View {
+    let state: LyricsPanelState
+
+    var body: some View {
+        switch state {
+        case .loading:
+            TheatreStatusView(status: .loading("Finding lyrics…"))
+        case .failed(let error, let retry):
+            VStack(spacing: Spacing.large) {
+                TheatreStatusView(status: .failed(error))
+                if let retry {
+                    TheatreButtonRow(buttons: [
+                        TheatreButton(id: "lyrics.retry", title: "Try Again", systemImage: "arrow.clockwise", isProminent: true) { _ in
+                            retry()
+                        },
+                    ])
+                }
+            }
+        case .unavailable(let title, let systemImage, let message):
+            TheatreStatusView(status: .empty(title: title, systemImage: systemImage, message: message))
+        }
     }
 }
 

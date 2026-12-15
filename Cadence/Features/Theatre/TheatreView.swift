@@ -38,6 +38,8 @@ struct TheatreView: View {
 enum TheatreKeyFocus: Hashable {
     case root
     case searchField
+    /// The menu pane's field, for a playlist's name.
+    case menuField
 }
 
 private struct TheatreRoot: View {
@@ -47,6 +49,7 @@ private struct TheatreRoot: View {
     @Environment(PlayerController.self) private var player
     @Environment(TheatreMenuContext.self) private var menus
     @Environment(HomeFeed.self) private var feed
+    @Environment(DownloadStore.self) private var downloads
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
     @FocusState private var keyFocus: TheatreKeyFocus?
@@ -65,11 +68,6 @@ private struct TheatreRoot: View {
 
     /// The stage puts its controls, the top bar and the pointer away while music plays untouched.
     private var isQuiet: Bool { model.isIdle && screen == .stage && player.isPlaying && model.menu == nil }
-
-    private var isSheetShowing: Bool {
-        model.isCreatingPlaylist || model.renamingPlaylist != nil || model.deletingPlaylist != nil
-            || router.pendingPlaylistAddition != nil || model.error != nil
-    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -108,7 +106,7 @@ private struct TheatreRoot: View {
                         .zIndex(2)
                 }
                 if let menu = model.menu {
-                    TheatreMenuOverlay(menu: menu)
+                    TheatreMenuOverlay(menu: menu, maxRowsHeight: size.height * Theatre.menuRowsHeightFraction, keyFocus: $keyFocus)
                         .frame(width: size.width, height: size.height)
                         .transition(menuTransition(in: size))
                         .zIndex(3)
@@ -171,6 +169,7 @@ private struct TheatreRoot: View {
             switch activation?.target {
             case .screen(let target): show(target)
             case .settings: router.showTheatreSettings()
+            case .back: router.theatreGoBack()
             default: break
             }
         }
@@ -198,37 +197,43 @@ private struct TheatreRoot: View {
             }
         }
         .onChange(of: model.menu != nil) { _, isShowing in
-            if isShowing { keyFocus = .root }
+            if isShowing { keyFocus = model.menu?.field != nil ? .menuField : .root }
         }
         .onChange(of: keyFocus) { _, focus in
             switch focus {
             case nil:
                 // Clicking a tile or a control mustn't leave the arrows with nothing to move.
-                if !isSheetShowing { keyFocus = .root }
+                keyFocus = .root
             case .searchField:
                 if model.focus != .action(TheatreActionID.searchField) {
                     model.setFocus(.action(TheatreActionID.searchField), byKeyboard: false)
                 }
-            case .root:
+            case .root, .menuField:
                 break
             }
         }
-        .onChange(of: isSheetShowing) { _, isShowing in
-            if !isShowing, keyFocus == nil { keyFocus = .root }
+        // Theatre Mode does its own asking, in the menu's pane: problems, and the playlists to
+        // add songs to, never the system's alerts and sheets.
+        .onChange(of: model.error, initial: true) { _, error in
+            guard let error else { return }
+            model.error = nil
+            model.present(menus.notice(error))
+        }
+        .onChange(of: downloads.failure, initial: true) { _, failure in
+            guard let failure else { return }
+            downloads.failure = nil
+            model.error = failure
+        }
+        .onChange(of: router.pendingPlaylistAddition?.id, initial: true) { _, _ in
+            guard let addition = router.pendingPlaylistAddition else { return }
+            router.pendingPlaylistAddition = nil
+            menus.offerPlaylists(for: addition.tracks)
         }
         .task(id: model.activity) {
             try? await Task.sleep(for: Theatre.idleDelay)
             guard !Task.isCancelled else { return }
             model.becameIdle()
         }
-        .sheet(isPresented: $model.isCreatingPlaylist) {
-            CreatePlaylistSheet()
-        }
-        .playlistEditor(renaming: $model.renamingPlaylist, deleting: $model.deletingPlaylist) {
-            // A deleted playlist's page has nothing left to show.
-            if case .playlist = router.theatrePath.last { router.theatrePath.removeLast() }
-        }
-        .errorAlert($model.error)
         .onAppear {
             menus.openURL = openURL
             keyFocus = .root
@@ -442,7 +447,7 @@ private struct TheatreTopBar: View {
         }
     }
 
-    /// The song playing, the time, Settings and Esc. In a narrow window the song's title
+    /// The song playing, the time, Settings and Back. In a narrow window the song's title
     /// shortens to fit beside the sections; everything else keeps its size.
     private var trailingItems: some View {
         GlassEffectContainer(spacing: Theatre.Glass.mergeSpacing) {
@@ -467,7 +472,7 @@ private struct TheatreTopBar: View {
             .fixedSize()
             settingsButton
                 .fixedSize()
-            TheatreKeyHint(key: "esc", label: screen == .home && router.theatrePath.isEmpty ? "Exit" : "Back")
+            backButton
                 .fixedSize()
         }
     }
@@ -509,7 +514,6 @@ private struct TheatreTopBar: View {
             }
         }
         .onTapGesture { model.activate(.screen(screen)) }
-        .help(Text(screen.theatreTitle))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(screen.theatreTitle))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -545,9 +549,40 @@ private struct TheatreTopBar: View {
                 }
             }
             .onTapGesture { model.activate(.settings) }
-            .help("Settings")
             .accessibilityLabel("Settings")
             .accessibilityAddTraits(.isButton)
+    }
+
+    /// Back a step, as Esc does, on a capsule of glass with Esc's keycap beside the word; on
+    /// Home with nowhere left to go back to, it leaves Theatre Mode.
+    private var backButton: some View {
+        let isExit = screen == .home && router.theatrePath.isEmpty
+        let isFocused = model.focus == .back
+        return HStack(spacing: Spacing.small) {
+            Image(systemName: isExit ? "xmark" : "chevron.backward")
+                .font(Typography.theatreKeycap.weight(.bold))
+                .contentTransition(.symbolEffect(.replace))
+            TheatreKeyHint(key: "esc", label: isExit ? "Exit" : "Back")
+        }
+        .foregroundStyle(Palette.onPlayer)
+        .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+        .padding(.leading, Spacing.medium)
+        .padding(.trailing, Spacing.small)
+        .padding(.vertical, Spacing.small)
+        .glassEffect(.regular, in: .capsule)
+        .theatreTopBarLens(.back, shape: .pill)
+        .animation(Theatre.focusSpring, value: isFocused)
+        .animation(Motion.standard, value: isExit)
+        .contentShape(.capsule)
+        .onContinuousHover { phase in
+            if case .active = phase, model.isPointing, model.menu == nil {
+                model.setFocus(.back, byKeyboard: false)
+            }
+        }
+        .onTapGesture { model.activate(.back) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isExit ? "Exit Theatre Mode" : "Back")
+        .accessibilityAddTraits(.isButton)
     }
 
     private func nowPlayingChip(_ track: Track) -> some View {

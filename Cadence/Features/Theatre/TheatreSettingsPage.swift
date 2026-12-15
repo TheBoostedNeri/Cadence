@@ -74,16 +74,29 @@ struct TheatreSettingsPage: View {
                         groupView(group)
                     }
                 }
+                // The focus is the More menu's flat sheen, flowing and bouncing from row to row.
+                .theatreLensHost(
+                    TheatreSheenLensKey.self,
+                    material: .sheen,
+                    pressSerial: model.activation?.serial ?? 0,
+                    fadesUnderTopBar: true
+                )
                 .padding(.leading, Theatre.rowFocusRoom)
                 .padding(.trailing, Theatre.edgeMargin)
                 .padding(.vertical, Spacing.large)
             }
             .scrollIndicators(.hidden)
             .theatreTopBarRoom()
-            .onChange(of: model.focus) { _, focus in
-                guard model.focusMovedByKeyboard, case .item(let row, _) = focus, row.hasPrefix(Self.rowPrefix) else { return }
+            .onChange(of: model.focus) { previous, focus in
+                guard model.focusMovedByKeyboard, case .item(let row, let index) = focus, row.hasPrefix(Self.rowPrefix) else { return }
+                // Just far enough to show the row and the next one on the way, so the lens
+                // glides and bounces between rows rather than the page sliding under it.
+                var target = row
+                if case .item(let ahead, _) = model.lookahead(for: .item(row: row, index: index), from: previous), ahead.hasPrefix(Self.rowPrefix) {
+                    target = ahead
+                }
                 withAnimation(Theatre.focusSpring) {
-                    proxy.scrollTo(row, anchor: .center)
+                    proxy.scrollTo(target, anchor: nil)
                 }
             }
         }
@@ -436,7 +449,7 @@ private struct TheatreSettingRow: View {
         .foregroundStyle(Palette.onPlayer)
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.medium)
-        .modifier(TheatreLensReporter<TheatrePageLensKey>(id: focusID, shape: .row, isFocused: isFocused))
+        .modifier(TheatreLensReporter<TheatreSheenLensKey>(id: focusID, shape: .row, isFocused: isFocused))
         .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)
         .opacity(row.isEnabled ? Opacity.opaque : Opacity.unavailable)
         .animation(Theatre.focusSpring, value: isFocused)
@@ -487,9 +500,7 @@ private struct TheatreSettingRow: View {
                 .font(Typography.theatreSmallControl)
                 .opacity(Opacity.secondaryOnMedia)
         case .progress:
-            ProgressView()
-                .controlSize(.small)
-                .tint(Palette.onPlayer)
+            TheatreSpinner(side: Theatre.smallSpinnerSide)
         case .button, .plain, .swatches:
             EmptyView()
         }
@@ -563,7 +574,7 @@ private struct TheatreSwatch: View {
                     .strokeBorder(Palette.theatreAccent, lineWidth: Theatre.focusRingWidth)
                     .opacity(isSelected ? Opacity.opaque : Opacity.hidden)
             }
-            .theatreLens(focusID, shape: .control)
+            .theatreSheenLens(focusID, shape: .control)
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .animation(Theatre.focusSpring, value: isFocused)
             .theatreFocusable(focusID, lens: nil) { _ in choose() }
