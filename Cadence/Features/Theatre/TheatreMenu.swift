@@ -534,7 +534,7 @@ struct TheatreMenuOverlay: View {
                     ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
                         row(item, index: index)
                             .theatreScrollEdgeBlur()
-                            .theatreTrail(isAnchor: model.menuIndex == index)
+                            .theatreTrail(anchor: .fixed(model.menuIndex == index))
                             .onGeometryChange(for: CGRect.self) { geometry in
                                 var frame = geometry.frame(in: .scrollView)
                                 // How tall the open part is, carried in the frame's x.
@@ -620,9 +620,9 @@ struct TheatreMenuOverlay: View {
             .opacity(model.canChooseMenuItem(at: index) ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isFocused)
             .contentShape(.rect)
-            .onContinuousHover { phase in
+            .onHover { isInside in
                 // Rows behind the header or hints don't take the pointer's pick.
-                if case .active = phase, item.isEnabled, isClear(index) { model.menuIndex = index }
+                if isInside, item.isEnabled, isClear(index), !model.isScrolling { model.menuIndex = index }
             }
             .onTapGesture {
                 // A row behind the header or hints is brought out first.

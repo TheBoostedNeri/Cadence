@@ -190,7 +190,8 @@ private struct TheatreRoot: View {
         .onChange(of: isQuiet) { _, isQuiet in
             if isQuiet { NSCursor.setHiddenUntilMouseMoves(true) }
         }
-        .onChange(of: model.focus) { _, focus in
+        // Handed the model, as this view sits outside where it's put in the environment.
+        .theatreOnFocusChange(of: model) { _, focus in
             // Search's field takes the typing while the focus rests on it.
             if focus == .action(TheatreActionID.searchField) {
                 keyFocus = .searchField
@@ -510,14 +511,8 @@ private struct TheatreTopBar: View {
         .animation(Theatre.focusSpring, value: isFocused)
         .animation(Theatre.focusSpring, value: isSelected)
         .contentShape(.capsule)
-        .onContinuousHover { phase in
-            switch phase {
-            case .active:
-                model.pointerEntered(.screen(screen))
-                if model.isPointing, model.menu == nil { model.setFocus(.screen(screen), byKeyboard: false) }
-            case .ended:
-                model.pointerExited(.screen(screen))
-            }
+        .onHover { isInside in
+            if isInside { model.pointerEntered(.screen(screen)) } else { model.pointerExited(.screen(screen)) }
         }
         .onTapGesture { model.activate(.screen(screen)) }
         .accessibilityElement(children: .ignore)
@@ -575,14 +570,8 @@ private struct TheatreTopBar: View {
         .animation(Theatre.focusSpring, value: isFocused)
         .animation(Theatre.focusSpring, value: isSelected)
         .contentShape(.capsule)
-        .onContinuousHover { phase in
-            switch phase {
-            case .active:
-                model.pointerEntered(id)
-                if model.isPointing, model.menu == nil { model.setFocus(id, byKeyboard: false) }
-            case .ended:
-                model.pointerExited(id)
-            }
+        .onHover { isInside in
+            if isInside { model.pointerEntered(id) } else { model.pointerExited(id) }
         }
         .onTapGesture { model.activate(id) }
         .accessibilityElement(children: .ignore)

@@ -88,7 +88,7 @@ struct TheatreSettingsPage: View {
             .scrollIndicators(.hidden)
             .theatreScrollTrailSource(.vertical)
             .theatreTopBarRoom()
-            .onChange(of: model.focus) { previous, focus in
+            .theatreOnFocusChange { previous, focus in
                 guard model.focusMovedByKeyboard, case .item(let row, let index) = focus, row.hasPrefix(Self.rowPrefix) else { return }
                 // Just far enough to show the row and the next one on the way, so the lens
                 // glides and bounces between rows rather than the page sliding under it.
@@ -115,7 +115,7 @@ struct TheatreSettingsPage: View {
                 .theatreTrail()
             ForEach(group.rows) { row in
                 rowView(row)
-                    .theatreTrail(isAnchor: isFocused(rowID(row)))
+                    .theatreTrail(anchor: .row(rowID(row)))
                     .id(rowID(row))
             }
             if let footer = group.footer {
@@ -165,10 +165,6 @@ struct TheatreSettingsPage: View {
     private static let rowPrefix = "settings."
 
     private func rowID(_ row: SettingsRow) -> String { Self.rowPrefix + row.id }
-
-    private func isFocused(_ rowID: String) -> Bool {
-        if case .item(rowID, _) = model.focus { true } else { false }
-    }
 
     private func focusRows(_ groups: [SettingsGroup]) -> [TheatreFocusRow] {
         groups.flatMap(\.rows).compactMap { row in

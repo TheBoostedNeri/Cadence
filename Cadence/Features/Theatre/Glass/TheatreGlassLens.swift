@@ -330,6 +330,8 @@ struct TheatreDropletLens: View {
                 // The necks: the drops blurred together, then cut at half strength, so where
                 // two come close their blur meets and fills in between them.
                 context.drawLayer { goo in
+                    // Blurred and cut only around the drops, not across the whole bar.
+                    if let area = Self.area(of: shapes, blur: blur) { goo.clip(to: Path(area)) }
                     goo.addFilter(.alphaThreshold(min: 0.5, color: .white))
                     goo.addFilter(.blur(radius: blur))
                     goo.drawLayer { layer in
@@ -346,6 +348,13 @@ struct TheatreDropletLens: View {
         .transaction { $0.animation = nil }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// Around the drops, as far as their blur reaches.
+    private static func area(of shapes: [Path], blur: CGFloat) -> CGRect? {
+        guard var area = shapes.first?.boundingRect else { return nil }
+        for shape in shapes.dropFirst() { area = area.union(shape.boundingRect) }
+        return area.insetBy(dx: -blur * 3, dy: -blur * 3)
     }
 
     private static func scaled(_ rect: CGRect, by scale: CGFloat) -> CGRect {

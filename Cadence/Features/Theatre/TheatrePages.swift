@@ -96,31 +96,43 @@ struct TheatreShelvesPage: View {
             } action: { _, fade in
                 heroFade = fade
             }
-            .onChange(of: model.focus) { _, focus in
+            .theatreOnFocusChange { _, focus in
                 guard model.focusMovedByKeyboard else { return }
                 scroll(to: focus, with: proxy)
             }
         }
         .theatreRows(focusRows, for: key)
-        .task(id: focusedItem?.artworkURL ?? hero.artworkURL) {
-            // The backdrop follows the focus once it rests, so racing along a shelf doesn't
-            // redraw the blur under every tile it passes.
-            let url = focusedItem?.artworkURL ?? hero.artworkURL
-            guard url != nil, url != model.ambientURL else { return }
-            try? await Task.sleep(for: Theatre.backdropFocusDelay)
-            guard !Task.isCancelled else { return }
-            model.ambientURL = url
+        .background {
+            // Read by a view of its own, so a focus move doesn't redraw the page.
+            TheatreFocusReader { focus in
+                let url = focusedItem(for: focus)?.artworkURL ?? hero.artworkURL
+                Color.clear.task(id: url) {
+                    // The backdrop follows the focus once it rests, so racing along a shelf
+                    // doesn't redraw the blur under every tile it passes.
+                    guard url != nil, url != model.ambientURL else { return }
+                    try? await Task.sleep(for: Theatre.backdropFocusDelay)
+                    guard !Task.isCancelled else { return }
+                    model.ambientURL = url
+                }
+            }
         }
     }
 
     // MARK: Hero
 
     private var heroView: some View {
-        let focused = focusedItem
+        // Only the hero redraws as the focus moves, not the shelves under it.
+        TheatreFocusReader { focus in
+            heroView(focus: focus)
+        }
+    }
+
+    private func heroView(focus: TheatreFocusID?) -> some View {
+        let focused = focusedItem(for: focus)
         return ZStack(alignment: .bottomLeading) {
             if let focused {
                 TheatreHeroText(
-                    eyebrow: focusedShelf?.title,
+                    eyebrow: focusedShelf(for: focus)?.title,
                     title: focused.title,
                     subtitle: focused.subtitle
                 ) {
@@ -176,7 +188,7 @@ struct TheatreShelvesPage: View {
                     side: tileSide,
                     artworkNamespace: artworkNamespace
                 )
-                .theatreTrail(isAnchor: model.focus == .item(row: shelf.id, index: index))
+                .theatreTrail(anchor: .item(.item(row: shelf.id, index: index)))
                 .id("\(shelf.id).\(index)")
             }
         }
@@ -206,13 +218,13 @@ struct TheatreShelvesPage: View {
         return rows
     }
 
-    private var focusedShelf: TheatreShelf? {
-        guard case .item(let shelfID, _) = model.focus else { return nil }
+    private func focusedShelf(for focus: TheatreFocusID?) -> TheatreShelf? {
+        guard case .item(let shelfID, _) = focus else { return nil }
         return shelves.first { $0.id == shelfID }
     }
 
-    private var focusedItem: TheatreItem? {
-        guard case .item(_, let index) = model.focus, let items = focusedShelf?.items,
+    private func focusedItem(for focus: TheatreFocusID?) -> TheatreItem? {
+        guard case .item(_, let index) = focus, let items = focusedShelf(for: focus)?.items,
               items.indices.contains(index) else { return nil }
         return items[index]
     }
@@ -408,7 +420,7 @@ struct TheatreListPage<Accessory: View>: View {
                     LazyVStack(spacing: Spacing.xSmall) {
                         ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                             TheatreSongRow(song: song, focusID: .item(row: songRowID, index: index))
-                                .theatreTrail(isAnchor: model.focus == .item(row: songRowID, index: index))
+                                .theatreTrail(anchor: .item(.item(row: songRowID, index: index)))
                                 .id(index)
                         }
                     }
@@ -426,7 +438,7 @@ struct TheatreListPage<Accessory: View>: View {
                 .scrollIndicators(.hidden)
                 .theatreScrollTrailSource(.vertical)
                 .theatreTopBarRoom()
-                .onChange(of: model.focus) { previous, focus in
+                .theatreOnFocusChange { previous, focus in
                     guard model.focusMovedByKeyboard, case .item(songRowID, let index) = focus else { return }
                     let from: Int? = if case .item(songRowID, let index) = previous { index } else { nil }
                     withAnimation(Theatre.focusSpring) {

@@ -119,15 +119,35 @@ struct TheatreActivation: Equatable {
     let serial: Int
 }
 
+/// Whether one item, or one row, has the focus: what each item watches rather than the focus
+/// itself, so a move redraws the item it left and the one it reached and nothing else.
+@Observable
+final class TheatreFocusFlag {
+    /// It has the focus.
+    fileprivate(set) var isFocused = false
+    /// It has the focus and the highlight is showing.
+    fileprivate(set) var isShown = false
+    /// For a row: which of its items has the focus.
+    fileprivate(set) var index: Int?
+}
+
 /// Theatre Mode's state: where the focus is and how it got there, which page is showing, the
 /// More menu, and whether the stage has gone quiet. The arrows move the focus with plain grid
 /// math, like a console's: along a row, and up or down to the nearest item in the next one.
 @Observable
 final class TheatreModel {
-    private(set) var focus: TheatreFocusID?
+    /// Where the focus is. Read it only to act on a move (in `theatreOnFocusChange`, say): a
+    /// view drawing something focused reads `shows(_:)`, `hasFocus(_:)` or `rowFocus(_:)`.
+    private(set) var focus: TheatreFocusID? {
+        didSet { if focus != oldValue { flagsChanged(from: oldValue) } }
+    }
     /// The highlight is away: the pointer's in use and resting over nothing that takes the
     /// focus. The focus itself stays, for the keyboard to pick up where it was.
-    private(set) var isFocusHidden = false
+    private(set) var isFocusHidden = false {
+        didSet { if isFocusHidden != oldValue { flagsChanged(from: focus) } }
+    }
+    @ObservationIgnored private var flags: [TheatreFocusID: TheatreFocusFlag] = [:]
+    @ObservationIgnored private var rowFlags: [String: TheatreFocusFlag] = [:]
     @ObservationIgnored private var hoveredItem: TheatreFocusID?
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     /// Keyboard moves scroll the focus into view; the pointer's don't, as that would slide
@@ -232,7 +252,51 @@ final class TheatreModel {
 
     /// Whether `id` has the focus and it's showing, for drawing it focused.
     func shows(_ id: TheatreFocusID?) -> Bool {
-        id != nil && focus == id && !isFocusHidden
+        id.map { flag(for: $0).isShown } ?? false
+    }
+
+    /// Whether `id` has the focus, shown or not.
+    func hasFocus(_ id: TheatreFocusID?) -> Bool {
+        id.map { flag(for: $0).isFocused } ?? false
+    }
+
+    /// Whether one of `row`'s items has the focus, and which.
+    func rowFocus(_ row: String) -> TheatreFocusFlag {
+        if let flag = rowFlags[row] { return flag }
+        let flag = TheatreFocusFlag()
+        set(flag, isFocused: { if case .item(row, _) = focus { true } else { false } }(), index: rowIndex(row))
+        rowFlags[row] = flag
+        return flag
+    }
+
+    private func flag(for id: TheatreFocusID) -> TheatreFocusFlag {
+        if let flag = flags[id] { return flag }
+        let flag = TheatreFocusFlag()
+        set(flag, isFocused: focus == id, index: nil)
+        flags[id] = flag
+        return flag
+    }
+
+    private func rowIndex(_ row: String) -> Int? {
+        if case .item(row, let index) = focus { index } else { nil }
+    }
+
+    /// Brings the flags of the item and row the focus left, and of those it reached, up to date.
+    private func flagsChanged(from old: TheatreFocusID?) {
+        for id in Set([old, focus].compactMap(\.self)) {
+            if let flag = flags[id] { set(flag, isFocused: focus == id, index: nil) }
+            if case .item(let row, _) = id, let flag = rowFlags[row] {
+                let index = rowIndex(row)
+                set(flag, isFocused: index != nil, index: index)
+            }
+        }
+    }
+
+    private func set(_ flag: TheatreFocusFlag, isFocused: Bool, index: Int?) {
+        let isShown = isFocused && !isFocusHidden
+        if flag.isFocused != isFocused { flag.isFocused = isFocused }
+        if flag.isShown != isShown { flag.isShown = isShown }
+        if flag.index != index { flag.index = index }
     }
 
     func setFocus(_ target: TheatreFocusID?, byKeyboard: Bool = true) {
@@ -412,15 +476,23 @@ final class TheatreModel {
         lastPointerLocation = location
         lastPointerMove = .now
         noteActivity()
-        if hoveredItem == nil { hideFocusSoon() }
+        if hoveredItem == nil { hideFocusSoon() } else { focusHovered() }
     }
 
-    /// The pointer is over `id`, which takes the focus: the highlight shows.
+    /// The pointer is over `id`, which takes the focus: the highlight shows. Items say only
+    /// when the pointer comes and goes; an item a list scrolled under a still pointer takes
+    /// the focus once the pointer moves again.
     func pointerEntered(_ id: TheatreFocusID) {
         hoveredItem = id
         hideTask?.cancel()
         hideTask = nil
         if isFocusHidden { isFocusHidden = false }
+        focusHovered()
+    }
+
+    private func focusHovered() {
+        guard let hoveredItem, hoveredItem != focus, isPointing, !isScrolling, menu == nil else { return }
+        setFocus(hoveredItem, byKeyboard: false)
     }
 
     func pointerExited(_ id: TheatreFocusID) {
@@ -441,6 +513,9 @@ final class TheatreModel {
         }
     }
 
+    /// Where the pointer is in the window while it's over it.
+    var pointerLocation: CGPoint? { lastPointerLocation }
+
     func pointerLeft() {
         lastPointerLocation = nil
     }
@@ -448,6 +523,19 @@ final class TheatreModel {
     /// Whether the pointer is what's being used right now, so hovering may move the focus.
     var isPointing: Bool {
         Date.now.timeIntervalSince(lastPointerMove) < Theatre.pointerGrace
+    }
+
+    @ObservationIgnored private var lastScroll = Date.distantPast
+
+    /// A list scrolled. While lists move under a still pointer, hovering leaves the focus be,
+    /// as macOS pauses hover effects, rather than popping each item that slides by.
+    func noteScroll() {
+        lastScroll = .now
+    }
+
+    /// Whether a list scrolled a moment ago, so what's under the pointer is only passing.
+    var isScrolling: Bool {
+        Date.now.timeIntervalSince(lastScroll) < Theatre.scrollHoverPause
     }
 
     /// A key was pressed: the keyboard takes over from the pointer.
@@ -492,6 +580,45 @@ extension View {
     func theatreRows(_ rows: [TheatreFocusRow], for key: TheatrePageKey) -> some View {
         modifier(TheatreRowsReporter(rows: rows, key: key))
     }
+
+    /// Runs `action` as the focus moves, from a modifier of its own, so the view it's on isn't
+    /// redrawn by every move.
+    func theatreOnFocusChange(_ action: @escaping (_ previous: TheatreFocusID?, _ focus: TheatreFocusID?) -> Void) -> some View {
+        modifier(TheatreFocusChange(action: action))
+    }
+
+    /// `theatreOnFocusChange(_:)` for a view outside where the model is in the environment.
+    func theatreOnFocusChange(of model: TheatreModel, _ action: @escaping (_ previous: TheatreFocusID?, _ focus: TheatreFocusID?) -> Void) -> some View {
+        modifier(TheatreFocusChangeOf(model: model, action: action))
+    }
+}
+
+private struct TheatreFocusChange: ViewModifier {
+    let action: (TheatreFocusID?, TheatreFocusID?) -> Void
+    @Environment(TheatreModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.modifier(TheatreFocusChangeOf(model: model, action: action))
+    }
+}
+
+private struct TheatreFocusChangeOf: ViewModifier {
+    let model: TheatreModel
+    let action: (TheatreFocusID?, TheatreFocusID?) -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model.focus) { previous, focus in action(previous, focus) }
+    }
+}
+
+/// Draws `content` for the focus, redrawing only itself as the focus moves, not the page it's on.
+struct TheatreFocusReader<Content: View>: View {
+    @ViewBuilder let content: (TheatreFocusID?) -> Content
+    @Environment(TheatreModel.self) private var model
+
+    var body: some View {
+        content(model.focus)
+    }
 }
 
 private struct TheatreFocusable: ViewModifier {
@@ -504,19 +631,28 @@ private struct TheatreFocusable: ViewModifier {
     @Environment(TheatreMenuContext.self) private var menus
     /// Where this item is, kept in a box so scrolling past doesn't redraw it.
     @State private var frame = TheatreFrameBox()
+    @State private var isHovered = false
 
     func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .named(TheatreSpace.root))
+        let hasFocus = model.hasFocus(id)
+        // Only the focused item, which a menu grows out of, and the one under the pointer,
+        // which a secondary click opens, keep track of where they are as lists scroll.
+        let isTracked = hasFocus || isHovered
+        return content
+            .onGeometryChange(for: CGRect?.self) { proxy in
+                isTracked ? proxy.frame(in: .named(TheatreSpace.root)) : nil
             } action: { rect in
                 frame.rect = rect
-                if model.focus == id { model.focusFrame = rect }
+                guard let rect else { return }
+                if hasFocus { model.focusFrame = rect }
                 // Where a secondary click finds it, to open its menu.
                 if menu != nil { model.menuItemFrames[id] = rect }
             }
-            .onChange(of: model.focus == id) { _, isFocused in
+            .onChange(of: hasFocus) { _, isFocused in
                 if isFocused, let rect = frame.rect { model.focusFrame = rect }
+            }
+            .onChange(of: isTracked) { _, isTracked in
+                if !isTracked, menu != nil { model.menuItemFrames[id] = nil }
             }
             .modifier(TheatreLensReporter<TheatrePageLensKey>(
                 id: id,
@@ -524,14 +660,9 @@ private struct TheatreFocusable: ViewModifier {
                 isFocused: lens != nil && model.shows(id)
             ))
             .contentShape(.rect)
-            .onContinuousHover { phase in
-                switch phase {
-                case .active:
-                    model.pointerEntered(id)
-                    if model.isPointing, model.menu == nil { model.setFocus(id, byKeyboard: false) }
-                case .ended:
-                    model.pointerExited(id)
-                }
+            .onHover { isInside in
+                isHovered = isInside
+                if isInside { model.pointerEntered(id) } else { model.pointerExited(id) }
             }
             .onTapGesture { model.activate(id) }
             .onChange(of: model.activation) { _, activation in

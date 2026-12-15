@@ -78,7 +78,10 @@ private nonisolated struct TheatreBandBlur: Sendable {
 }
 
 private extension VisualEffect {
-    /// Two passes of `bandBlur`, across then down, only while the row is behind something.
+    /// Two passes of `bandBlur`, across then down. They stay on for every row within a screen of
+    /// the open part, sharp ones passing straight through: switched on only near an edge, a row
+    /// scrolled fast across that line would turn them on and off every few frames, and blink
+    /// each time it did. Rows further away, in a long menu, are off, and switch well out of sight.
     nonisolated func bandBlur(_ blur: TheatreBandBlur, frame: CGRect, openHeight: CGFloat) -> some VisualEffect {
         func pass(direction: CGPoint, dim: CGFloat) -> Shader {
             ShaderLibrary.bandBlur(
@@ -92,11 +95,11 @@ private extension VisualEffect {
                 .float2(direction)
             )
         }
-        let isBehind = openHeight > 0
-            && (frame.minY < blur.clearInset || frame.maxY > openHeight - blur.clearInset)
+        let isNear = openHeight > 0
+            && frame.maxY > -openHeight && frame.minY < openHeight * 2
         let reach = CGSize(width: blur.radius, height: blur.radius)
-        return layerEffect(pass(direction: CGPoint(x: 1, y: 0), dim: 0), maxSampleOffset: reach, isEnabled: isBehind)
-            .layerEffect(pass(direction: CGPoint(x: 0, y: 1), dim: blur.dim), maxSampleOffset: reach, isEnabled: isBehind)
+        return layerEffect(pass(direction: CGPoint(x: 1, y: 0), dim: 0), maxSampleOffset: reach, isEnabled: isNear)
+            .layerEffect(pass(direction: CGPoint(x: 0, y: 1), dim: blur.dim), maxSampleOffset: reach, isEnabled: isNear)
     }
 }
 

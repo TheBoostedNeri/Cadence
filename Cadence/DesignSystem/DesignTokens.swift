@@ -418,6 +418,8 @@ enum Theatre {
     /// Moving the pointer counts as pointing for this long, so content scrolling under a still
     /// pointer never steals the focus from the keyboard.
     static let pointerGrace: TimeInterval = 0.6
+    /// How long after a list last scrolled hovering starts moving the focus again.
+    static let scrollHoverPause: TimeInterval = 0.2
     /// How long the pointer rests over nothing before the focus's highlight goes away.
     static let focusHideDelay: Duration = .milliseconds(250)
 
@@ -460,15 +462,21 @@ enum Theatre {
     /// Springy scrolling for every list, as BouncyLayout's regular style: each line follows
     /// the scroll on a spring, looser the further it is from the pointer.
     nonisolated enum ScrollTrail {
-        /// Lines this far from the pointer or further follow on the loosest spring; nearer
-        /// ones, on one that much tighter.
-        static let resistanceDistance: CGFloat = 1000
-        /// The loosest spring: BouncyLayout's regular style, 1.5 Hz with a 0.7 damping ratio.
-        static let response: Double = 1 / 1.5
-        static let damping: Double = 0.7
+        /// Lines this share of the scroll view's length from the pointer or further follow on
+        /// the loosest spring; nearer ones, on one that much tighter.
+        static let resistanceReach: CGFloat = 0.8
+        /// The loosest spring, quick and all but unbouncing, so lines only just trail.
+        static let response: Double = 0.2
+        static let damping: Double = 0.95
         /// The tightest spring, for the line right by the pointer: it barely trails, but
         /// still eases rather than snapping.
-        static let minResponse: Double = 0.08
+        static let minResponse: Double = 0.05
+        /// A move bigger than this in one step is a jump, not a scroll, and nothing trails.
+        static let maxStep: CGFloat = 240
+        /// How many spring strengths lines are grouped into, each group moved in one update.
+        static let springLevels = 6
+        /// Lines report where they are to the nearest this many points as they scroll past.
+        static let positionStep: CGFloat = 8
     }
 
     nonisolated enum Glass {

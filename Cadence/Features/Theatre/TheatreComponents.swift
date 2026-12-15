@@ -290,9 +290,9 @@ struct TheatreShelfRow: View {
 
     @Environment(TheatreModel.self) private var model
 
-    private var focusedIndex: Int? {
-        if case .item(shelf.id, let index) = model.focus { index } else { nil }
-    }
+    /// Read only for the title's emphasis, which changes as the focus comes and goes, not as
+    /// it moves along the shelf.
+    private var hasFocus: Bool { model.rowFocus(shelf.id).isFocused }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theatre.shelfTitleSpacing - Theatre.shelfFocusRoom) {
@@ -307,9 +307,9 @@ struct TheatreShelfRow: View {
                 }
             }
             .foregroundStyle(Palette.onPlayer)
-            .opacity(focusedIndex != nil ? Opacity.opaque : Opacity.secondaryOnMedia)
+            .opacity(hasFocus ? Opacity.opaque : Opacity.secondaryOnMedia)
             .padding(.horizontal, Theatre.edgeMargin)
-            .animation(Theatre.focusSpring, value: focusedIndex != nil)
+            .animation(Theatre.focusSpring, value: hasFocus)
             .theatreEdgeBlur()
             .theatreTrail()
             .accessibilityAddTraits(.isHeader)
@@ -329,7 +329,7 @@ struct TheatreShelfRow: View {
                                     side: tileSide,
                                     artworkNamespace: artworkNamespace
                                 )
-                                .theatreTrail(isAnchor: focusedIndex == index)
+                                .theatreTrail(anchor: .item(.item(row: shelf.id, index: index)))
                                 .id(index)
                             }
                         }
@@ -340,10 +340,12 @@ struct TheatreShelfRow: View {
                 .theatreScrollTrailSource(.horizontal)
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
-                .onChange(of: focusedIndex) { previous, index in
-                    guard let index, model.focusMovedByKeyboard else { return }
+                .theatreOnFocusChange { previous, focus in
+                    guard model.focusMovedByKeyboard, case .item(shelf.id, let index) = focus else { return }
+                    let from: Int? = if case .item(shelf.id, let index) = previous { index } else { nil }
+                    guard from != index else { return }
                     withAnimation(Theatre.focusSpring) {
-                        proxy.theatreReveal(index, from: previous, count: shelf.items.count)
+                        proxy.theatreReveal(index, from: from, count: shelf.items.count)
                     }
                 }
             }
@@ -630,22 +632,23 @@ private struct TheatreControlSwell: ViewModifier {
     }
 }
 
-/// Theatre Mode's own spinner: an arc of white turning, in place of the system's.
+/// Theatre Mode's own spinner: an arc of white turning, in place of the system's. It turns on
+/// a repeating animation, which runs without redrawing the view every frame.
 struct TheatreSpinner: View {
     var side: CGFloat = Theatre.spinnerSide
+
+    @State private var isTurning = false
 
     private var lineWidth: CGFloat { side * Theatre.spinnerLineFraction }
 
     var body: some View {
-        TimelineView(.animation) { context in
-            let turn = context.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: Theatre.spinnerTurn) / Theatre.spinnerTurn
-            Circle()
-                .trim(from: 0, to: Theatre.spinnerArc)
-                .stroke(Palette.onPlayer, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(turn * 360))
-                .padding(lineWidth / 2)
-        }
+        Circle()
+            .trim(from: 0, to: Theatre.spinnerArc)
+            .stroke(Palette.onPlayer, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            .rotationEffect(.degrees(isTurning ? 360 : 0))
+            .animation(.linear(duration: Theatre.spinnerTurn).repeatForever(autoreverses: false), value: isTurning)
+            .padding(lineWidth / 2)
+            .onAppear { isTurning = true }
         .frame(width: side, height: side)
         .accessibilityElement()
         .accessibilityLabel("Loading")
