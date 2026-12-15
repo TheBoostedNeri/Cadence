@@ -162,6 +162,15 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
   `desktop/src/main/resources/icon/Cadence.svg` (the window's icon) and rendered with Skia into
   `desktop/icons/Cadence.ico` (the exe's; regenerate it if the SVG changes). `WindowsTitleBar`
   asks the Desktop Window Manager for the dark title bar while the app is dark.
+  `WindowPlacement` saves the window's place, size and maximized state in
+  `Settings/Window.properties` and reopens it there, unless that would be off every screen.
+- **Keys**: Space plays and pauses when nothing focused took it. `WindowsMediaKeys` registers the
+  media keys as Windows hot keys (on their own thread, through the foreign function API) only
+  while a song is loaded, since Windows gives each hot key to one app. Its test posts the hot-key
+  message rather than pressing a key: a real press, sent by `keybd_event` while Cadence held the
+  key, arrived once and went missing once, so it is not yet known whether something on this PC
+  (keyboard software, a hook) can take the keys first. The System Media Transport Controls
+  (Windows' media overlay, with the song's title) would be the fuller way, through WinRT.
 - **The theme sets the text colour** to the background's, so text outside a `Surface` (onboarding)
   isn't black on black. On desktop it was; check onboarding on a phone too.
 - **The desktop app's config**: `writeAppConfig` in `desktop/build.gradle.kts` writes

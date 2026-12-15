@@ -13,10 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import androidx.compose.ui.window.rememberWindowState
 import com.nerijus.cadence.app.CadenceApp
 import com.nerijus.cadence.app.LocalAppContainer
 import com.nerijus.cadence.app.LocalAppScope
@@ -45,15 +43,27 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.res.loadSvgPainter
 import androidx.compose.ui.res.useResource
 import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.window.WindowState
+import com.nerijus.cadence.playback.PlayerController
+import com.nerijus.cadence.storage.DesktopStorage
+import com.nerijus.cadence.storage.KeyValueStore
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 
 /** Starts Cadence. With `--theatre-spike`, starts the Theatre Mode test instead. */
 fun main(args: Array<String>) {
     Chromium.start()
     val showsSpike = "--theatre-spike" in args
+    val windowStore = DesktopStorage().keyValueStore("Window")
     application {
         var container by remember { mutableStateOf<DesktopAppContainer?>(null) }
+        val windowState = remember { WindowPlacement.initialState(windowStore) }
+        val placement = remember { PlacementKeeper(windowState, windowStore) }
         Window(
             onCloseRequest = {
+                placement.save()
                 // The player's browser closes before Chromium does.
                 container?.release()
                 Chromium.shutDown()
@@ -61,12 +71,13 @@ fun main(args: Array<String>) {
             },
             title = "Cadence",
             icon = remember { useResource("icon/Cadence.svg") { loadSvgPainter(it, Density(1f)) } },
-            state = rememberWindowState(width = 1360.dp, height = 860.dp),
-            // Escape goes back, as Android's Back does, when nothing else took it.
+            state = windowState,
+            // Keys nothing in the window took, such as a text field typing a space.
             onKeyEvent = { event ->
-                !showsSpike && event.type == KeyEventType.KeyDown && event.key == Key.Escape && DesktopBack.back()
+                !showsSpike && event.type == KeyEventType.KeyDown && handleKey(event.key, container)
             },
         ) {
+            LaunchedEffect(placement) { placement.keepSaving() }
             if (!showsSpike) MouseBackButton()
             // The title bar matches the app: always dark in the spike, as the system is in the app.
             val isDark = showsSpike || isSystemInDarkTheme()
@@ -88,8 +99,60 @@ fun main(args: Array<String>) {
     }
 }
 
+/**
+ * Escape goes back, as Android's Back does; Space plays or pauses, as in other players; and the
+ * media keys work too when Windows passes them to the window rather than to [WindowsMediaKeys].
+ */
+private fun handleKey(key: Key, container: DesktopAppContainer?): Boolean {
+    if (key == Key.Escape) return DesktopBack.back()
+    val player = container?.player?.takeIf { it.currentTrack != null } ?: return false
+    when (key) {
+        Key.Spacebar, Key.MediaPlayPause -> player.togglePlayPause()
+        Key.MediaNext -> player.next()
+        Key.MediaPrevious -> player.previous()
+        else -> return false
+    }
+    return true
+}
+
+/** Saves the window's placement half a second after it settles, and when it closes. */
+private class PlacementKeeper(private val state: WindowState, private val store: KeyValueStore) {
+    private var last = WindowPlacement.load(store)
+
+    fun save() {
+        last = WindowPlacement.of(state, last)?.also { it.save(store) }
+    }
+
+    @OptIn(FlowPreview::class)
+    suspend fun keepSaving() {
+        snapshotFlow { Triple(state.placement, state.position, state.size) }
+            .drop(1)
+            .debounce(500)
+            .collect { save() }
+    }
+}
+
+/** The keyboard's media keys play, pause and skip while there's a song, wherever the focus is. */
+@Composable
+private fun MediaKeys(player: PlayerController) {
+    val hasSong = player.currentTrack != null
+    DisposableEffect(player, hasSong) {
+        val keys = WindowsMediaKeys { key ->
+            when (key) {
+                MediaKey.PlayPause -> player.togglePlayPause()
+                MediaKey.Next -> player.next()
+                MediaKey.Previous -> player.previous()
+                MediaKey.Stop -> player.pause()
+            }
+        }
+        if (hasSong) keys.start()
+        onDispose { keys.stop() }
+    }
+}
+
 @Composable
 private fun Cadence(container: DesktopAppContainer) {
+    MediaKeys(container.player)
     CompositionLocalProvider(
         LocalAppContainer provides container,
         LocalAppScope provides container.scope,
