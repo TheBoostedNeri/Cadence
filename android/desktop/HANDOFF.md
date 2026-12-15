@@ -132,8 +132,11 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
     `AndroidWebPlayer` is the WebView that `PlayerController` used to make. `DesktopWebPlayer` loads
     the same page in offscreen Chromium, with a script that turns `CadencePlayer.post(json)` into a
     console message. The newest `Surface` on screen shows the video and sets the page's size.
-  - `AudioFilePlayer` plays downloaded songs: `LocalAudioPlayer` on Android, nothing on desktop
-    yet (each song fails, so the queue moves on).
+  - `AudioFilePlayer` plays downloaded songs: `LocalAudioPlayer` on Android. On desktop,
+    `DesktopAudioPlayer` uses an `<audio>` element in a small offscreen Chromium page, and
+    `PlayerPage` serves the files from the app's origin with byte ranges, so seeking works.
+    **The JetBrains Chromium plays no AAC**, only Opus, so `downloadFormats` and
+    `downloadExtension` (in `platform/`) make desktop save Opus in WebM; Android keeps M4A.
   - `GoogleAccount` (with `AccessTokenProvider`) is the account as the screens see it;
     `GoogleAuthService` implements it, and desktop has `NoGoogleAccount`.
   - `Storage` and `KeyValueStore`. `AndroidStorage` keeps the same SharedPreferences names and
@@ -143,8 +146,10 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
   - `platform/Platform.kt` has `expect` functions for what was Android-only in the screens: Back,
     sharing a link (copied to the clipboard on desktop), file sizes, relative times, the screen
     reader check, the notification permission, light system bar icons and whether layers can blur.
-    `VolumeSlider` is `expect` too (Android only for now), and so is the hero's progressive blur:
-    the same SkSL runs in Android's `RuntimeShader` and in Skia on desktop.
+    So is the hero's progressive blur: the same SkSL runs in Android's `RuntimeShader` and in Skia
+    on desktop. On desktop, Back is `DesktopBack`: Escape and the mouse's back button reach the
+    newest enabled `BackHandler`. `VolumeSlider` is the phone's media volume on Android and the
+    app's own volume (`DesktopVolume`) on desktop, for both players.
 - **The theme sets the text colour** to the background's, so text outside a `Surface` (onboarding)
   isn't black on black. On desktop it was; check onboarding on a phone too.
 - **The desktop app's config**: `writeAppConfig` in `desktop/build.gradle.kts` writes
@@ -159,17 +164,19 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
 - **Checked on this PC**: `:shared:desktopTest`, `:shared:testAndroidHostTest`,
   `:app:assembleDebug`, `:app:assembleRelease` and `:desktop:createDistributable` pass. The desktop
   app and the packaged `Cadence.exe` open onboarding and Home (rail, mini player, sign-in hint).
-  **Not checked**: the Android app on a phone after the move, playing a song in the desktop app
-  (no API key on this PC), and the GitHub workflow.
+  `DesktopAudioPlayer`, driven by a throwaway program with a 6-second Opus file, started at 2 s,
+  seeked, paused, played, ended, and failed cleanly on a missing file. `DesktopBackTest` covers
+  Back's order.
+  **Not checked**: the Android app on a phone after the move; playing a song from YouTube in the
+  desktop app (no API key on this PC); downloading a song on desktop; pressing Escape or the
+  mouse's back button in the window; hearing the volume change; and the GitHub workflow.
 
 Next, for the desktop app:
 1. Play a song from search, with an API key in `Config/Secrets.xcconfig`, and check Now Playing:
-   the video's surface, the hidden player spot, progress and the queue.
+   the video's surface, the hidden player spot, progress, the queue, volume and Escape.
 2. Sign-in: a "Desktop app" OAuth client with a loopback redirect, since Windows can't claim the
    iPhone client's reversed-ID scheme.
-3. Downloaded songs' audio (an `<audio>` page in Chromium would avoid a new library), and a volume
-   slider for YouTube's player.
-4. Back on desktop: Escape and the mouse's back button.
+3. Download a song with downloads turned on in Settings, and play it offline.
 
 ## Setup and preferences
 

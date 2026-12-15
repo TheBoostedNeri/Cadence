@@ -154,7 +154,6 @@ object DownloadPolicy {
     /** The folder in the app's private files that holds downloaded songs. */
     const val DIRECTORY = "downloads"
     const val LIST_FILE = "downloads.json"
-    const val AUDIO_EXTENSION = "m4a"
     const val ARTWORK_EXTENSION = "jpg"
     const val PARTIAL_EXTENSION = "part"
     /** YouTube's audio servers expect a browser; NewPipe sends the same. */

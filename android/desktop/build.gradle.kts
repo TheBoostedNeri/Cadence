@@ -60,6 +60,8 @@ dependencies {
     implementation(project(":shared"))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
+    // The audio page's messages. Android has its own org.json; desktop uses Maven's, as :shared does.
+    implementation(libs.org.json)
     // Dispatchers.Main on the AWT event thread.
     implementation(libs.kotlinx.coroutines.swing)
 }

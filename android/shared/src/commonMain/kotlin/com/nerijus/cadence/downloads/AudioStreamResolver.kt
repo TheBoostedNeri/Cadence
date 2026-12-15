@@ -14,7 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
@@ -26,6 +25,7 @@ import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import com.nerijus.cadence.platform.downloadFormats
 
 /**
  * Finds a YouTube video's audio with NewPipeExtractor, entirely on the device, and fetches it.
@@ -33,7 +33,8 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
  */
 object AudioStreamResolver {
 
-    /** The best audio-only stream that Android plays natively, preferring AAC in M4A. */
+    /** The best audio-only stream in the first of [downloadFormats] YouTube offers, which the
+     *  platform plays natively, or else the best in any format. */
     suspend fun audioStream(videoId: String): String = withContext(Dispatchers.IO) {
         NewPipeDownloader.installIfNeeded()
         val info = try {
@@ -42,7 +43,9 @@ object AudioStreamResolver {
             throw downloadError(error)
         }
         val playable = info.audioStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl }
-        val best = playable.filter { it.format == MediaFormat.M4A }.maxByOrNull(AudioStream::getAverageBitrate)
+        val best = downloadFormats.firstNotNullOfOrNull { format ->
+            playable.filter { it.format == format }.maxByOrNull(AudioStream::getAverageBitrate)
+        }
             ?: playable.maxByOrNull(AudioStream::getAverageBitrate)
             ?: throw AppError.Download("YouTube didn't offer audio for this song that Cadence can save.")
         best.content

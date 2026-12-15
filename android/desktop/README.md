@@ -3,7 +3,8 @@
 Cadence for Windows, in Kotlin and Compose Multiplatform for desktop. It runs the Android app's
 screens from the shared module. YouTube's IFrame player runs in an offscreen Chromium (JCEF), and
 each frame it paints is drawn by Compose like any other image, so the video can be scaled, moved,
-rounded and blurred. Sign-in, downloaded songs' playback and the volume slider aren't there yet.
+rounded and blurred. Downloaded songs play in Chromium too, saved as Opus since its build has no
+AAC. Escape and the mouse's back button go back. Sign-in isn't there yet.
 
 With `--theatre-spike` (`.\gradlew.bat :desktop:run --args="--theatre-spike"`), it runs the
 earlier test of Theatre Mode's look instead, with glass and the liquid lens over the video.

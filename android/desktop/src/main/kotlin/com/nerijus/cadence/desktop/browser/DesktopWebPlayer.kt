@@ -29,6 +29,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.nerijus.cadence.platform.DesktopVolume
+import kotlin.math.roundToInt
 
 /**
  * YouTube's IFrame player, the same [PlayerBridge] page as Android's, in an offscreen Chromium
@@ -63,7 +65,11 @@ class DesktopWebPlayer(app: CefApp) : WebPlayer {
                 val text = message ?: return false
                 if (!text.startsWith(PlayerPage.MESSAGE_PREFIX)) return false
                 val message = PlayerBridge.Message.parse(text.removePrefix(PlayerPage.MESSAGE_PREFIX)) ?: return true
-                SwingUtilities.invokeLater { onMessage(message) }
+                SwingUtilities.invokeLater {
+                    // The page's player is new on each load, at full volume.
+                    if (message == PlayerBridge.Message.Ready) applyVolume(DesktopVolume.level)
+                    onMessage(message)
+                }
                 return true
             }
         })
@@ -82,7 +88,19 @@ class DesktopWebPlayer(app: CefApp) : WebPlayer {
         })
     }
 
+    private var hasVolume = false
+
+    /** Sets YouTube's player to [level] of full volume, once it has a player. */
+    private fun applyVolume(level: Float) {
+        val percent = (level * 100).roundToInt()
+        browser?.executeJavaScript("if (window.player && player.setVolume) { player.setVolume($percent); }", pageUrl, 0)
+    }
+
     override fun loadPage(baseUrl: String, html: String) {
+        if (!hasVolume) {
+            hasVolume = true
+            DesktopVolume.observe(::applyVolume)
+        }
         pageUrl = "${baseUrl.trimEnd('/')}/$PAGE_NAME"
         PlayerPage.serve(pageUrl, withConsoleBridge(html))
         val current = browser

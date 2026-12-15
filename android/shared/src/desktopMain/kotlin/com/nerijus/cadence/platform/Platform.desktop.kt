@@ -6,10 +6,24 @@ import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.util.Locale
 import kotlin.math.abs
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import org.schabi.newpipe.extractor.MediaFormat
 
-/** Desktop has no Back gesture; Escape and the mouse's back button can come later. */
+/** Escape and the mouse's back button, through [DesktopBack]. */
 @Composable
-actual fun BackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
+actual fun BackHandler(enabled: Boolean, onBack: () -> Unit) {
+    val handler = remember { DesktopBack.Handler(enabled, onBack) }
+    // Kept current without re-registering, so the handler keeps its place.
+    SideEffect {
+        handler.enabled = enabled
+        handler.onBack = onBack
+    }
+    DisposableEffect(handler) {
+        DesktopBack.add(handler)
+        onDispose { DesktopBack.remove(handler) }
+    }
+}
 
 @Composable
 actual fun rememberShareLink(): (url: String) -> Unit = remember {
@@ -63,3 +77,10 @@ actual fun rememberNotificationPermissionRequest(): () -> Unit = remember { {} }
 actual fun LightSystemBarIcons(statusBar: Boolean, navigationBar: Boolean) = Unit
 
 actual val canBlurLayers: Boolean get() = true
+
+internal actual val downloadFormats = listOf(
+    MediaFormat.WEBMA_OPUS,
+    MediaFormat.WEBMA,
+)
+
+internal actual val downloadExtension = "webm"

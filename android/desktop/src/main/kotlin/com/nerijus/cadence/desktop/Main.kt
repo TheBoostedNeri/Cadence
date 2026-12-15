@@ -32,6 +32,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import org.cef.CefApp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import com.nerijus.cadence.platform.DesktopBack
+import java.awt.AWTEvent
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.awt.event.MouseEvent
 
 /** Starts Cadence. With `--theatre-spike`, starts the Theatre Mode test instead. */
 fun main(args: Array<String>) {
@@ -48,7 +57,12 @@ fun main(args: Array<String>) {
             },
             title = "Cadence",
             state = rememberWindowState(width = 1360.dp, height = 860.dp),
+            // Escape goes back, as Android's Back does, when nothing else took it.
+            onKeyEvent = { event ->
+                !showsSpike && event.type == KeyEventType.KeyDown && event.key == Key.Escape && DesktopBack.back()
+            },
         ) {
+            if (!showsSpike) MouseBackButton()
             var app by remember { mutableStateOf<CefApp?>(null) }
             LaunchedEffect(Unit) {
                 app = withContext(Dispatchers.IO) { Chromium.whenReady().await() }
@@ -80,6 +94,23 @@ private fun Cadence(container: DesktopAppContainer) {
         }
     }
 }
+
+/** The mouse's back button goes back too. */
+@Composable
+private fun MouseBackButton() {
+    DisposableEffect(Unit) {
+        val listener = AWTEventListener { event ->
+            if (event is MouseEvent && event.id == MouseEvent.MOUSE_PRESSED && event.button == MOUSE_BACK_BUTTON) {
+                DesktopBack.back()
+            }
+        }
+        Toolkit.getDefaultToolkit().addAWTEventListener(listener, AWTEvent.MOUSE_EVENT_MASK)
+        onDispose { Toolkit.getDefaultToolkit().removeAWTEventListener(listener) }
+    }
+}
+
+/** Java numbers the side buttons 4 (back) and 5 (forward). */
+private const val MOUSE_BACK_BUTTON = 4
 
 @Composable
 private fun Spike(app: CefApp) {

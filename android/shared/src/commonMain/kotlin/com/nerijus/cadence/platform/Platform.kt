@@ -1,6 +1,7 @@
 package com.nerijus.cadence.platform
 
 import androidx.compose.runtime.Composable
+import org.schabi.newpipe.extractor.MediaFormat
 
 /**
  * What the shared screens need from the platform they run on. Android's versions are what the
@@ -36,3 +37,10 @@ expect fun LightSystemBarIcons(statusBar: Boolean = true, navigationBar: Boolean
 
 /** Whether graphics layers can blur: Android 12 and later, and always on desktop. */
 expect val canBlurLayers: Boolean
+
+/** The audio formats downloads are saved in, best first, which the platform's player plays: AAC in
+ *  M4A on Android; Opus in WebM on desktop, whose Chromium has no AAC. */
+internal expect val downloadFormats: List<MediaFormat>
+
+/** The extension downloaded songs' files are saved with. */
+internal expect val downloadExtension: String

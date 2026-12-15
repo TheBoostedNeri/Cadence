@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.nerijus.cadence.app.findActivity
 import androidx.activity.compose.BackHandler as ActivityBackHandler
+import org.schabi.newpipe.extractor.MediaFormat
 
 @Composable
 actual fun BackHandler(enabled: Boolean, onBack: () -> Unit) = ActivityBackHandler(enabled, onBack)
@@ -77,3 +78,8 @@ actual fun LightSystemBarIcons(statusBar: Boolean, navigationBar: Boolean) {
 }
 
 actual val canBlurLayers: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+internal actual val downloadFormats = listOf(MediaFormat.M4A)
+
+/** Unchanged from before desktop, so songs already on phones are found. */
+internal actual val downloadExtension = "m4a"

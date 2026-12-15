@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import com.nerijus.cadence.platform.downloadExtension
 
 sealed interface DownloadState {
     data object None : DownloadState
@@ -160,7 +161,7 @@ class DownloadStore(storage: Storage, private val isDownloadsEnabled: () -> Bool
             val bytes = AudioStreamResolver.fetch(streamUrl, partial) { fraction ->
                 scope.launch { if (activity.containsKey(track.id)) activity[track.id] = DownloadState.Downloading(fraction) }
             }
-            val audio = File(directory, "${video.id}.${DownloadPolicy.AUDIO_EXTENSION}")
+            val audio = File(directory, "${video.id}.$downloadExtension")
             withContext(Dispatchers.IO) {
                 audio.delete()
                 if (!partial.renameTo(audio)) throw AppError.Download("Cadence couldn't save the song.")

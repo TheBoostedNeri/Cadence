@@ -11,6 +11,8 @@ import org.cef.misc.StringRef
 import org.cef.network.CefRequest
 import org.cef.network.CefResponse
 import java.util.concurrent.ConcurrentHashMap
+import java.io.File
+import java.io.RandomAccessFile
 
 /**
  * The page that hosts YouTube's official IFrame player, the same page as the Android and iPhone
@@ -96,10 +98,67 @@ object PlayerPage {
         pages[url] = html.toByteArray()
     }
 
-    /** Serves the pages at their URLs; everything else under the host is not found. */
+    /** Files the app serves under the host, by URL, such as downloaded songs for the audio page. */
+    private val files = ConcurrentHashMap<String, File>()
+
+    /** Serves [file] at [url], which must be under [ORIGIN], with byte ranges so audio can seek. */
+    fun serve(url: String, file: File) {
+        require(url.startsWith("$ORIGIN/"))
+        files[url] = file
+    }
+
+    /** Serves the pages and files at their URLs; everything else under the host is not found. */
     object SchemeHandlerFactory : CefSchemeHandlerFactory {
-        override fun create(browser: CefBrowser?, frame: CefFrame?, schemeName: String?, request: CefRequest): CefResourceHandler =
-            Page(pages[request.url.substringBefore('?')])
+        override fun create(browser: CefBrowser?, frame: CefFrame?, schemeName: String?, request: CefRequest): CefResourceHandler {
+            val url = request.url.substringBefore('?')
+            val file = files[url]?.takeIf { it.isFile } ?: return Page(pages[url])
+            return FileResource(file, request.getHeaderByName("Range"))
+        }
+    }
+
+    /** A file, whole or the byte range the request asked for. */
+    private class FileResource(file: File, range: String?) : CefResourceHandlerAdapter() {
+        private val length = file.length()
+        private val requested = range?.let { Regex("""bytes=(\d+)-(\d*)""").find(it) }
+        private val start = requested?.groupValues?.get(1)?.toLongOrNull()?.coerceIn(0, length) ?: 0L
+        private val end = (requested?.groupValues?.get(2)?.toLongOrNull() ?: (length - 1)).coerceIn(start - 1, length - 1)
+        private val mimeType = when (file.extension.lowercase()) {
+            "m4a", "mp4" -> "audio/mp4"
+            "webm" -> "audio/webm"
+            "mp3" -> "audio/mpeg"
+            else -> "application/octet-stream"
+        }
+        private val input = RandomAccessFile(file, "r").apply { seek(start) }
+        private var remaining = end - start + 1
+
+        override fun processRequest(request: CefRequest, callback: CefCallback): Boolean {
+            callback.Continue()
+            return true
+        }
+
+        override fun getResponseHeaders(response: CefResponse, responseLength: IntRef, redirectUrl: StringRef) {
+            response.status = if (requested != null) 206 else 200
+            response.mimeType = mimeType
+            response.setHeaderByName("Accept-Ranges", "bytes", true)
+            if (requested != null) response.setHeaderByName("Content-Range", "bytes $start-$end/$length", true)
+            responseLength.set(remaining.toInt())
+        }
+
+        override fun readResponse(dataOut: ByteArray, bytesToRead: Int, bytesRead: IntRef, callback: CefCallback): Boolean {
+            val count = if (remaining > 0) input.read(dataOut, 0, minOf(bytesToRead.toLong(), remaining).toInt()) else -1
+            if (count <= 0) {
+                input.close()
+                bytesRead.set(0)
+                return false
+            }
+            remaining -= count
+            bytesRead.set(count)
+            return true
+        }
+
+        override fun cancel() {
+            input.close()
+        }
     }
 
     private class Page(private val body: ByteArray?) : CefResourceHandlerAdapter() {

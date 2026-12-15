@@ -2,6 +2,7 @@ package com.nerijus.cadence.desktop.app
 
 import com.nerijus.cadence.app.AppContainer
 import com.nerijus.cadence.config.AppConfig
+import com.nerijus.cadence.desktop.browser.DesktopAudioPlayer
 import com.nerijus.cadence.desktop.browser.DesktopWebPlayer
 import com.nerijus.cadence.model.AppError
 import com.nerijus.cadence.storage.DesktopStorage
@@ -9,18 +10,19 @@ import org.cef.CefApp
 import java.util.Properties
 
 /** The desktop app's container: settings and files under the user's app data, YouTube's player
- *  in offscreen Chromium. Sign-in and downloaded songs' playback come later. */
+ *  and downloaded songs in offscreen Chromium. Sign-in comes later. */
 class DesktopAppContainer private constructor(
     storage: DesktopStorage,
     config: AppConfig,
     app: CefApp,
     appVersion: String,
+    private val audio: DesktopAudioPlayer = DesktopAudioPlayer(app),
 ) : AppContainer(
     storage = storage,
     config = config,
     auth = NoGoogleAccount,
     webPlayer = DesktopWebPlayer(app),
-    audioFiles = UnsupportedAudioFilePlayer(),
+    audioFiles = audio,
     appVersion = appVersion,
 ) {
     val artwork = DesktopArtworkLoader(storage.cacheDirectory.resolve("Artwork")).apply {
@@ -28,6 +30,11 @@ class DesktopAppContainer private constructor(
     }
 
     override suspend fun connectAccount() = throw AppError.MissingClientId
+
+    override fun release() {
+        super.release()
+        audio.release()
+    }
 
     companion object {
         /** Makes the container once Chromium is ready, from the values the build wrote. */
