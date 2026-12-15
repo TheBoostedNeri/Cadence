@@ -14,6 +14,7 @@ final class AppEnvironment {
     let lyrics: LyricsService
     let catalogBrowser: CatalogBrowser
     let likes: YouTubeLikes
+    let downloads: DownloadStore
     let router: AppRouter
     let search: SearchSession
     let homeFeed: HomeFeed
@@ -37,6 +38,7 @@ final class AppEnvironment {
         lyrics = LyricsService()
         catalogBrowser = CatalogBrowser(config: config)
         likes = YouTubeLikes(api: api, auth: auth)
+        downloads = DownloadStore(context: modelContainer.mainContext)
 
         let matcher = YouTubeMatcher(api: api)
         player.matchYouTubeVideo = { track in
@@ -56,13 +58,31 @@ final class AppEnvironment {
         library.matchYouTubeVideo = { track in
             try await matcher.match(track)
         }
+
+        // Downloads: album songs find their video first, and lyrics are saved with each song.
+        let downloads = downloads
+        let lyrics = lyrics
+        downloads.matchYouTubeVideo = { track in
+            try await matcher.match(track)
+        }
+        downloads.findLyrics = { track in
+            (try? await lyrics.lyrics(for: track, duration: track.duration)) ?? nil
+        }
+        lyrics.savedLyrics = { [weak downloads] track in
+            guard let downloads, downloads.isEnabled else { return nil }
+            return downloads.savedLyrics(forVideoID: track.id)
+        }
+        player.downloadedAudio = { [weak downloads] videoID in
+            guard let downloads, downloads.isEnabled else { return nil }
+            return downloads.audioFile(forVideoID: videoID)
+        }
         hub.onServiceChanged = {
             library.reset()
         }
 
         let recents = RecentsStore(context: modelContainer.mainContext)
-        player.onTrackStarted = { track in
-            recents.record(track)
+        player.onTrackStarted = { [weak downloads] track in
+            recents.record(downloads?.withOnlineArtwork(track) ?? track)
         }
     }
 
@@ -270,6 +290,7 @@ enum StorageKey {
     static let wordByWordLyrics = "experimental.wordByWordLyrics"
     static let musicService = "musicService"
     static let youtubeBackgroundPlay = "experimental.youtubeBackgroundPlay"
+    static let downloads = "experimental.downloads"
     static let youtubeMatches = "youtubeMatches"
     static let songVersions = "songVersions"
     static let playerVolume = "playerVolume"
@@ -292,6 +313,7 @@ extension View {
             .environment(environment.lyrics)
             .environment(environment.catalogBrowser)
             .environment(environment.likes)
+            .environment(environment.downloads)
             .environment(environment.router)
             .environment(environment.search)
             .environment(environment.homeFeed)

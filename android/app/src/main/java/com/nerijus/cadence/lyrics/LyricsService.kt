@@ -46,6 +46,9 @@ class LyricsService(context: Context) {
         }
     private var wordSweep by mutableStateOf(settingsStore.getBoolean(WORD_SWEEP_KEY, false))
 
+    /** Lyrics kept with a downloaded song, so they show offline. */
+    var savedLyrics: ((String) -> Lyrics?)? = null
+
     /** Null values remember songs LRCLIB has no lyrics for. The same song can be picked
      *  differently for a recording of another length, so the length is part of the key. */
     private val cache = mutableMapOf<Pair<String, Int?>, Lyrics?>()
@@ -53,6 +56,7 @@ class LyricsService(context: Context) {
     /** The best lyrics for `track` as it plays, `duration` seconds long, or null when LRCLIB has
      *  none. Pass the length the player reports, which can differ from the song's. */
     suspend fun lyrics(track: Track, duration: Double?): Lyrics? {
+        savedLyrics?.invoke(track.id)?.let { return it }
         val length = duration ?: track.duration
         val key = track.id to length?.roundToInt()
         if (key in cache) return cache[key]

@@ -24,6 +24,9 @@ enum Radius {
 
 /// Fixed icon dimensions for decorative symbols.
 enum IconSize {
+    /// The download mark beside a song row's duration.
+    static let downloadBadge: CGFloat = 14
+    static let downloadRingWidth: CGFloat = 2
     static let large: CGFloat = 32
     static let xLarge: CGFloat = 56
     static let hero: CGFloat = 96
@@ -109,6 +112,9 @@ enum Layout {
     /// How much a parallax hero's artwork holds back as the page scrolls: at 0.5 it moves at
     /// half the page's speed, so the sheet below slides up over it.
     static let heroParallaxRate: CGFloat = 0.5
+    /// About how far a Mac window's toolbar reaches down from the top edge: a hero is over it
+    /// until its sheet rises this far.
+    static let heroToolbarClearance: CGFloat = 60
     /// How far Home is pulled down before it refreshes, about where the system's own does.
     static let pullToRefreshDistance: CGFloat = 110
     /// How far a hero's blurred backdrop reaches above it: more than any pull-down, refresh

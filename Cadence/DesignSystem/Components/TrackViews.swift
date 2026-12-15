@@ -21,6 +21,7 @@ struct TrackRow<Accessory: View>: View {
                     .lineLimit(1)
             }
             Spacer(minLength: Spacing.small)
+            DownloadBadge(track: track)
             accessory
         }
         .contentShape(.rect)
@@ -245,6 +246,7 @@ struct TrackMenuItems: View {
         Button("Add to Playlist…", systemImage: "text.badge.plus") {
             router.addToPlaylist([track])
         }
+        DownloadMenuItems(track: track)
         if showsAlbum {
             Button("Go to Album", systemImage: "square.stack") {
                 router.showAlbum(for: track)

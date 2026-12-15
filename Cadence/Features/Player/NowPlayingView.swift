@@ -1001,9 +1001,10 @@ struct NowPlayingView: View {
     }
 
     /// Music videos show their video, as the Song and Video switch chooses; songs show their
-    /// artwork while the player plays from its hidden spot (see `MainTabView`).
+    /// artwork while the player plays from its hidden spot (see `MainTabView`). A downloaded
+    /// music video plays as audio from its file, so it shows its artwork too.
     private func showsVideo(for track: Track) -> Bool {
-        track.showsVideo
+        track.showsVideo && !player.isPlayingDownload
     }
 
     // MARK: Menu and cover

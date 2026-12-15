@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-nonisolated struct LyricLine: Identifiable, Hashable, Sendable {
+nonisolated struct LyricLine: Identifiable, Hashable, Codable, Sendable {
     let id: Int
     /// Seconds from the start of the recording the lyrics were timed against.
     let time: TimeInterval
@@ -19,7 +19,8 @@ nonisolated struct LyricLine: Identifiable, Hashable, Sendable {
     }
 }
 
-nonisolated enum Lyrics: Equatable, Sendable {
+/// Codable so downloaded songs can keep their lyrics for offline listening.
+nonisolated enum Lyrics: Equatable, Codable, Sendable {
     case synced([LyricLine])
     case plain(String)
     case instrumental
@@ -37,6 +38,8 @@ final class LyricsService {
     @ObservationIgnored private let decoder = JSONDecoder()
     /// `nil` values remember songs LRCLIB has no lyrics for.
     @ObservationIgnored private var cache: [CacheKey: Lyrics?] = [:]
+    /// Lyrics saved with a downloaded song, which show without a connection.
+    @ObservationIgnored var savedLyrics: ((Track) -> Lyrics?)?
 
     /// The same song can be picked differently for a recording of another length.
     private struct CacheKey: Hashable {
@@ -54,6 +57,7 @@ final class LyricsService {
     /// Pass the length the player reports: a YouTube video found for an album song can be a
     /// music video that runs longer than the album version `track` describes.
     func lyrics(for track: Track, duration: TimeInterval?) async throws -> Lyrics? {
+        if let saved = savedLyrics?(track) { return saved }
         let duration = duration ?? track.duration
         let key = CacheKey(trackID: track.id, seconds: duration.map { Int($0.rounded()) })
         if let cached = cache[key] { return cached }

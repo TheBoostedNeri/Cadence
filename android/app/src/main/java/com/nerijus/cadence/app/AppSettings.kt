@@ -15,6 +15,7 @@ class AppSettings(context: Context) {
     private val store = appContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     private var backgroundPlay by mutableStateOf(store.getBoolean(BACKGROUND_PLAY_KEY, false))
+    private var downloads by mutableStateOf(store.getBoolean(DOWNLOADS_KEY, false))
     private var onboardingDone by mutableStateOf(store.getBoolean(ONBOARDING_KEY, false))
     private var chosenAccent by mutableStateOf(
         AppAccent.entries.firstOrNull { it.name.equals(store.getString(ACCENT_KEY, null), ignoreCase = true) }
@@ -29,6 +30,16 @@ class AppSettings(context: Context) {
         set(enabled) {
             backgroundPlay = enabled
             store.edit { putBoolean(BACKGROUND_PLAY_KEY, enabled) }
+        }
+
+    /** Experimental and unofficial: save YouTube songs on this device to play offline. Breaks
+     *  YouTube's Terms, so it's off unless turned on in Settings. Turning it off hides downloads
+     *  and plays songs online again, but keeps the files. */
+    var isDownloadsEnabled: Boolean
+        get() = downloads
+        set(enabled) {
+            downloads = enabled
+            store.edit { putBoolean(DOWNLOADS_KEY, enabled) }
         }
 
     var hasCompletedOnboarding: Boolean
@@ -63,6 +74,7 @@ class AppSettings(context: Context) {
 
     private companion object {
         const val BACKGROUND_PLAY_KEY = "experimental.youtubeBackgroundPlay"
+        const val DOWNLOADS_KEY = "experimental.downloads"
         const val ONBOARDING_KEY = "hasCompletedOnboarding"
         const val AUTOPLAY_KEY = "autoplay"
         const val ACCENT_KEY = "appAccent"

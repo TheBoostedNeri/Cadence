@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.nerijus.cadence.app.AppContainer
 import com.nerijus.cadence.app.CadenceApp
 import com.nerijus.cadence.app.LocalAppContainer
+import com.nerijus.cadence.app.LocalDownloads
 import com.nerijus.cadence.app.LocalImageLoader
 import com.nerijus.cadence.app.LocalPlayer
 import com.nerijus.cadence.designsystem.CadenceTheme
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
                 LocalAppContainer provides container,
                 LocalImageLoader provides container.imageLoader,
                 LocalPlayer provides container.player,
+                LocalDownloads provides container.downloads,
             ) {
                 CadenceTheme(accent = container.settings.accent) {
                     CadenceApp()

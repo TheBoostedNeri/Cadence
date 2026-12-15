@@ -100,6 +100,7 @@ object HttpStatus {
     const val UNAUTHORIZED = 401
     const val FORBIDDEN = 403
     const val NOT_FOUND = 404
+    const val PARTIAL_CONTENT = 206
 }
 
 object NetworkPolicy {
@@ -144,6 +145,20 @@ object PlaybackPolicy {
     const val AUTOPLAY_REFILL_THRESHOLD = 3
     /** Autoplay songs Up Next lists. */
     const val AUTOPLAY_PREVIEW_LIMIT = 10
+}
+
+object DownloadPolicy {
+    private const val BYTES_PER_MEGABYTE = 1_024 * 1_024
+    /** YouTube slows long single requests to playback speed, so audio is fetched in ranges. */
+    const val CHUNK_BYTES = 10L * BYTES_PER_MEGABYTE
+    /** The folder in the app's private files that holds downloaded songs. */
+    const val DIRECTORY = "downloads"
+    const val LIST_FILE = "downloads.json"
+    const val AUDIO_EXTENSION = "m4a"
+    const val ARTWORK_EXTENSION = "jpg"
+    const val PARTIAL_EXTENSION = "part"
+    /** YouTube's audio servers expect a browser; NewPipe sends the same. */
+    const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
 }
 
 object LyricsEndpoint {

@@ -27,6 +27,7 @@ struct MainTabView: View {
     @Environment(ServiceHub.self) private var hub
     @Environment(LibraryStore.self) private var library
     @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+    @Environment(DownloadStore.self) private var downloads
     @Namespace private var nowPlayingTransition
 
     #if os(macOS)
@@ -76,6 +77,7 @@ struct MainTabView: View {
         #endif
         // Theatre Mode leaves no Now Playing panel to present it.
         .addToPlaylistSheet(isActive: !player.isNowPlayingPresented || router.isTheatreActive)
+        .errorAlert(Binding(get: { downloads.failure }, set: { downloads.failure = $0 }))
         .background(alignment: .bottomLeading) {
             // The YouTube player lives here whenever Now Playing isn't showing a music video:
             // songs show their artwork there instead, and Now Playing may be closed. Moving it

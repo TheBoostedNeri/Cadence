@@ -4,6 +4,7 @@ struct PlaylistsView: View {
     @Environment(ServiceHub.self) private var hub
     @Environment(LibraryStore.self) private var library
     @Environment(\.isWideLayout) private var isWideLayout
+    @AppStorage(StorageKey.downloads) private var isDownloadsEnabled = false
     @State private var isCreatingPlaylist = false
     @State private var renaming: Playlist?
     @State private var deleting: Playlist?
@@ -20,6 +21,16 @@ struct PlaylistsView: View {
                 .navigationTitle("Playlists")
                 .catalogPageDestinations()
                 .toolbar {
+                    #if os(iOS)
+                    // Downloads open from here whatever state the playlists are in, offline included.
+                    if isDownloadsEnabled {
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink(value: LibraryPage.downloads) {
+                                Label("Downloads", systemImage: "arrow.down.circle")
+                            }
+                        }
+                    }
+                    #endif
                     if hub.catalog.isConnected && hub.catalog.capabilities.contains(.createPlaylists) {
                         ToolbarItem(placement: .primaryAction) {
                             Button("New Playlist", systemImage: "plus") { isCreatingPlaylist = true }
@@ -29,6 +40,13 @@ struct PlaylistsView: View {
                 .navigationDestination(for: Playlist.self) { playlist in
                     PlaylistDetailView(playlist: playlist)
                         .pushedPage()
+                }
+                .navigationDestination(for: LibraryPage.self) { page in
+                    switch page {
+                    case .downloads:
+                        DownloadsView()
+                            .pushedPage()
+                    }
                 }
                 .sheet(isPresented: $isCreatingPlaylist) {
                     CreatePlaylistSheet()

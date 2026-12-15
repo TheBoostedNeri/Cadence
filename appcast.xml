@@ -6,6 +6,33 @@
     <language>en</language>
     <!-- Newest first. scripts/release-mac.sh adds each release here. -->
     <item>
+      <title>0.4.2</title>
+      <pubDate>Mon, 14 Dec 2026 12:51:24 +0000</pubDate>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>0.4.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/TheBoostedNeri/Cadence/releases/tag/v0.4.2</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TheBoostedNeri/Cadence/releases/download/v0.4.2/Cadence-0.4.2-macOS.zip" type="application/octet-stream" sparkle:edSignature="PcdBdX5qiF1o3hqrjuvNdfCVaFssl0i5sGeTY662moiYl+i6dSM4D1IuJpoaAXR/9516Iu5W2a4D7vwEMbimCg==" length="6998382"/>
+    </item>
+    <item>
+      <title>0.4.1</title>
+      <pubDate>Mon, 14 Dec 2026 12:43:23 +0000</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>0.4.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/TheBoostedNeri/Cadence/releases/tag/v0.4.1</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TheBoostedNeri/Cadence/releases/download/v0.4.1/Cadence-0.4.1-macOS.zip" type="application/octet-stream" sparkle:edSignature="83xbDMaXm7C8SBKOpTb52lpsMeHYQgwFAQDIj8lfPMKBltqyK/NiKUC/DnDNYl7Ooo1467iCSuNWQoQNYo3JCA==" length="6989743"/>
+    </item>
+    <item>
+      <title>0.4.0</title>
+      <pubDate>Mon, 14 Dec 2026 12:18:47 +0000</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/TheBoostedNeri/Cadence/releases/tag/v0.4.0</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/TheBoostedNeri/Cadence/releases/download/v0.4.0/Cadence-0.4.0-macOS.zip" type="application/octet-stream" sparkle:edSignature="LLlKultOe6ExFQhaLd7F7y+vYZL9Jd6bqWFPrOziYomXIgfJPp6FIGXbcBK2ms+9tTPyeFYXo0q3aGdIwPIYAg==" length="6989741"/>
+    </item>
+    <item>
       <title>0.3.5</title>
       <pubDate>Wed, 09 Dec 2026 10:42:45 +0000</pubDate>
       <sparkle:version>8</sparkle:version>

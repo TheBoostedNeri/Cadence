@@ -2,26 +2,19 @@ package com.nerijus.cadence.features.settings
 
 import android.Manifest
 import android.os.Build
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.nerijus.cadence.designsystem.AppAccent
-import com.nerijus.cadence.designsystem.Layout
-import com.nerijus.cadence.designsystem.TouchTarget
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,18 +24,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.PhonelinkLock
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,7 +51,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,19 +63,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.nerijus.cadence.app.AppTab
 import com.nerijus.cadence.app.LocalAppContainer
 import com.nerijus.cadence.app.LocalRouter
+import com.nerijus.cadence.app.Route
 import com.nerijus.cadence.config.LegalLink
+import com.nerijus.cadence.designsystem.AppAccent
 import com.nerijus.cadence.designsystem.ArtworkSize
+import com.nerijus.cadence.designsystem.Layout
 import com.nerijus.cadence.designsystem.Palette
 import com.nerijus.cadence.designsystem.Spacing
+import com.nerijus.cadence.designsystem.TouchTarget
 import com.nerijus.cadence.designsystem.components.ArtworkImage
 import com.nerijus.cadence.designsystem.components.SubPage
 import com.nerijus.cadence.features.account.ConnectAccountButton
+import com.nerijus.cadence.features.downloads.RemoveAllDownloadsDialog
+import com.nerijus.cadence.model.AppError
 import com.nerijus.cadence.model.ChannelProfile
 import com.nerijus.cadence.model.LoadState
-import com.nerijus.cadence.model.AppError
 import kotlinx.coroutines.launch
 
 /** The YouTube account, experimental options, what's configured, and the legal links YouTube's
@@ -92,6 +100,9 @@ fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<LoadState<ChannelProfile?>>(LoadState.Idle) }
     var isConfirmingDisconnect by remember { mutableStateOf(false) }
+    var isConfirmingRemoveDownloads by remember { mutableStateOf(false) }
+    val downloads = container.downloads
+    val context = LocalContext.current
     val close = { router.isSettingsPresented = false }
     // Background play works without it; the notification just doesn't show.
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -179,6 +190,39 @@ fun SettingsScreen() {
                 }
             }
 
+            Section(
+                footer = "Unofficial and for personal use only: saves YouTube songs on this device to play without a connection. " +
+                    "It may stop working when YouTube changes; songs already downloaded keep playing.",
+            ) {
+                ToggleRow("YouTube Downloads", Icons.Outlined.DownloadForOffline, settings.isDownloadsEnabled) { isOn ->
+                    settings.isDownloadsEnabled = isOn
+                }
+                if (settings.isDownloadsEnabled && downloads.songs.isNotEmpty()) {
+                    ListItem(
+                        headlineContent = { Text("Downloaded Songs") },
+                        leadingContent = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
+                        trailingContent = { Text(downloads.songs.size.toString()) },
+                        modifier = Modifier.clickable {
+                            close()
+                            router.select(AppTab.Playlists)
+                            router.push(Route.Downloads)
+                        },
+                        colors = clear(),
+                    )
+                    ListItem(
+                        headlineContent = { Text("Storage Used") },
+                        trailingContent = { Text(Formatter.formatShortFileSize(context, downloads.totalBytes)) },
+                        colors = clear(),
+                    )
+                    ListItem(
+                        headlineContent = { Text("Remove All Downloads", color = MaterialTheme.colorScheme.error) },
+                        leadingContent = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                        modifier = Modifier.clickable { isConfirmingRemoveDownloads = true },
+                        colors = clear(),
+                    )
+                }
+            }
+
             Section("Configuration", footer = "Set these in Config/Secrets.xcconfig, then build the app again. Browsing works with an API key or a connected account.") {
                 StatusRow("YouTube API key", container.api.hasApiKey)
                 StatusRow("Google client ID", auth.isConfigured)
@@ -204,6 +248,10 @@ fun SettingsScreen() {
                 AccentPicker(settings.accent, onChoose = settings::chooseAccent)
             }
         }
+    }
+
+    if (isConfirmingRemoveDownloads) {
+        RemoveAllDownloadsDialog(onDismiss = { isConfirmingRemoveDownloads = false }) { downloads.removeAll() }
     }
 
     if (isConfirmingDisconnect) {

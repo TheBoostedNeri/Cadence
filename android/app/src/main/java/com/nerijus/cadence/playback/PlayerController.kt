@@ -29,6 +29,7 @@ import com.nerijus.cadence.model.AppError
 import com.nerijus.cadence.model.PlaybackFailure
 import com.nerijus.cadence.model.QueueItem
 import com.nerijus.cadence.model.Track
+import java.io.File
 import kotlin.math.abs
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
@@ -97,11 +98,19 @@ class PlayerController(context: Context, private val config: AppConfig, private 
         private set
     /** Finds catalog songs to play after `track` once the queue runs out. */
     var findAutoplayTracks: (suspend (Track) -> List<Track>)? = null
+    /** A video's downloaded audio file, when it has one and downloads are on. */
+    var downloadedAudio: ((String) -> File?)? = null
+    /** The video a catalog song was downloaded as, so it plays offline without matching. */
+    var downloadedTrack: ((Track) -> Track?)? = null
+    /** Whether the current song plays from its downloaded file rather than YouTube's player. */
+    var isPlayingDownload by mutableStateOf(false)
+        private set
 
     val currentTrack: Track? get() = currentIndex?.let(queue::getOrNull)
     /** Whether Now Playing holds the player itself: only for a music video, and only while it's
      *  open. Otherwise the player plays from its hidden spot. */
-    val showsVideoInNowPlaying: Boolean get() = isNowPlayingPresented && currentTrack?.showsVideo == true
+    val showsVideoInNowPlaying: Boolean
+        get() = isNowPlayingPresented && currentTrack?.showsVideo == true && !isPlayingDownload
     val isPlaying: Boolean get() = status == PlaybackStatus.Playing || status == PlaybackStatus.Buffering
     val hasNext: Boolean
         get() = currentIndex?.let { it + 1 < queue.size || repeatMode == RepeatMode.All } == true
@@ -115,6 +124,10 @@ class PlayerController(context: Context, private val config: AppConfig, private 
     /** YouTube plays while the app is on screen, Now Playing open or not, and in the background
      *  only under background play. */
     private val isPlaybackAllowed: Boolean get() = !isAppInBackground || isBackgroundPlayEnabled
+
+    /** Plays downloaded songs. They don't go through YouTube's player, so they may play in the
+     *  background without background play. */
+    private val localAudio = LocalAudioPlayer(context).apply { onEvent = ::handle }
 
     private val mainThread = Handler(Looper.getMainLooper())
     private val scope = MainScope()
@@ -398,12 +411,13 @@ class PlayerController(context: Context, private val config: AppConfig, private 
         val index = currentIndex ?: return
         when (status) {
             PlaybackStatus.Ended, PlaybackStatus.Idle, is PlaybackStatus.Failed -> load(index)
-            else -> evaluate(PlayerBridge.PLAY)
+            else -> if (isPlayingDownload) localAudio.play() else evaluate(PlayerBridge.PLAY)
         }
     }
 
     fun pause() {
-        if (status.isActive) evaluate(PlayerBridge.PAUSE)
+        if (!status.isActive) return
+        if (isPlayingDownload) localAudio.pause() else evaluate(PlayerBridge.PAUSE)
     }
 
     /** Swaps the song for its music video, or the video for the song, like YouTube Music's Song
@@ -436,7 +450,7 @@ class PlayerController(context: Context, private val config: AppConfig, private 
         currentTime = seconds
         pendingSeek = PendingSeek(seconds, TimeSource.Monotonic.markNow())
         seekCount += 1
-        evaluate(PlayerBridge.seek(seconds))
+        if (isPlayingDownload) localAudio.seek(seconds) else evaluate(PlayerBridge.seek(seconds))
     }
 
     // Now Playing and the app's visibility
@@ -453,7 +467,7 @@ class PlayerController(context: Context, private val config: AppConfig, private 
     /** Called when the app leaves the screen. Without background play, YouTube stops. */
     fun handleAppBackgrounded() {
         isAppInBackground = true
-        if (!isBackgroundPlayEnabled) pause()
+        if (!isBackgroundPlayEnabled && !isPlayingDownload) pause()
     }
 
     /** Called when the app is back on screen. */
@@ -468,6 +482,7 @@ class PlayerController(context: Context, private val config: AppConfig, private 
 
     fun release() {
         scope.cancel()
+        localAudio.stop()
         webView.destroy()
     }
 
@@ -492,6 +507,24 @@ class PlayerController(context: Context, private val config: AppConfig, private 
         matchJob?.cancel()
         matchJob = null
         status = PlaybackStatus.Loading
+        // A catalog song that was downloaded plays as the video it was saved as.
+        if (track.needsYouTubeMatch) {
+            downloadedTrack?.invoke(track)?.let { video ->
+                queue = queue.toMutableList().apply { set(index, video) }
+                load(index, startingAt)
+                return
+            }
+        }
+        val file = if (track.needsYouTubeMatch) null else downloadedAudio?.invoke(track.id)
+        if (file != null) {
+            // The web player stays paused on its old video while the file plays.
+            evaluate(PlayerBridge.PAUSE)
+            pendingVideoId = null
+            isPlayingDownload = true
+            localAudio.load(file, startingAt, autoplay = true)
+            return
+        }
+        stopDownloadPlayback()
         if (track.needsYouTubeMatch) {
             pendingVideoId = null
             matchJob = scope.launch { loadMatch(track, index) }
@@ -512,6 +545,12 @@ class PlayerController(context: Context, private val config: AppConfig, private 
 
     /** Catalog songs come from Apple, so their YouTube video is found first. The match takes the
      *  song's place in the queue, so it's only looked up once. */
+    private fun stopDownloadPlayback() {
+        if (!isPlayingDownload) return
+        isPlayingDownload = false
+        localAudio.stop()
+    }
+
     private suspend fun loadMatch(track: Track, index: Int) {
         val match = try {
             val matcher = matchYouTubeVideo ?: throw AppError.Playback(PlaybackFailure.NoYouTubeMatch)
@@ -544,6 +583,8 @@ class PlayerController(context: Context, private val config: AppConfig, private 
     private val isFindingVideo: Boolean get() = matchJob != null
 
     private fun handle(message: PlayerBridge.Message) {
+        // The web player's events are stale while a download plays.
+        if (isPlayingDownload && message != PlayerBridge.Message.Ready) return
         when (message) {
             PlayerBridge.Message.Ready -> {
                 isPlayerReady = true
@@ -581,11 +622,25 @@ class PlayerController(context: Context, private val config: AppConfig, private 
                 reportTrackStartIfNeeded()
             }
             PlayerBridge.State.Paused, PlayerBridge.State.Cued -> status = PlaybackStatus.Paused
-            PlayerBridge.State.Ended -> {
-                status = PlaybackStatus.Ended
-                val index = currentIndex
-                if (repeatMode == RepeatMode.One && index != null) load(index) else next()
+            PlayerBridge.State.Ended -> trackDidEnd()
+        }
+    }
+
+    private fun trackDidEnd() {
+        status = PlaybackStatus.Ended
+        val index = currentIndex
+        if (repeatMode == RepeatMode.One && index != null) load(index) else next()
+    }
+
+    private fun handle(event: LocalAudioPlayer.Event) {
+        if (!isPlayingDownload) return
+        when (event) {
+            is LocalAudioPlayer.Event.Status -> {
+                status = event.status
+                if (event.status == PlaybackStatus.Playing) reportTrackStartIfNeeded()
             }
+            is LocalAudioPlayer.Event.Progress -> applyReportedPosition(event.current, event.duration)
+            LocalAudioPlayer.Event.Ended -> trackDidEnd()
         }
     }
 

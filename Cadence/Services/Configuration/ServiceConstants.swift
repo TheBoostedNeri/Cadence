@@ -94,6 +94,7 @@ nonisolated enum YouTubePlayerErrorCode {
 
 nonisolated enum HTTPStatus {
     static let success = 200..<300
+    static let partialContent = 206
     static let unauthorized = 401
     static let forbidden = 403
     static let notFound = 404
@@ -152,6 +153,16 @@ nonisolated enum PlaybackPolicy {
 
 nonisolated enum RecentsPolicy {
     static let maxEntries = 200
+}
+
+nonisolated enum DownloadPolicy {
+    /// YouTube throttles one long request for a whole file, so audio comes in pieces this big,
+    /// the way yt-dlp fetches it.
+    static let chunkSize: Int64 = 10 * 1_024 * 1_024
+    /// The folder in Application Support that keeps downloaded songs and their artwork.
+    static let folderName = "Downloads"
+    static let audioExtension = "m4a"
+    static let artworkExtension = "jpg"
 }
 
 nonisolated enum LyricsEndpoint {

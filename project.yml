@@ -17,6 +17,11 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     from: 2.10.1
+  # Extracts YouTube audio on the device for the experimental Downloads (iPhone and iPad only).
+  # Only its local extraction is used; its remote mode would send video IDs to another server.
+  YouTubeKit:
+    url: https://github.com/alexeichhorn/YouTubeKit
+    from: 0.4.9
 
 targets:
   Cadence:
@@ -44,12 +49,14 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_PREVIEWS: YES
         CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - package: YouTubeKit
     info:
       path: Cadence/Resources/Info.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.3.5"
-        CFBundleVersion: "8"
+        CFBundleShortVersionString: "0.4.2"
+        CFBundleVersion: "11"
         UILaunchScreen: {}
         # One window only: the app has a single player, which can't be shown in two places.
         UIApplicationSceneManifest:
@@ -102,8 +109,8 @@ targets:
       path: Cadence/Resources/Info-macOS.plist
       properties:
         CFBundleDisplayName: Cadence
-        CFBundleShortVersionString: "0.3.5"
-        CFBundleVersion: "8"
+        CFBundleShortVersionString: "0.4.2"
+        CFBundleVersion: "11"
         LSApplicationCategoryType: public.app-category.music
         # Sparkle reads the feed from main and checks each update's EdDSA signature against
         # this key; the private half is in the release machine's login Keychain.
