@@ -468,13 +468,13 @@ enum Theatre {
         /// The loosest spring, quick and all but unbouncing, so lines only just trail.
         static let response: Double = 0.2
         static let damping: Double = 0.95
-        /// The tightest spring, for the line right by the pointer: it barely trails, but
-        /// still eases rather than snapping.
-        static let minResponse: Double = 0.05
+        /// The tightest spring, for the line right by the pointer: it trails least, but still
+        /// smooths the scroll's steps as the lines around it do, rather than showing each one.
+        static let minResponse: Double = 0.1
         /// A move bigger than this in one step is a jump, not a scroll, and nothing trails.
         static let maxStep: CGFloat = 240
         /// How many spring strengths lines are grouped into, each group moved in one update.
-        static let springLevels = 6
+        static let springLevels = 12
         /// Lines report where they are to the nearest this many points as they scroll past.
         static let positionStep: CGFloat = 8
     }
