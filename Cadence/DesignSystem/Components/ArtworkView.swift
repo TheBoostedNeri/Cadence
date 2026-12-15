@@ -7,6 +7,8 @@ struct ArtworkView: View {
     var size: CGFloat?
     var cornerRadius: CGFloat = Radius.small
     var placeholderSymbol = "music.note"
+    /// A smaller image of the same artwork, likely loaded already, shown while `url` loads.
+    var previewURL: URL?
 
     var body: some View {
         Rectangle()
@@ -17,10 +19,18 @@ struct ArtworkView: View {
                         image
                             .resizable()
                             .scaledToFill()
+                    } else if let previewURL, previewURL != url {
+                        AsyncImage(url: previewURL) { preview in
+                            if let image = preview.image {
+                                image
+                                    .resizable()
+                                    .scaledToFill()
+                            } else {
+                                placeholder
+                            }
+                        }
                     } else {
-                        Image(systemName: placeholderSymbol)
-                            .font(.system(size: (size ?? ArtworkSize.header) * Layout.placeholderSymbolScale))
-                            .foregroundStyle(Palette.textSecondary)
+                        placeholder
                     }
                 }
             }
@@ -31,6 +41,12 @@ struct ArtworkView: View {
             // spilled over the middle of the app, so nothing there could be clicked.
             .contentShape(.rect(cornerRadius: cornerRadius))
             .accessibilityHidden(true)
+    }
+
+    private var placeholder: some View {
+        Image(systemName: placeholderSymbol)
+            .font(.system(size: (size ?? ArtworkSize.header) * Layout.placeholderSymbolScale))
+            .foregroundStyle(Palette.textSecondary)
     }
 }
 

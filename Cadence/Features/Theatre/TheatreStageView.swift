@@ -9,7 +9,6 @@ import SwiftUI
 /// the picture.
 struct TheatreStageView: View {
     let size: CGSize
-    let artworkNamespace: Namespace.ID
     /// The controls are put away while nothing's touched.
     let isQuiet: Bool
 
@@ -175,7 +174,6 @@ struct TheatreStageView: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(.rect(cornerRadius: Theatre.stageCornerRadius, style: .continuous))
-        .matchedGeometryEffect(id: model.launchTile ?? .screen(.stage), in: artworkNamespace)
         .shadow(color: Palette.shadow, radius: Theatre.focusShadowRadius, y: Theatre.focusShadowOffsetY)
         // Artwork eases back while paused, like Apple Music; the video stays put.
         .scaleEffect(track.showsVideo || player.isPlaying || player.status == .loading ? 1 : Layout.pausedArtworkScale)

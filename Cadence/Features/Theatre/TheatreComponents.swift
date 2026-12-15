@@ -83,8 +83,7 @@ extension TheatreItem {
         at index: Int,
         id: String,
         player: PlayerController,
-        badge: String? = nil,
-        onPlay: @escaping () -> Void = {}
+        badge: String? = nil
     ) -> TheatreItem {
         let track = tracks[index]
         return TheatreItem(
@@ -102,7 +101,6 @@ extension TheatreItem {
             } else {
                 player.play(tracks, startingAt: index)
             }
-            onPlay()
         }
     }
 
@@ -170,7 +168,6 @@ struct TheatreTile: View {
     let item: TheatreItem
     let focusID: TheatreFocusID
     let side: CGFloat
-    let artworkNamespace: Namespace.ID
 
     @Environment(TheatreModel.self) private var model
     @Environment(PlayerController.self) private var player
@@ -238,9 +235,6 @@ struct TheatreTile: View {
         }
         .frame(width: side, height: side)
         .clipShape(shape)
-        // Each tile is its own source; the stage's artwork takes the ID of the tile that
-        // started the song, so it grows out of that tile and settles back into it.
-        .matchedGeometryEffect(id: focusID, in: artworkNamespace)
         // Cast by the tile's shape behind the artwork rather than by the artwork itself: a
         // shape's shadow draws without rendering the artwork offscreen and blurring it, which
         // every tile would otherwise redo each frame as tiles spring about while scrolling.
@@ -286,7 +280,6 @@ struct TheatrePlaceholderTile: View {
 struct TheatreShelfRow: View {
     let shelf: TheatreShelf
     let tileSide: CGFloat
-    let artworkNamespace: Namespace.ID
 
     @Environment(TheatreModel.self) private var model
 
@@ -310,6 +303,7 @@ struct TheatreShelfRow: View {
             .opacity(hasFocus ? Opacity.opaque : Opacity.secondaryOnMedia)
             .padding(.horizontal, Theatre.edgeMargin)
             .animation(Theatre.focusSpring, value: hasFocus)
+            .theatreFeather()
             .theatreEdgeBlur()
             .theatreTrail()
             .accessibilityAddTraits(.isHeader)
@@ -326,8 +320,7 @@ struct TheatreShelfRow: View {
                                 TheatreTile(
                                     item: item,
                                     focusID: .item(row: shelf.id, index: index),
-                                    side: tileSide,
-                                    artworkNamespace: artworkNamespace
+                                    side: tileSide
                                 )
                                 .theatreTrail(anchor: .item(.item(row: shelf.id, index: index)))
                                 .id(index)
@@ -695,6 +688,8 @@ struct TheatreStatusView: View {
         .foregroundStyle(Palette.onPlayer)
         .frame(maxWidth: Theatre.heroTextMaxWidth)
         .padding(Theatre.edgeMargin)
+        // It arrives with the page's items, as one.
+        .theatreFeather()
     }
 }
 

@@ -19,7 +19,6 @@ struct TheatreHeroContent {
 struct TheatreShelvesPage: View {
     let key: TheatrePageKey
     let size: CGSize
-    let artworkNamespace: Namespace.ID
     let hero: TheatreHeroContent
     var buttons: [TheatreButton] = []
     let shelves: [TheatreShelf]
@@ -72,7 +71,7 @@ struct TheatreShelvesPage: View {
                             if wrapsShelves {
                                 grid(shelf)
                             } else {
-                                TheatreShelfRow(shelf: shelf, tileSide: tileSide, artworkNamespace: artworkNamespace)
+                                TheatreShelfRow(shelf: shelf, tileSide: tileSide)
                             }
                         }
                         // Its title and tiles follow the page's springs one by one: moving the
@@ -185,8 +184,7 @@ struct TheatreShelvesPage: View {
                 TheatreTile(
                     item: item,
                     focusID: .item(row: shelf.id, index: index),
-                    side: tileSide,
-                    artworkNamespace: artworkNamespace
+                    side: tileSide
                 )
                 .theatreTrail(anchor: .item(.item(row: shelf.id, index: index)))
                 .id("\(shelf.id).\(index)")
@@ -270,19 +268,24 @@ struct TheatreHeroText<Footer: View>: View {
                     .textCase(.uppercase)
                     .tracking(Theatre.eyebrowTracking)
                     .foregroundStyle(Palette.theatreAccent)
+                    .theatreFeather()
             }
+            // Each line arrives in its turn with the page's items.
             Text(title)
                 .font(Typography.theatreDisplay)
                 .lineLimit(2)
                 .minimumScaleFactor(Theatre.titleMinimumScale)
+                .theatreFeather()
             if !subtitle.isEmpty {
                 Text(subtitle)
                     .font(Typography.theatreHeroSubtitle)
                     .lineLimit(2)
                     .opacity(Opacity.secondaryOnMedia)
+                    .theatreFeather()
             }
             footer
                 .padding(.top, Spacing.xSmall)
+                .theatreFeather()
         }
         .foregroundStyle(Palette.onPlayer)
         .frame(maxWidth: Theatre.heroTextMaxWidth, alignment: .leading)
@@ -298,6 +301,9 @@ struct TheatreListHeader {
     let title: String
     var subtitle = ""
     var artworkURL: URL?
+    /// The artwork's small image, shown in its place at once while the full-size one loads,
+    /// so the header arrives with its picture rather than gaining it after the songs.
+    var artworkPreviewURL: URL?
     var symbol = "music.note.list"
     /// A genre's color, in place of artwork.
     var tint: Color?
@@ -366,12 +372,15 @@ struct TheatreListPage<Accessory: View>: View {
                     ArtworkView(
                         url: header.artworkURL,
                         cornerRadius: Theatre.stageCornerRadius,
-                        placeholderSymbol: header.symbol
+                        placeholderSymbol: header.symbol,
+                        previewURL: header.artworkPreviewURL
                     )
                 }
             }
             .frame(width: artworkSide, height: artworkSide)
             .shadow(color: Palette.shadow, radius: Theatre.focusShadowRadius, y: Theatre.focusShadowOffsetY)
+            // The header's parts arrive in their turns with the songs.
+            .theatreFeather()
 
             VStack(alignment: .leading, spacing: Spacing.small) {
                 if let eyebrow = header.eyebrow {
@@ -392,7 +401,9 @@ struct TheatreListPage<Accessory: View>: View {
                         .opacity(Opacity.secondaryOnMedia)
                 }
             }
+            .theatreFeather()
             accessory
+                .theatreFeather()
             ViewThatFits(in: .horizontal) {
                 TheatreButtonRow(buttons: buttons)
                 VStack(alignment: .leading, spacing: Spacing.medium) {

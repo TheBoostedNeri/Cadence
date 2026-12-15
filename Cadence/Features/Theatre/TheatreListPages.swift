@@ -26,7 +26,8 @@ struct TheatrePlaylistPage: View {
                 eyebrow: "Playlist",
                 title: current.title,
                 subtitle: String(localized: "\(current.itemCount) songs"),
-                artworkURL: current.largeArtworkURL ?? current.artworkURL
+                artworkURL: current.largeArtworkURL ?? current.artworkURL,
+                artworkPreviewURL: current.artworkURL
             ),
             buttons: [TheatreButton].playShuffle("playlist", isEnabled: !tracks.isEmpty) { shuffled in
                 player.play(shuffled ? tracks.shuffled() : tracks)
@@ -131,6 +132,7 @@ private struct TheatreRecentPlays: View {
                 title: String(localized: "Recently Played"),
                 subtitle: String(localized: "On \(service.name)"),
                 artworkURL: recentPlays.first.flatMap { $0.largeArtworkURL ?? $0.artworkURL },
+                artworkPreviewURL: recentPlays.first.flatMap { $0.artworkURL },
                 symbol: "clock.arrow.circlepath"
             ),
             buttons: recentPlays.isEmpty ? [
@@ -215,6 +217,7 @@ struct TheatreChartPage: View {
                 title: String(localized: "Top Songs"),
                 subtitle: hub.catalog.chartDescription,
                 artworkURL: tracks.first.flatMap { $0.largeArtworkURL ?? $0.artworkURL },
+                artworkPreviewURL: tracks.first.flatMap { $0.artworkURL },
                 symbol: "chart.line.uptrend.xyaxis"
             ),
             buttons: [TheatreButton].playShuffle("chart", isEnabled: !tracks.isEmpty) { shuffled in
@@ -255,6 +258,7 @@ struct TheatreRecentlyAddedPage: View {
                 eyebrow: "Your Playlists",
                 title: String(localized: "Recently Added"),
                 artworkURL: tracks.first.flatMap { $0.largeArtworkURL ?? $0.artworkURL },
+                artworkPreviewURL: tracks.first.flatMap { $0.artworkURL },
                 symbol: "plus.circle"
             ),
             buttons: [TheatreButton].playShuffle("recentlyAdded", isEnabled: !tracks.isEmpty) { shuffled in
@@ -511,7 +515,7 @@ struct TheatreAlbumPage: View {
 
     private func header(_ album: Album?) -> TheatreListHeader {
         guard let album else {
-            return TheatreListHeader(eyebrow: "Album", title: track.albumTitle ?? track.title, subtitle: track.artist, artworkURL: track.largeArtworkURL ?? track.artworkURL, symbol: "square.stack")
+            return TheatreListHeader(eyebrow: "Album", title: track.albumTitle ?? track.title, subtitle: track.artist, artworkURL: track.largeArtworkURL ?? track.artworkURL, artworkPreviewURL: track.artworkURL, symbol: "square.stack")
         }
         var details = [album.artist]
         if let year = album.releaseYear { details.append(String(year)) }
@@ -521,6 +525,7 @@ struct TheatreAlbumPage: View {
             title: album.title,
             subtitle: details.joined(separator: " · "),
             artworkURL: album.largeArtworkURL ?? album.artworkURL,
+            artworkPreviewURL: album.artworkURL,
             symbol: "square.stack"
         )
     }
@@ -533,7 +538,6 @@ struct TheatreAlbumPage: View {
 struct TheatreArtistPage: View {
     let track: Track
     let size: CGSize
-    let artworkNamespace: Namespace.ID
 
     @Environment(CatalogBrowser.self) private var catalog
     @Environment(PlayerController.self) private var player
@@ -548,7 +552,6 @@ struct TheatreArtistPage: View {
         TheatreShelvesPage(
             key: key,
             size: size,
-            artworkNamespace: artworkNamespace,
             hero: TheatreHeroContent(
                 eyebrow: "Artist",
                 title: loaded?.name ?? track.artist,
@@ -590,10 +593,7 @@ struct TheatreArtistPage: View {
         let tracks = playable(artist)
         if !tracks.isEmpty {
             shelves.append(TheatreShelf.from(.loaded(tracks), id: "artist.top", title: "Top Songs", retry: {}) { tracks, index in
-                var item = TheatreItem.track(tracks, at: index, id: "artist.top", player: player) {
-                    model.launchTile = .item(row: "artist.top", index: index)
-                    router.theatreScreen = .stage
-                }
+                var item = TheatreItem.track(tracks, at: index, id: "artist.top", player: player)
                 item.menu = .track(tracks[index], showsArtist: false)
                 return item
             })
@@ -644,6 +644,7 @@ struct TheatreArtistSongsPage: View {
                 title: artist.name,
                 subtitle: String(localized: "\(tracks.count) songs"),
                 artworkURL: tracks.first.flatMap { $0.largeArtworkURL ?? $0.artworkURL },
+                artworkPreviewURL: tracks.first.flatMap { $0.artworkURL },
                 symbol: "music.mic"
             ),
             buttons: [TheatreButton].playShuffle("artistSongs", isEnabled: !tracks.isEmpty) { shuffled in

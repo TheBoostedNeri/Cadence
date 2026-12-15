@@ -455,6 +455,22 @@ final class TheatreMenuRowLayout {
 /// The More menu over Theatre Mode: a pane of glass that grows out of the item it's for, with
 /// the actions on it and a sheen flowing down them to the one chosen. Theatre Mode dims the
 /// screen behind it.
+/// A menu pane's runs of rows flying in, one per menu shown in it, made as each is first drawn.
+@MainActor
+final class TheatreMenuRuns {
+    private var serial: Int?
+    private var current: TheatreFeatherRun?
+
+    func run(for serial: Int) -> TheatreFeatherRun {
+        if let current, self.serial == serial { return current }
+        // The pane's first menu grows out of what opened it; later ones take its place.
+        let run = TheatreFeatherRun(.arriving, after: self.serial == nil ? Theatre.featherMenuDelay : 0)
+        self.serial = serial
+        current = run
+        return run
+    }
+}
+
 struct TheatreMenuOverlay: View {
     let menu: TheatreMenu
     /// The most height the pane takes before its rows scroll.
@@ -464,6 +480,15 @@ struct TheatreMenuOverlay: View {
     /// Where the rows are in the scroll view as it scrolls, read when needed rather than
     /// redrawn for.
     @State private var layout = TheatreMenuRowLayout()
+    /// Each menu shown here's rows flying in, one after the other.
+    @State private var runs = TheatreMenuRuns()
+    /// Holds the sheen back until the focused row's turn to arrive has come.
+    @State private var isLensHeld = true
+    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+
+    /// The run for the menu showing: the pane's first waits for it to grow out of what opened
+    /// it, which would hide the first rows' swings; one taking another's place goes at once.
+    private var arrival: TheatreFeatherRun { runs.run(for: model.menuSerial) }
 
     /// The rows fill the pane, scrolling behind the header over their top and the hints under
     /// their bottom, which blur them away as they pass, as a bar's edge does on iOS.
@@ -531,6 +556,7 @@ struct TheatreMenuOverlay: View {
         ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 VStack(spacing: Spacing.xSmall) {
+                    // Made anew for each menu shown, so a menu taking another's place flies in.
                     ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
                         row(item, index: index)
                             .theatreScrollEdgeBlur()
@@ -546,7 +572,20 @@ struct TheatreMenuOverlay: View {
                             .id(index)
                     }
                 }
-                .theatreLensHost(TheatreMenuLensKey.self, material: .sheen, pressSerial: model.menuPresses)
+                .id(model.menuSerial)
+                .theatreLensHost(TheatreMenuLensKey.self, material: .sheen, pressSerial: model.menuPresses, isHidden: isLensHeld)
+                .task(id: model.menuSerial) {
+                    guard !isReduceMotionEnabled else {
+                        isLensHeld = false
+                        return
+                    }
+                    isLensHeld = true
+                    // A turn after the header's.
+                    let turn = Double(min(model.menuIndex + 1, Theatre.featherInMaxSteps)) * Theatre.featherInStep
+                    try? await Task.sleep(for: .seconds(max(arrival.start.timeIntervalSinceNow, 0) + turn + Theatre.featherLiveAfter))
+                    guard !Task.isCancelled else { return }
+                    isLensHeld = false
+                }
                 // Room for the sheen to swell and stretch past a row without its edges cut off,
                 // which is also the space between the rows and the header and hints.
                 .padding(Theatre.menuFocusRoom)
@@ -557,8 +596,19 @@ struct TheatreMenuOverlay: View {
             .scrollBounceBehavior(.always)
             .scrollIndicators(.hidden)
             .theatreScrollTrailSource(.vertical)
-            .safeAreaInset(edge: .top, spacing: Spacing.none) { top }
-            .safeAreaInset(edge: .bottom, spacing: Spacing.none) { hints }
+            // The header first, then the rows, then the hints, one after the other.
+            .safeAreaInset(edge: .top, spacing: Spacing.none) {
+                top
+                    .theatreFeather(index: -1)
+                    .environment(\.theatreFeatherArrival, arrival)
+                    .id(model.menuSerial)
+            }
+            .safeAreaInset(edge: .bottom, spacing: Spacing.none) {
+                hints
+                    .theatreFeather(index: menu.items.count)
+                    .environment(\.theatreFeatherArrival, arrival)
+                    .id(model.menuSerial)
+            }
             .frame(maxHeight: maxHeight)
             .fixedSize(horizontal: false, vertical: true)
             .onChange(of: model.menuIndex) { previous, index in
@@ -632,6 +682,9 @@ struct TheatreMenuOverlay: View {
                     model.menuIndex = index
                 }
             }
+            // Outermost, so until it's swung in the pointer can't pick it, nor grow it mid-swing.
+            .theatreFeather(index: index)
+            .environment(\.theatreFeatherArrival, arrival)
             .accessibilityAddTraits(.isButton)
     }
 }

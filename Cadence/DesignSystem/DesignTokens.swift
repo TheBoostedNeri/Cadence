@@ -282,6 +282,8 @@ enum Theatre {
     /// The top bar's distance from the window's top edge, clear of the traffic lights' row.
     static let topBarInset: CGFloat = 20
     static let topBarItemSpacing: CGFloat = 6
+    /// The pointer rests on a section tab this long before it grows, widening the bar.
+    static let tabGrowthDwell: Double = 0.15
     /// How tall the top bar's pills are, sections and all; Settings and Back are circles this wide.
     static let topBarPillHeight: CGFloat = 34
     /// The hero takes this much of the window's height above the shelves.
@@ -443,9 +445,50 @@ enum Theatre {
     static let recedeScale: CGFloat = 0.94
     static let recedeBlur: CGFloat = 20
     static let arriveScale: CGFloat = 1.06
-    /// A page sinking back as the next rises from behind it.
-    static let pageDepthScale: CGFloat = 0.97
-    static let pageDepthBlur: CGFloat = 12
+    /// Pages change as on Windows Phone, item by item: the items in view of the page leaving
+    /// fly off one after the other, from the bottom up, then the next page's fly in from the
+    /// top down, all swinging on one hinge at the page's leading edge. Forward they travel right
+    /// to left; back, left to right. Menu rows arrive like this as the menu opens.
+    /// Like the classic turnstile: a gentle swing, a fade that runs with it, and no shading.
+    static let featherPerspective: CGFloat = 0.35
+    /// Turned away mid-swing, an item darkens this much.
+    static let featherShade: Double = 0
+    /// Arriving, each item swings round from edge-on, most of the way at once and then easing
+    /// off over a long, slow finish, so it comes to rest gently rather than stopping...
+    static let featherInAngle: Double = 90
+    static let featherIn: Animation = .timingCurve(0.05, 0.95, 0.02, 1, duration: 0.25)
+    /// ...while it travels this far in from the trailing side, then glides slowly the last of
+    /// the way into place.
+    static let featherDistance: CGFloat = 70
+    static let featherSettle: Animation = .timingCurve(0.02, 0.95, 0.05, 1, duration: 0.9)
+    /// It fades in with its swing: unseen while edge-on, all there well before it's flat.
+    static let featherFadeIn: Animation = .easeOut(duration: 0.1)
+    /// Each step of the wave this long after the last, up to this many, so a full page never
+    /// drags: past it, the rest go together.
+    static let featherInStep: Double = 0.035
+    static let featherInMaxSteps = 12
+    /// A menu's rows wait this long for its pane to grow out of what opened it, which would
+    /// otherwise hide the first rows' swings.
+    static let featherMenuDelay: Double = 0.12
+    /// An item takes the pointer, and the highlight, this long after its swing starts.
+    static let featherLiveAfter: Double = 0.12
+    /// Leaving, each item swings on round to edge-on, fading as it goes, on the same swing...
+    static let featherOutAngle: Double = 90
+    static let featherOutSlide: CGFloat = 0
+    static let featherOut: Animation = .easeIn(duration: 0.15)
+    /// ...each this long after the last, up to this many steps: quicker than arriving.
+    static let featherOutStep: Double = 0.015
+    static let featherOutMaxSteps = 8
+    /// How long the page leaving takes, all its items gone, before the next one's arrive.
+    static let featherOutTotal: Double = 0.28
+    /// Items appearing this long after their page or menu was due, scrolled into view, just show.
+    static let featherWindow: Double = 0.5
+    /// The focus lens comes back this long after a page's items start arriving.
+    static let featherLensHold: Double = 0.15
+    /// A page's runs are let go this long after they start.
+    static let featherRunLifetime: Double = 3
+    /// Sorting top to bottom, items within this much of each other count as one row.
+    static let featherRowTolerance: CGFloat = 12
     /// A new song's artwork slides in from the side, growing from this size.
     static let trackChangeScale: CGFloat = 0.9
     static let trackChangeOffset: CGFloat = 120
@@ -545,6 +588,52 @@ enum Theatre {
         /// Glass in a row of controls melts together when closer than this. Just under the
         /// controls' spacing, so they stand apart until one swells.
         static let mergeSpacing: CGFloat = 15
+        /// The Now Playing tab and the song's chip turn into each other through a drop of
+        /// glass, like the Dynamic Island taking a second activity. Leaving the sections, the
+        /// tab's end of their glass waits `splitPause` for the ripple's first beat, then tears
+        /// off and grows into the chip in one motion on `expandSpring`, as the sections' glass
+        /// closes on `splitSpring`. Glass melts across `tearSpacing` as it starts, easing back
+        /// over `snapRamp`, so the neck between them thins until it snaps. The chip's content
+        /// is uncovered as the glass grows over it, the tab's symbol giving way to its artwork
+        /// over `contentSwap`, `contentSwapDelay` in; after `expandSettle` the chip takes over.
+        /// Back to the tab, the chip shrinks into it on `expandSpring`, landing after
+        /// `landing`, and the tab shows over `tabReveal`.
+        static let splitPause: Double = 0.08
+        /// Further than the sections and the chip ever melt, but short of the bar's other
+        /// glass, across the wordmark or the clock.
+        static let tearSpacing: CGFloat = 56
+        /// The drop grows into the chip, or shrinks into the tab, without its edge overshooting:
+        /// the chip bounces as a whole instead. The sections' glass springs closed or open.
+        static let expandSpring: Animation = .spring(duration: 0.5, bounce: 0.08)
+        static let splitSpring: Animation = .spring(duration: 0.55, bounce: 0.24)
+        static let contentSwapDelay: Double = 0.05
+        static let contentSwap: Double = 0.22
+        /// When the chip takes over from the drop, once the drop's bounce has died down.
+        static let expandSettle: Double = 1.0
+        static let landing: Double = 0.32
+        /// Landing, the tab shows this quickly, over the drop that brought its symbol, and
+        /// the drop stays this much longer, under it, for its wobble to die down.
+        static let tabReveal: Double = 0.15
+        static let landingSettle: Double = 0.3
+        /// The chip overshooting its place along the bar as it arrives, this far into growing:
+        /// heading `bounceOvershoot` past it on `bounceOutSpring`, turned back after
+        /// `bounceKick` while still moving, and bouncing back to rest on `bounceSpring`.
+        static let bounceAt: Double = 0.18
+        static let bounceKick: Double = 0.14
+        static let bounceOutSpring: Animation = .spring(duration: 0.4, bounce: 0)
+        static let bounceOvershoot: CGFloat = 10
+        static let bounceSpring: Animation = .spring(duration: 0.5, bounce: 0.45)
+        /// Coming back, the sections' glass opens for the tab, and the drop sets off once
+        /// it's laid out.
+        static let layoutBeat: Double = 0.03
+        /// The longest the drop waits for the tab to say where it is.
+        static let placeTimeout: Double = 0.25
+        /// How long the neck takes to thin until it snaps, or to reach out to a landing drop.
+        static let snapRamp: Double = 0.45
+        /// The sections sliding over as the chip makes room or gives it back, and how long
+        /// the tab waits for them to settle before tearing off.
+        static let slideSpring: Animation = .spring(duration: 0.35, bounce: 0.2)
+        static let slideSettle: Double = 0.3
         /// A pressed control dips, then swells into its neighbours before springing back.
         static let pressDip: CGFloat = 0.94
         static let pressSwell: CGFloat = 1.2
@@ -561,20 +650,13 @@ enum Theatre {
         static let knobStretchDuration: Double = 0.12
         static let knobSettle: Double = 0.4
 
-        // Budding and sweeping
+        // Budding
 
         /// Menus and panels grow out of what opened them on this spring...
         static let budSpring: Animation = .spring(duration: 0.5, bounce: 0.24)
         /// ...from no smaller than this, and as blurred as this.
         static let budMinScale: CGFloat = 0.12
         static let budBlur: CGFloat = 10
-        /// Changing pages, a pane of glass this share of the window wide crosses it.
-        static let sweepWidthFraction: CGFloat = 0.38
-        static let sweepDuration: Double = 0.62
-        /// Mid-crossing, the pane stretches this much along its way and leans this far.
-        static let sweepStretch: CGFloat = 0.35
-        static let sweepSkew: CGFloat = 0.16
-        static let sweepFade: Double = 0.1
     }
 
     // MARK: Type

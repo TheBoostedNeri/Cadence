@@ -51,15 +51,19 @@ struct TheatreSettingsPage: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Spacing.large) {
+            // Each part arrives in its turn with the rows.
             Image(systemName: "gearshape.fill")
                 .font(Typography.theatreDisplay)
                 .frame(width: Theatre.settingsIconSide, height: Theatre.settingsIconSide)
                 .glassEffect(.regular, in: .rect(cornerRadius: Theatre.stageCornerRadius))
+                .theatreFeather()
             Text("Settings")
                 .font(Typography.theatreStageTitle)
+                .theatreFeather()
             Text("Choose a setting with the arrows and Return. Esc goes back.")
                 .font(Typography.theatreTileTitle)
                 .opacity(Opacity.secondaryOnMedia)
+                .theatreFeather()
         }
         .foregroundStyle(Palette.onPlayer)
     }
@@ -111,6 +115,7 @@ struct TheatreSettingsPage: View {
                 .tracking(Theatre.eyebrowTracking)
                 .opacity(Opacity.secondaryOnMedia)
                 .padding(.horizontal, Spacing.large)
+                .theatreFeather()
                 .theatreEdgeBlur()
                 .theatreTrail()
             ForEach(group.rows) { row in
@@ -123,6 +128,7 @@ struct TheatreSettingsPage: View {
                     .font(Typography.theatreTileSubtitle)
                     .opacity(Opacity.secondaryOnMedia)
                     .padding(.horizontal, Spacing.large)
+                    .theatreFeather()
                     .theatreEdgeBlur()
                     .theatreTrail()
             }
@@ -464,7 +470,10 @@ private struct TheatreSettingRow: View {
                 .theatreFocusable(focusID, lens: nil) { _ in action() }
                 .accessibilityElement(children: .combine)
         } else {
+            // A row with nothing to do, like one that's unavailable, isn't focusable, which
+            // is what flies the others in; it flies in with them all the same.
             content
+                .theatreFeather()
                 .accessibilityElement(children: .combine)
         }
     }

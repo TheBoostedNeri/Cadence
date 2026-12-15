@@ -154,8 +154,6 @@ final class TheatreModel {
     /// the content out from under it.
     private(set) var focusMovedByKeyboard = true
     private(set) var activation: TheatreActivation?
-    /// The tile that started the song, which the stage's artwork grows out of.
-    var launchTile: TheatreFocusID?
     var stagePanel: StagePanel?
     /// Nothing has been pressed or moved for a while.
     private(set) var isIdle = false
@@ -171,6 +169,9 @@ final class TheatreModel {
     var menuIndex = 0
     /// Bumped by every pick in the menu, which ripples its lens.
     private(set) var menuPresses = 0
+    /// Bumped by every menu shown, even one taking another's place as an item opens it, so its
+    /// rows fly in afresh.
+    private(set) var menuSerial = 0
     /// What's typed in the menu's field.
     var menuText = ""
     /// Where the focus lens was as the menu opened, which the menu grows out of.
@@ -429,6 +430,7 @@ final class TheatreModel {
             menuOrigin = focusFrame ?? lensFrame
         }
         self.menu = menu
+        menuSerial += 1
         menuText = menu.field?.text ?? ""
         menuIndex = menu.items.firstIndex { $0.isEnabled } ?? 0
     }
@@ -668,6 +670,8 @@ private struct TheatreFocusable: ViewModifier {
                 if isInside { model.pointerEntered(id) } else { model.pointerExited(id) }
             }
             .onTapGesture { model.activate(id) }
+            // Outside the pointer's handlers, so until it's swung in the pointer can't take it.
+            .theatreFeather()
             .onChange(of: model.activation) { _, activation in
                 guard let activation, activation.target == id else { return }
                 if activation.kind == .more {

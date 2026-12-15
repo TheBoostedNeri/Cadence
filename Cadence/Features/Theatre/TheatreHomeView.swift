@@ -8,7 +8,6 @@ import SwiftUI
 /// Signed out, the hero offers to connect.
 struct TheatreHomeView: View {
     let size: CGSize
-    let artworkNamespace: Namespace.ID
 
     @Environment(TheatreModel.self) private var model
     @Environment(TheatreMenuContext.self) private var menus
@@ -28,7 +27,6 @@ struct TheatreHomeView: View {
         TheatreShelvesPage(
             key: .section(.home),
             size: size,
-            artworkNamespace: artworkNamespace,
             hero: hero(feature),
             buttons: buttons(feature),
             shelves: shelves
@@ -67,7 +65,6 @@ struct TheatreHomeView: View {
         if let feature, !feature.tracks.isEmpty {
             buttons.append(TheatreButton(id: "home.play", title: "Play", systemImage: "play.fill", isProminent: true, menu: .track(feature.tracks[0])) { kind in
                 player.play(kind == .alternate ? feature.tracks.shuffled() : feature.tracks)
-                router.theatreScreen = .stage
             })
         }
         if !hub.catalog.isConnected {
@@ -153,9 +150,7 @@ struct TheatreHomeView: View {
         retry: @escaping () async -> Void = {}
     ) -> TheatreShelf {
         let shelf = TheatreShelf.from(state, id: id, title: title, subtitle: subtitle, retry: retry) { tracks, index in
-            TheatreItem.track(tracks, at: index, id: id, player: player) {
-                launchStage(from: .item(row: id, index: index))
-            }
+            TheatreItem.track(tracks, at: index, id: id, player: player)
         }
         // A shelf showing only part of what there is ends in a way to see all of it.
         guard let page, let count = state.value?.count, count > Theatre.shelfLimit else { return shelf }
@@ -174,11 +169,6 @@ struct TheatreHomeView: View {
             router.theatreScreen = .playlists
         }
         return TheatreShelf(id: shelf.id, title: shelf.title, content: .items(shelf.items + [seeAll]))
-    }
-
-    private func launchStage(from tile: TheatreFocusID) {
-        model.launchTile = tile
-        router.theatreScreen = .stage
     }
 }
 
@@ -208,7 +198,6 @@ extension TheatreItem {
 /// Theatre Mode's Discover: what's trending on the service, then every genre to explore.
 struct TheatreDiscoverView: View {
     let size: CGSize
-    let artworkNamespace: Namespace.ID
 
     @Environment(HomeFeed.self) private var feed
     @Environment(ServiceHub.self) private var hub
@@ -220,7 +209,6 @@ struct TheatreDiscoverView: View {
         TheatreShelvesPage(
             key: .section(.discover),
             size: size,
-            artworkNamespace: artworkNamespace,
             hero: TheatreHeroContent(
                 eyebrow: "Discover",
                 title: String(localized: "Browse"),
@@ -241,7 +229,6 @@ struct TheatreDiscoverView: View {
             },
             TheatreButton(id: "discover.shuffle", title: "Shuffle the Chart", systemImage: "shuffle") { _ in
                 player.play(chart.shuffled())
-                router.theatreScreen = .stage
             },
         ]
     }
@@ -256,10 +243,7 @@ struct TheatreDiscoverView: View {
                 title: "Trending Now",
                 retry: { await feed.loadTrending(force: true) }
             ) { tracks, index in
-                TheatreItem.track(tracks, at: index, id: "chart", player: player, badge: "\(index + 1)") {
-                    model.launchTile = .item(row: "chart", index: index)
-                    router.theatreScreen = .stage
-                }
+                TheatreItem.track(tracks, at: index, id: "chart", player: player, badge: "\(index + 1)")
             })
         }
         let genres = MusicGenre.all.enumerated().map { index, genre in
@@ -284,7 +268,6 @@ struct TheatreDiscoverView: View {
 /// Theatre Mode's Playlists: every playlist as a big tile in a grid, after a New Playlist tile.
 struct TheatrePlaylistsView: View {
     let size: CGSize
-    let artworkNamespace: Namespace.ID
 
     @Environment(ServiceHub.self) private var hub
     @Environment(LibraryStore.self) private var library
@@ -296,7 +279,6 @@ struct TheatrePlaylistsView: View {
         TheatreShelvesPage(
             key: .section(.playlists),
             size: size,
-            artworkNamespace: artworkNamespace,
             hero: TheatreHeroContent(
                 eyebrow: "Library",
                 title: String(localized: "Playlists"),
@@ -341,7 +323,9 @@ struct TheatrePlaylistsView: View {
             }, at: 0)
         }
         guard !items.isEmpty else { return [] }
-        return [TheatreShelf(id: "playlists", title: "Your Playlists", content: .items(items))]
+        // Not Home's "playlists": its tiles would take the same focus as Home's, and as one
+        // page leaves while the other arrives, both would answer to it at once.
+        return [TheatreShelf(id: "library.playlists", title: "Your Playlists", content: .items(items))]
     }
 
     private var status: TheatreStatusView.Status? {
