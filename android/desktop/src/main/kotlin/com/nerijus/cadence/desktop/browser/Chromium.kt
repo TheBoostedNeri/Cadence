@@ -47,7 +47,9 @@ object Chromium {
     private val extraSwitches = listOf(
         // The app starts each song itself, as the iPhone app's player does.
         "--autoplay-policy=no-user-gesture-required",
-        "--disable-features=SpareRendererForSitePerProcess",
+        // HardwareMediaKeyHandling would put each playing page in Windows' media controls, as
+        // YouTube's embed, with its video's title and no next or previous: Cadence shows its own.
+        "--disable-features=SpareRendererForSitePerProcess,HardwareMediaKeyHandling",
     )
 
     private fun cacheDirectory(): File {

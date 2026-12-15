@@ -51,6 +51,8 @@ import com.nerijus.cadence.storage.KeyValueStore
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import com.nerijus.cadence.desktop.windows.WindowsMediaControls
+import javax.swing.SwingUtilities
 
 /** Starts Cadence. With `--theatre-spike`, starts the Theatre Mode test instead. */
 fun main(args: Array<String>) {
@@ -92,6 +94,7 @@ fun main(args: Array<String>) {
                 showsSpike -> Spike(ready)
                 else -> {
                     val current = container ?: remember { DesktopAppContainer.create(ready) }.also { container = it }
+                    MediaControls(window.windowHandle, current.player)
                     Cadence(current)
                 }
             }
@@ -101,7 +104,7 @@ fun main(args: Array<String>) {
 
 /**
  * Escape goes back, as Android's Back does; Space plays or pauses, as in other players; and the
- * media keys work too when Windows passes them to the window rather than to [WindowsMediaKeys].
+ * media keys work too if Windows passes them to the window rather than to [MediaControls].
  */
 private fun handleKey(key: Key, container: DesktopAppContainer?): Boolean {
     if (key == Key.Escape) return DesktopBack.back()
@@ -132,27 +135,40 @@ private class PlacementKeeper(private val state: WindowState, private val store:
     }
 }
 
-/** The keyboard's media keys play, pause and skip while there's a song, wherever the focus is. */
+/**
+ * The song in Windows' media controls, which also bring the media keys here, wherever the focus
+ * is, while Cadence is the player Windows last heard from.
+ */
 @Composable
-private fun MediaKeys(player: PlayerController) {
-    val hasSong = player.currentTrack != null
-    DisposableEffect(player, hasSong) {
-        val keys = WindowsMediaKeys { key ->
-            when (key) {
-                MediaKey.PlayPause -> player.togglePlayPause()
-                MediaKey.Next -> player.next()
-                MediaKey.Previous -> player.previous()
-                MediaKey.Stop -> player.pause()
+private fun MediaControls(windowHandle: Long, player: PlayerController) {
+    val controls = remember(windowHandle, player) {
+        WindowsMediaControls.create(windowHandle) { button ->
+            SwingUtilities.invokeLater {
+                when (button) {
+                    WindowsMediaControls.Button.Play -> player.resume()
+                    WindowsMediaControls.Button.Pause, WindowsMediaControls.Button.Stop -> player.pause()
+                    WindowsMediaControls.Button.Next -> player.next()
+                    WindowsMediaControls.Button.Previous -> player.previous()
+                }
             }
         }
-        if (hasSong) keys.start()
-        onDispose { keys.stop() }
     }
+    DisposableEffect(controls) { onDispose { controls?.release() } }
+    val nowPlaying = player.currentTrack?.let { track ->
+        WindowsMediaControls.NowPlaying(
+            title = track.title,
+            artist = track.artist,
+            artworkUrl = track.largeArtworkUrl ?: track.artworkUrl,
+            isPlaying = player.isPlaying,
+            hasNext = player.hasNext,
+            hasPrevious = player.hasPrevious,
+        )
+    }
+    LaunchedEffect(controls, nowPlaying) { controls?.show(nowPlaying) }
 }
 
 @Composable
 private fun Cadence(container: DesktopAppContainer) {
-    MediaKeys(container.player)
     CompositionLocalProvider(
         LocalAppContainer provides container,
         LocalAppScope provides container.scope,

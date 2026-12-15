@@ -111,7 +111,7 @@ for about 2 seconds when playback resumes, despite `controls: 0`.
    - Settings and tokens: Windows Credential Manager instead of Android's storage.
    - Downloads: NewPipeExtractor is plain Java and works as it is. Local playback needs an
      audio player.
-   - Media keys and Windows' media overlay (SMTC).
+   - Media keys and Windows' media overlay (SMTC). Done: see `WindowsMediaControls` below.
    - An installer (MSI through Compose's packaging) and updates.
 3. Port Theatre Mode itself, then a Mac-style main window (sidebar and player bar).
 
@@ -164,13 +164,19 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
   asks the Desktop Window Manager for the dark title bar while the app is dark.
   `WindowPlacement` saves the window's place, size and maximized state in
   `Settings/Window.properties` and reopens it there, unless that would be off every screen.
-- **Keys**: Space plays and pauses when nothing focused took it. `WindowsMediaKeys` registers the
-  media keys as Windows hot keys (on their own thread, through the foreign function API) only
-  while a song is loaded, since Windows gives each hot key to one app. Its test posts the hot-key
-  message rather than pressing a key: a real press, sent by `keybd_event` while Cadence held the
-  key, arrived once and went missing once, so it is not yet known whether something on this PC
-  (keyboard software, a hook) can take the keys first. The System Media Transport Controls
-  (Windows' media overlay, with the song's title) would be the fuller way, through WinRT.
+- **Windows' media controls**: `WindowsMediaControls` puts the song (title, artist, artwork,
+  playing or paused, whether next and previous can go) in the System Media Transport Controls,
+  the overlay with the volume and media keys, Quick Settings and the lock screen. Their buttons
+  and the media keys come back to the player, the usual Windows way: to the app that played last.
+  It calls WinRT through `WinRt`, a small COM layer over the JDK's foreign function API, on a
+  thread of its own; the ButtonPressed handler is a hand-made COM object of upcall stubs.
+  Chromium's own media session (`HardwareMediaKeyHandling`) is switched off: it would show
+  YouTube's embed, with the video's title and no next or previous, since Chromium routes to the
+  frame that plays, and a page can't take that over (tried: a silent player in the page made no
+  session at all). Checked from outside with `GlobalSystemMediaTransportControlsSessionManager`
+  in PowerShell: one Cadence session, with its title and artwork, and Next, Pause and Play from
+  Windows reached the player; it was gone once the app closed. Media keys aren't pressed in the
+  tests. Space plays and pauses when nothing focused took it.
 - **The theme sets the text colour** to the background's, so text outside a `Surface` (onboarding)
   isn't black on black. On desktop it was; check onboarding on a phone too.
 - **The desktop app's config**: `writeAppConfig` in `desktop/build.gradle.kts` writes

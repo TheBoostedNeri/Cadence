@@ -4,8 +4,9 @@ Cadence for Windows, in Kotlin and Compose Multiplatform for desktop. It runs th
 screens from the shared module. YouTube's IFrame player runs in an offscreen Chromium (JCEF), and
 each frame it paints is drawn by Compose like any other image, so the video can be scaled, moved,
 rounded and blurred. Downloaded songs play in Chromium too, saved as Opus since its build has no
-AAC. Escape and the mouse's back button go back, Space plays and pauses, and while a song is
-loaded the keyboard's media keys control Cadence wherever the focus is. The window opens where it
+AAC. Escape and the mouse's back button go back, and Space plays and pauses. The song shows in
+Windows' media controls, which with the keyboard's media keys control Cadence wherever the focus
+is, as with any player. The window opens where it
 was last closed. Google sign-in opens in your browser and comes
 back to the app on this PC.
 
