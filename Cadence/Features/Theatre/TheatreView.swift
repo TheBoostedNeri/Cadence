@@ -425,6 +425,12 @@ private struct TheatreTopBar: View {
 
     private var screen: TheatreScreen { router.theatreScreen }
 
+    /// The section tab showing the focus, read from the tabs' own flags so a focus move
+    /// elsewhere doesn't redraw the bar.
+    private var focusedTab: TheatreScreen? {
+        TheatreScreen.allCases.first { model.shows(.screen($0)) }
+    }
+
     var body: some View {
         TheatreTopBarLayout(spacing: Spacing.large) {
             HStack(spacing: Spacing.large) {
@@ -439,6 +445,9 @@ private struct TheatreTopBar: View {
             trailingItems
         }
         .animation(Motion.standard, value: screen)
+        // A focused tab widens the bar's glass, and the bar settles around it, all on the
+        // tab's own spring rather than snapping while the tab grows.
+        .animation(Theatre.focusSpring, value: focusedTab)
         // The picked section and the focus are drops of one liquid flowing along the bar, from
         // section to section and over to Settings, in front of the glass so it can't blur them.
         .theatreTopBarDroplets(pressSerial: model.activation?.serial ?? 0)
@@ -507,7 +516,7 @@ private struct TheatreTopBar: View {
         // The picked section's fill is one drop of the bar's liquid, the focus another.
         // While Settings is open, the picked drop sits on the gear instead.
         .theatreTopBarLens(.screen(screen), shape: .pill, isSelected: isSelected && !router.isTheatreSettingsShowing)
-        .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+        .modifier(TheatreRoomyGrowth(isFocused: isFocused))
         .animation(Theatre.focusSpring, value: isFocused)
         .animation(Theatre.focusSpring, value: isSelected)
         .contentShape(.capsule)
@@ -528,10 +537,12 @@ private struct TheatreTopBar: View {
             .settings,
             symbol: "gearshape.fill",
             title: "Settings",
-            isSelected: router.isTheatreSettingsShowing
+            isSelected: router.isTheatreSettingsShowing,
+            growsInPlace: false
         )
         .padding(Theatre.topBarItemSpacing)
         .glassEffect(.regular, in: .capsule)
+        .modifier(TheatreGlassGrowth(isFocused: model.shows(.settings)))
     }
 
     /// Back, at the bar's start, built like Settings: it steps back as Esc does, or leaves
@@ -542,16 +553,20 @@ private struct TheatreTopBar: View {
             .back,
             symbol: isExit ? "xmark" : "chevron.backward",
             title: isExit ? "Exit Theatre Mode" : "Back",
-            isSelected: false
+            isSelected: false,
+            growsInPlace: false
         )
         .padding(Theatre.topBarItemSpacing)
         .glassEffect(.regular, in: .capsule)
+        .modifier(TheatreGlassGrowth(isFocused: model.shows(.back)))
     }
 
     /// A button as tall as a section's pill, for Settings or Back: round around its symbol, and
     /// a pill once it's picked and shows its name too.
-    private func barPill(_ id: TheatreFocusID, symbol: String, title: LocalizedStringKey, isSelected: Bool) -> some View {
-        let isFocused = model.shows(id)
+    /// `growsInPlace` grows a focused pill inside the glass it shares with others; a button with
+    /// glass of its own grows the glass too, with `TheatreGlassGrowth`, so it never spills out.
+    private func barPill(_ id: TheatreFocusID, symbol: String, title: LocalizedStringKey, isSelected: Bool, growsInPlace: Bool = true) -> some View {
+        let isFocused = model.shows(id) && growsInPlace
         return HStack(spacing: Spacing.small) {
             Image(systemName: symbol)
                 .contentTransition(.symbolEffect(.replace))
@@ -566,7 +581,7 @@ private struct TheatreTopBar: View {
         .padding(.horizontal, isSelected ? Spacing.large : 0)
         .frame(minWidth: Theatre.topBarPillHeight, minHeight: Theatre.topBarPillHeight)
         .theatreTopBarLens(id, shape: .pill, isSelected: isSelected)
-        .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+        .modifier(TheatreRoomyGrowth(isFocused: isFocused))
         .animation(Theatre.focusSpring, value: isFocused)
         .animation(Theatre.focusSpring, value: isSelected)
         .contentShape(.capsule)
@@ -621,6 +636,31 @@ private struct TheatreTopBar: View {
 
 /// A playback button in the top bar's Now Playing chip: a symbol in a circle as tall as the
 /// bar's pills, holding the menu's sheen under the pointer and dipping as it's pressed.
+/// A top bar pill growing as it takes the focus inside the glass it shares, and making room
+/// for it across, so the bar's glass widens with it rather than the pill spilling past its edge.
+private struct TheatreRoomyGrowth: ViewModifier {
+    let isFocused: Bool
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+            .padding(.horizontal, isFocused ? width * (Theatre.focusedControlScale - 1) / 2 : 0)
+    }
+}
+
+/// A top bar button with glass of its own growing as it takes the focus, glass and all.
+private struct TheatreGlassGrowth: ViewModifier {
+    let isFocused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
+            .animation(Theatre.focusSpring, value: isFocused)
+    }
+}
+
 private struct TheatreChipControl: View {
     let symbol: String
     let label: LocalizedStringKey
@@ -647,6 +687,7 @@ private struct TheatreChipControl: View {
                 CubicKeyframe(Theatre.Glass.pressDip, duration: Theatre.Glass.pressDipDuration)
                 SpringKeyframe(1, duration: Theatre.Glass.pressSettle, spring: .bouncy)
             }
+            .theatreRipple(trigger: presses, in: Circle())
             .opacity(isEnabled ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isHovered)
             .contentShape(.circle)

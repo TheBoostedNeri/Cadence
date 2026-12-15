@@ -169,6 +169,8 @@ final class TheatreModel {
     /// The More menu, or a confirmation, prompt or notice, over everything.
     private(set) var menu: TheatreMenu?
     var menuIndex = 0
+    /// Bumped by every pick in the menu, which ripples its lens.
+    private(set) var menuPresses = 0
     /// What's typed in the menu's field.
     var menuText = ""
     /// Where the focus lens was as the menu opened, which the menu grows out of.
@@ -463,6 +465,7 @@ final class TheatreModel {
         let index = index ?? menuIndex
         guard canChooseMenuItem(at: index) else { return }
         let action = menu.items[index].action
+        menuPresses += 1
         self.menu = nil
         action()
     }

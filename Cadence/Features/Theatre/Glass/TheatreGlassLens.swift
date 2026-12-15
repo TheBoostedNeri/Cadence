@@ -202,6 +202,38 @@ struct TheatreLensReporter<Key: PreferenceKey>: ViewModifier where Key.Value == 
     }
 }
 
+// MARK: - Ripple
+
+extension View {
+    /// The ring a click sends out from a control the lens doesn't rest on, as the lens's own
+    /// press does: it grows a little past the control and fades.
+    func theatreRipple<S: InsettableShape>(trigger: Int, in shape: S) -> some View {
+        modifier(TheatreRipple(trigger: trigger, shape: shape))
+    }
+}
+
+private struct TheatreRipple<S: InsettableShape>: ViewModifier {
+    let trigger: Int
+    let shape: S
+    @Environment(\.accessibilityReduceMotion) private var isReduceMotionEnabled
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            shape
+                .strokeBorder(.white, lineWidth: Theatre.Glass.rippleWidth)
+                .keyframeAnimator(initialValue: Double(1), trigger: isReduceMotionEnabled ? 0 : trigger) { ring, progress in
+                    ring
+                        .scaleEffect(1 + (Theatre.Glass.rippleMaxScale - 1) * progress)
+                        .opacity(Theatre.Glass.rippleOpacity * (1 - progress))
+                } keyframes: { _ in
+                    LinearKeyframe(0, duration: 0)
+                    CubicKeyframe(1, duration: Theatre.Glass.rippleDuration)
+                }
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 // MARK: - The lens
 
 enum TheatreLensMaterial {
@@ -308,10 +340,19 @@ struct TheatreDropletLens: View {
         let _ = focusMotion.update(target: focusTarget, pressSerial: pressSerial, at: now, isReduceMotionEnabled: isReduceMotionEnabled, condenses: false)
         let isAtRest = focusMotion.isAtRest(at: now) && selectionMotion.isAtRest(at: now)
         TimelineView(.animation(minimumInterval: nil, paused: isAtRest)) { context in
+            let focusDrop = focusMotion.pose(toward: focusTarget, at: context.date)
             let drops = [
                 selectionMotion.pose(toward: selection, at: context.date),
-                focusMotion.pose(toward: focusTarget, at: context.date),
+                focusDrop,
             ].compactMap { $0 }
+            // A click's ring, from the focus drop, as the page lens sends one.
+            let ripple = focusDrop.flatMap { drop in
+                drop.ripple.map { progress in
+                    let grown = Self.scaled(Self.scaled(drop.rect, by: drop.scale), by: 1 + (Theatre.Glass.rippleMaxScale - 1) * progress)
+                    let shape = RoundedRectangle(cornerRadius: drop.radius * drop.scale, style: .continuous).path(in: grown)
+                    return (shape, Theatre.Glass.rippleOpacity * (1 - progress))
+                }
+            }
             // Only drops on the move reach for each other: at rest the blur is too slight to
             // bridge the gap between neighbours, so a neck grows as a drop pulls away and
             // snaps as it slows into place.
@@ -344,6 +385,15 @@ struct TheatreDropletLens: View {
             }
             .padding(-room)
             .opacity(Theatre.Glass.sheenOpacity)
+            .overlay {
+                if let (shape, opacity) = ripple {
+                    Canvas { context, _ in
+                        context.translateBy(x: room, y: room)
+                        context.stroke(shape, with: .color(.white.opacity(opacity)), lineWidth: Theatre.Glass.rippleWidth)
+                    }
+                    .padding(-room)
+                }
+            }
         }
         .transaction { $0.animation = nil }
         .allowsHitTesting(false)
@@ -392,8 +442,15 @@ final class TheatreLensMotion {
             value += velocity * time
         }
 
+        /// Close enough to rest for one measured in points.
         var isAtRest: Bool {
             abs(value) < Theatre.Glass.restDistance && abs(velocity) < Theatre.Glass.restSpeed
+        }
+
+        /// Close enough to rest for one measured as a share of full size, like the lens's
+        /// scale, where a point's worth of rest would count a lens still a fifth too small.
+        var isAtRestAsScale: Bool {
+            abs(value) < Theatre.Glass.restScale && abs(velocity) < Theatre.Glass.restScaleSpeed
         }
 
         mutating func settle() {
@@ -457,7 +514,7 @@ final class TheatreLensMotion {
 
     func isAtRest(at now: Date) -> Bool {
         let isRippling = rippleStart.map { now.timeIntervalSince($0) < Theatre.Glass.rippleDuration } ?? false
-        return !isRippling && x.isAtRest && y.isAtRest && width.isAtRest && height.isAtRest && radius.isAtRest && pulse.isAtRest
+        return !isRippling && x.isAtRest && y.isAtRest && width.isAtRest && height.isAtRest && radius.isAtRest && pulse.isAtRestAsScale
     }
 
     /// Moves the springs on to `now` and says where to draw the lens. With no target, the

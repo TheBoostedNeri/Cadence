@@ -508,19 +508,22 @@ enum Theatre {
         static let condenseScale: CGFloat = 0.82
         /// A press knocks the lens in this fast (scale a second); it springs back past full
         /// size, a liquid ripple.
-        static let pressKick: CGFloat = -1.6
+        static let pressKick: CGFloat = -1.1
         static let pressResponse: Double = 0.36
         static let pressDamping: Double = 0.42
         /// The ring a press sends out across the lens.
-        static let rippleDuration: Double = 0.6
-        static let rippleMaxScale: CGFloat = 1.25
-        static let rippleOpacity: Double = 0.55
-        static let rippleWidth: CGFloat = 2
+        static let rippleDuration: Double = 0.55
+        static let rippleMaxScale: CGFloat = 1.12
+        static let rippleOpacity: Double = 0.3
+        static let rippleWidth: CGFloat = 1.5
         /// The lens fading in and out when there's nothing for it, or it's put away.
         static let lensFade: Animation = .easeOut(duration: 0.25)
         /// Below these, the lens's springs count as settled and it stops redrawing.
         static let restDistance: CGFloat = 0.25
         static let restSpeed: CGFloat = 2
+        /// The same for the lens's scale, as a share of its full size.
+        static let restScale: CGFloat = 0.001
+        static let restScaleSpeed: CGFloat = 0.01
         /// The longest step taken at once, so a stalled frame can't fling the lens; and the
         /// size of the small steps it's broken into, which keep the springs steady.
         static let maxFrameStep: Double = 1.0 / 30
@@ -543,7 +546,7 @@ enum Theatre {
         /// controls' spacing, so they stand apart until one swells.
         static let mergeSpacing: CGFloat = 15
         /// A pressed control dips, then swells into its neighbours before springing back.
-        static let pressDip: CGFloat = 0.9
+        static let pressDip: CGFloat = 0.94
         static let pressSwell: CGFloat = 1.2
         static let pressDipDuration: Double = 0.08
         static let pressSwellDuration: Double = 0.14

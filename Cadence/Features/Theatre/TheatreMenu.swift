@@ -546,7 +546,7 @@ struct TheatreMenuOverlay: View {
                             .id(index)
                     }
                 }
-                .theatreLensHost(TheatreMenuLensKey.self, material: .sheen)
+                .theatreLensHost(TheatreMenuLensKey.self, material: .sheen, pressSerial: model.menuPresses)
                 // Room for the sheen to swell and stretch past a row without its edges cut off,
                 // which is also the space between the rows and the header and hints.
                 .padding(Theatre.menuFocusRoom)
