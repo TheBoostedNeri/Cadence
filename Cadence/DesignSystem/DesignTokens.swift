@@ -207,7 +207,7 @@ enum Layout {
     static let stepIndicatorActiveWidth: CGFloat = 24
 }
 
-enum Opacity {
+nonisolated enum Opacity {
     static let hidden: Double = 0
     static let opaque: Double = 1
     static let inactive: Double = 0.3
@@ -270,6 +270,428 @@ enum LivingBackdrop {
     static let breathPeriod: TimeInterval = 9
     /// Redrawn up to this often: the motion is slow, and the blur is costly to redraw.
     static let frameInterval: TimeInterval = 1.0 / 30
+}
+
+/// Theatre Mode on the Mac: a lean-back, console-style Cadence that fills the window, read
+/// from further away. Bigger artwork, bigger type, and a glowing focus moved with the arrows.
+enum Theatre {
+    // MARK: Layout
+
+    /// The margin down each side of the window.
+    static let edgeMargin: CGFloat = 64
+    /// The top bar's distance from the window's top edge, clear of the traffic lights' row.
+    static let topBarInset: CGFloat = 20
+    /// The top bar's distance from each side of the window: nearer the edges than the pages,
+    /// leaving more room between its ends for the sections and the song's chip.
+    static let topBarEdgeMargin: CGFloat = 24
+    /// The window's traffic lights, sitting in the top bar at its start: from one light to
+    /// the next, and the room the three take.
+    static let windowButtonPitch: CGFloat = 20
+    static let windowButtonsWidth: CGFloat = windowButtonPitch * 2 + 14
+    static let topBarItemSpacing: CGFloat = 6
+    /// The pointer rests on a section tab this long before it grows, widening the bar.
+    static let tabGrowthDwell: Double = 0.15
+    /// How tall the top bar's pills are, sections and all; Settings and Back are circles this wide.
+    static let topBarPillHeight: CGFloat = 34
+    /// The hero takes this much of the window's height above the shelves.
+    static let heroHeightFraction: CGFloat = 0.42
+    static let heroTextMaxWidth: CGFloat = 720
+    /// A shelf's tiles are this share of the window's height, within the limits below.
+    static let tileHeightFraction: CGFloat = 0.22
+    static let tileMinSide: CGFloat = 140
+    static let tileMaxSide: CGFloat = 260
+    static let tileSpacing: CGFloat = 28
+    static let tileCornerRadius: CGFloat = 18
+    static let tileTitleSpacing: CGFloat = 10
+    static let shelfSpacing: CGFloat = 28
+    static let shelfTitleSpacing: CGFloat = 14
+    /// The strip at the top holding the top bar. Home scrolls up under it, blurring
+    /// progressively toward the window's top edge.
+    static let topBarHeight: CGFloat = 96
+    /// The darkening under the top bar reaches this far down, past the bar's bottom.
+    static let topBlurHeight: CGFloat = 140
+    /// How blurred content gets as it scrolls up under the top bar: sharp at the bar's bottom,
+    /// fully blurred this close to the window's top edge.
+    static let topBlurRadius: CGFloat = 14
+    static let topBlurFullDepth: CGFloat = 16
+    /// How dark it gets along the top edge, so the bar reads over bright artwork.
+    static let topBlurDim: Double = 0.25
+    /// The hero is gone once it has scrolled this share of its height under the top bar, and
+    /// it drifts up this much faster than the page as it goes.
+    static let heroFadeDistanceFraction: CGFloat = 0.5
+    static let heroScrollDrift: CGFloat = 0.4
+    /// The hero's fade is worked out in this many steps rather than on every frame.
+    static let heroFadeSteps: Double = 20
+    /// The small capitals over the hero's title, spaced out.
+    static let eyebrowTracking: CGFloat = 1.5
+    /// Room above and below a shelf's tiles, so a focused one grows without being clipped.
+    static let shelfFocusRoom: CGFloat = 24
+    /// Placeholder tiles shown while a shelf loads, pulsing, with a bar for a title.
+    static let placeholderTiles = 6
+    static let placeholderTitleFraction: CGFloat = 0.6
+    static let placeholderPulse: Animation = .easeInOut(duration: 0.9).repeatForever(autoreverses: true)
+    /// Songs per track shelf.
+    static let shelfLimit = 20
+    /// The stage's artwork fills the height above the dock, and this much of it beside the
+    /// lyrics or Up Next.
+    static let stageCompactArtworkScale: CGFloat = 0.62
+    /// The most of the window's width the stage's artwork takes.
+    static let stageArtworkMaxWidthFraction: CGFloat = 0.42
+    /// The music video may run a little wider than artwork would.
+    static let stageVideoMaxWidthFraction: CGFloat = 0.5
+    static let lyricsFadeLength: CGFloat = 48
+    /// Room above the stage for the top bar.
+    static let stageTopClearance: CGFloat = topBarHeight + 8
+    static let stageColumnMaxWidth: CGFloat = 560
+    static let stageSpacing: CGFloat = 56
+    static let stageCornerRadius: CGFloat = 24
+    // Now Playing's dock: every control on one slab of glass along the bottom.
+    static let dockMaxWidth: CGFloat = 1120
+    static let dockCornerRadius: CGFloat = 34
+    static let dockHorizontalPadding: CGFloat = 28
+    static let dockVerticalPadding: CGFloat = 20
+    static let dockRowSpacing: CGFloat = 14
+    /// Between the stage above and the dock, and the dock and the window's bottom edge.
+    static let dockGap: CGFloat = 36
+    static let dockBottomMargin: CGFloat = 32
+    static let dockVolumeWidth: CGFloat = 170
+    static let dockTimeWidth: CGFloat = 52
+    static let stageControlSide: CGFloat = 48
+    static let stagePrimaryControlSide: CGFloat = 64
+    static let stageControlSpacing: CGFloat = 10
+    /// Between the dock's groups of controls: the song's, the playback buttons, the rest.
+    static let dockGroupSpacing: CGFloat = 32
+    static let progressHeight: CGFloat = 6
+    static let focusedProgressHeight: CGFloat = 12
+    /// How far ← and → move through the song while the progress bar is focused.
+    static let seekStep: TimeInterval = 10
+    /// How far ← and → turn the volume.
+    static let volumeStep: Double = 0.1
+    static let nextUpArtwork: CGFloat = 48
+    static let chipTitleMaxWidth: CGFloat = 220
+    // Song lists
+    /// A song list's header column: a share of the window's width, within these bounds.
+    static let listHeaderWidthFraction: CGFloat = 0.3
+    static let listHeaderMinWidth: CGFloat = 280
+    static let listHeaderMaxWidth: CGFloat = 420
+    /// The header's artwork, at most this share of the window's height.
+    static let listArtworkHeightFraction: CGFloat = 0.36
+    static let songRowArtwork: CGFloat = 44
+    /// Room beside a list's rows, inside its scroll view, for a focused row to grow and glow
+    /// into without being clipped.
+    static let rowFocusRoom: CGFloat = 24
+
+    // Settings
+    static let settingsIconSide: CGFloat = 120
+    static let switchWidth: CGFloat = 52
+    static let switchHeight: CGFloat = 30
+    static let switchKnobInset: CGFloat = 3
+    static let swatchSide: CGFloat = 36
+
+    /// The More menu's pane.
+    static let menuWidth: CGFloat = 420
+    /// Rows scrolling behind a menu's header or hints start to blur and fade this far before
+    /// them (inside the room rows keep from them at rest, so those stay sharp), and are gone
+    /// altogether this far behind, so the header and hints over them stay clean.
+    static let scrollEdgeClearInset: CGFloat = 12
+    static let scrollEdgeBlurReach: CGFloat = 28
+    static let scrollEdgeDim: CGFloat = 1
+    /// How far behind a menu's header or hints a row may reach and still count as clear.
+    static let menuClearSlack: CGFloat = 4
+    /// Room around the menu's rows for its sheen to swell into.
+    static let menuFocusRoom: CGFloat = 16
+    /// Theatre Mode's spinner: its sizes, how thick its arc is for its size, how much of a
+    /// circle the arc is, and how long one turn takes.
+    static let spinnerSide: CGFloat = 36
+    static let smallSpinnerSide: CGFloat = 16
+    static let spinnerLineFraction: CGFloat = 0.1
+    static let spinnerArc: CGFloat = 0.72
+    static let spinnerTurn: TimeInterval = 0.9
+    /// The menu's rows scroll once it would be taller than this share of the window's height.
+    static let menuHeightFraction: CGFloat = 0.75
+    /// A focused row in a list or menu grows a little, as tiles do.
+    static let focusedRowScale: CGFloat = 1.02
+    static let equalizerSide: CGFloat = 26
+
+    // MARK: Focus
+
+    /// A focused tile grows this much and lifts on a deep shadow, framed by the glass lens.
+    static let focusScale: CGFloat = 1.1
+    static let focusedControlScale: CGFloat = 1.12
+    /// The ring around the app color that's chosen.
+    static let focusRingWidth: CGFloat = 3
+    static let focusShadowRadius: CGFloat = 30
+    static let focusShadowOffsetY: CGFloat = 18
+    /// Tiles beside the focused one step back a little.
+    static let unfocusedOpacity: Double = 0.72
+    /// Moving the pointer counts as pointing for this long, so content scrolling under a still
+    /// pointer never steals the focus from the keyboard.
+    static let pointerGrace: TimeInterval = 0.6
+    /// How long after a list last scrolled hovering starts moving the focus again.
+    static let scrollHoverPause: TimeInterval = 0.2
+    /// How long the pointer rests over nothing before the focus's highlight goes away.
+    static let focusHideDelay: Duration = .milliseconds(250)
+
+    // MARK: Motion
+
+    /// The whole of Theatre Mode arriving and leaving.
+    static let enter: Animation = .spring(duration: 0.7, bounce: 0.12)
+    /// Focus springs between tiles with a little life in it.
+    static let focusSpring: Animation = .spring(duration: 0.35, bounce: 0.28)
+    /// Home and the stage trading places, and the stage's artwork gliding.
+    static let screenChange: Animation = .spring(duration: 0.6, bounce: 0.14)
+    /// The backdrop and hero follow the focus, softly, once it rests.
+    static let backdropCrossfade: Animation = .easeInOut(duration: 0.8)
+    static let heroChange: Animation = .spring(duration: 0.45, bounce: 0.1)
+    static let backdropFocusDelay: Duration = .milliseconds(150)
+    /// The cascade as Theatre Mode arrives: each part, then each shelf, a little after the last.
+    static let cascadeStep: Double = 0.06
+    static let cascadeOffset: CGFloat = 36
+    static let topBarDrop: CGFloat = -24
+    /// The app's usual window steps back behind Theatre Mode, and Theatre Mode grows into place.
+    static let recedeScale: CGFloat = 0.94
+    static let recedeBlur: CGFloat = 20
+    static let arriveScale: CGFloat = 1.06
+    /// Pages change as on Windows Phone, item by item: the items in view of the page leaving
+    /// fly off one after the other, from the bottom up, then the next page's fly in from the
+    /// top down, all swinging on one hinge at the page's leading edge. Forward they travel right
+    /// to left; back, left to right. Menu rows arrive like this as the menu opens.
+    /// Like the classic turnstile: a gentle swing, a fade that runs with it, and no shading.
+    static let featherPerspective: CGFloat = 0.35
+    /// Turned away mid-swing, an item darkens this much.
+    static let featherShade: Double = 0
+    /// Arriving, each item swings round from edge-on, most of the way at once and then easing
+    /// off over a long, slow finish, so it comes to rest gently rather than stopping...
+    static let featherInAngle: Double = 90
+    static let featherIn: Animation = .timingCurve(0.05, 0.95, 0.02, 1, duration: 0.25)
+    /// ...while it travels this far in from the trailing side, then glides slowly the last of
+    /// the way into place.
+    static let featherDistance: CGFloat = 70
+    static let featherSettle: Animation = .timingCurve(0.02, 0.95, 0.05, 1, duration: 0.9)
+    /// It fades in with its swing: unseen while edge-on, all there well before it's flat.
+    static let featherFadeIn: Animation = .easeOut(duration: 0.1)
+    /// Each step of the wave this long after the last, up to this many, so a full page never
+    /// drags: past it, the rest go together.
+    static let featherInStep: Double = 0.035
+    static let featherInMaxSteps = 12
+    /// A menu's rows wait this long for its pane to grow out of what opened it, which would
+    /// otherwise hide the first rows' swings.
+    static let featherMenuDelay: Double = 0.12
+    /// An item takes the pointer, and the highlight, this long after its swing starts.
+    static let featherLiveAfter: Double = 0.12
+    /// Leaving, each item swings on round to edge-on, fading as it goes, on the same swing...
+    static let featherOutAngle: Double = 90
+    static let featherOutSlide: CGFloat = 0
+    static let featherOut: Animation = .easeIn(duration: 0.15)
+    /// ...each this long after the last, up to this many steps: quicker than arriving.
+    static let featherOutStep: Double = 0.015
+    static let featherOutMaxSteps = 8
+    /// How long the page leaving takes, all its items gone, before the next one's arrive.
+    static let featherOutTotal: Double = 0.28
+    /// Items appearing this long after their page or menu was due, scrolled into view, just show.
+    static let featherWindow: Double = 0.5
+    /// The focus lens comes back this long after a page's items start arriving.
+    static let featherLensHold: Double = 0.15
+    /// A page's runs are let go this long after they start.
+    static let featherRunLifetime: Double = 3
+    /// Sorting top to bottom, items within this much of each other count as one row.
+    static let featherRowTolerance: CGFloat = 12
+    /// A new song's artwork slides in from the side, growing from this size.
+    static let trackChangeScale: CGFloat = 0.9
+    static let trackChangeOffset: CGFloat = 120
+    /// The traffic lights fading in and out.
+    static let chromeFade: TimeInterval = 0.25
+    /// Untouched for this long, the stage puts its controls and the pointer away.
+    static let idleDelay: Duration = .seconds(4)
+
+    // MARK: Liquid glass
+
+    /// Theatre Mode's moving glass: the lens that flows to whatever is focused, the glass
+    /// that melts together in a row of controls, and the glass that menus and panels grow
+    /// out of and pages pass behind.
+    /// Springy scrolling for every list, as BouncyLayout's regular style: each line follows
+    /// the scroll on a spring, looser the further it is from the pointer.
+    nonisolated enum ScrollTrail {
+        /// Lines this share of the scroll view's length from the pointer or further follow on
+        /// the loosest spring; nearer ones, on one that much tighter.
+        static let resistanceReach: CGFloat = 0.8
+        /// The loosest spring, quick and all but unbouncing, so lines only just trail.
+        static let response: Double = 0.2
+        static let damping: Double = 0.95
+        /// The tightest spring, for the line right by the pointer: it trails least, but still
+        /// smooths the scroll's steps as the lines around it do, rather than showing each one.
+        static let minResponse: Double = 0.1
+        /// A move bigger than this in one step is a jump, not a scroll, and nothing trails.
+        static let maxStep: CGFloat = 240
+        /// How many spring strengths lines are grouped into, each group moved in one update.
+        static let springLevels = 12
+        /// Lines report where they are to the nearest this many points as they scroll past.
+        static let positionStep: CGFloat = 8
+    }
+
+    nonisolated enum Glass {
+        // The lens
+
+        /// The lens's glass is tinted this much white, so it reads over dark artwork.
+        static let lensTint: Double = 0.1
+        /// A lens over glass that's already there (the top bar, the More menu) is a plain
+        /// sheen of white instead of more glass, as bright as a picked section's.
+        static let sheenOpacity: Double = Opacity.switchSelection
+        /// The edge catching the light on the side the lens is heading toward.
+        static let highlightOpacity: Double = 0.45
+        static let highlightWidth: CGFloat = 1
+        /// The glass reaches this far past a tile's artwork, framing it.
+        static let tileOutset: CGFloat = 8
+        /// The pool of glass a focused button or control sits in.
+        static let controlOutset: CGFloat = 6
+        /// The lens's spring: how long it takes to get there, and how much it wobbles on
+        /// arrival (a damping fraction under 1 overshoots).
+        static let lensResponse: Double = 0.42
+        static let lensDamping: Double = 0.68
+        /// On the move, the lens stretches along its way by this much per point a second...
+        static let stretchPerSpeed: CGFloat = 0.00012
+        /// ...up to this much longer, thinning across its way as it does.
+        static let stretchMax: CGFloat = 0.22
+        /// The speed (points a second) past which the light falls fully on the leading edge.
+        static let highlightSpeed: CGFloat = 400
+        /// Appearing, the lens condenses from this size, overshooting a little as it settles.
+        static let condenseScale: CGFloat = 0.82
+        /// A press knocks the lens in this fast (scale a second); it springs back past full
+        /// size, a liquid ripple.
+        static let pressKick: CGFloat = -1.1
+        static let pressResponse: Double = 0.36
+        static let pressDamping: Double = 0.42
+        /// The ring a press sends out across the lens.
+        static let rippleDuration: Double = 0.55
+        static let rippleMaxScale: CGFloat = 1.12
+        static let rippleOpacity: Double = 0.3
+        static let rippleWidth: CGFloat = 1.5
+        /// The lens fading in and out when there's nothing for it, or it's put away.
+        static let lensFade: Animation = .easeOut(duration: 0.25)
+        /// Below these, the lens's springs count as settled and it stops redrawing.
+        static let restDistance: CGFloat = 0.25
+        static let restSpeed: CGFloat = 2
+        /// The same for the lens's scale, as a share of its full size.
+        static let restScale: CGFloat = 0.001
+        static let restScaleSpeed: CGFloat = 0.01
+        /// The longest step taken at once, so a stalled frame can't fling the lens; and the
+        /// size of the small steps it's broken into, which keep the springs steady.
+        static let maxFrameStep: Double = 1.0 / 30
+        static let springStep: Double = 1.0 / 240
+
+        /// The top bar's drops of liquid are blurred together this much before they're cut
+        /// out again, which is how close they have to come to grow a neck between them: this
+        /// much on the move, from this speed (points a second) up...
+        static let dropletBlur: CGFloat = 12
+        static let dropletSpeed: CGFloat = 180
+        /// ...and only this much at rest, too little to join neighbouring sections.
+        static let dropletRestBlur: CGFloat = 1.5
+        /// How far past the top bar its drops may bounce and stretch before they'd be cut off.
+        static let dropletRoom: CGFloat = 48
+
+
+        // Groups of glass
+
+        /// The top bar's glass melts together at rest when closer than this: well under the
+        /// space between its sections and the song's chip, so they stand apart even when a
+        /// narrow window pushes them as close as they go.
+        static let mergeSpacing: CGFloat = 8
+        /// The Now Playing tab and the song's chip turn into each other through a drop of
+        /// glass, like the Dynamic Island taking a second activity. Leaving the sections, the
+        /// tab's end of their glass waits `splitPause` for the ripple's first beat, then tears
+        /// off and grows into the chip in one motion on `expandSpring`, as the sections' glass
+        /// closes on `splitSpring`. Glass melts across `tearSpacing` as it starts, easing back
+        /// over `snapRamp`, so the neck between them thins until it snaps. The chip's content
+        /// is uncovered as the glass grows over it, the tab's symbol giving way to its artwork
+        /// over `contentSwap`, `contentSwapDelay` in; after `expandSettle` the chip takes over.
+        /// Back to the tab, the chip shrinks into it on `expandSpring`, landing after
+        /// `landing`, and the tab takes over from it after `landingSettle`.
+        static let splitPause: Double = 0.08
+        /// Further than the sections and the chip ever melt, but short of the bar's other
+        /// glass, across the wordmark or the clock.
+        static let tearSpacing: CGFloat = 56
+        /// The drop grows into the chip, or shrinks into the tab, without its edge overshooting:
+        /// the chip bounces as a whole instead. The sections' glass springs closed or open.
+        static let expandSpring: Animation = .spring(duration: 0.5, bounce: 0.08)
+        static let splitSpring: Animation = .spring(duration: 0.55, bounce: 0.24)
+        static let contentSwapDelay: Double = 0.05
+        static let contentSwap: Double = 0.22
+        /// When the chip takes over from the drop, once the drop's bounce has died down.
+        static let expandSettle: Double = 1.0
+        static let landing: Double = 0.32
+        /// Landed, the drop stays this much longer, standing in for the tab, until it's still
+        /// enough for the tab to take over at once with nothing moving.
+        static let landingSettle: Double = 0.45
+        /// The chip overshooting its place along the bar as it arrives, this far into growing:
+        /// heading `bounceOvershoot` past it on `bounceOutSpring`, turned back after
+        /// `bounceKick` while still moving, and bouncing back to rest on `bounceSpring`.
+        static let bounceAt: Double = 0.18
+        static let bounceKick: Double = 0.14
+        static let bounceOutSpring: Animation = .spring(duration: 0.4, bounce: 0)
+        static let bounceOvershoot: CGFloat = 10
+        static let bounceSpring: Animation = .spring(duration: 0.5, bounce: 0.45)
+        /// Coming back, the sections' glass opens for the tab, and the drop sets off once
+        /// it's laid out.
+        static let layoutBeat: Double = 0.03
+        /// The longest the drop waits for the tab to say where it is.
+        static let placeTimeout: Double = 0.25
+        /// How long the neck takes to thin until it snaps, or to reach out to a landing drop.
+        static let snapRamp: Double = 0.45
+        /// The sections sliding over as the chip makes room or gives it back, and how long
+        /// the tab waits for them to settle before tearing off.
+        static let slideSpring: Animation = .spring(duration: 0.35, bounce: 0.2)
+        /// With Reduce Motion, the tab and the chip just swap, the bar settling with no bounce.
+        static let reducedChange: Animation = .easeInOut(duration: 0.2)
+        static let slideSettle: Double = 0.3
+        /// A pressed control dips, then swells into its neighbours before springing back.
+        static let pressDip: CGFloat = 0.94
+        static let pressSwell: CGFloat = 1.2
+        static let pressDipDuration: Double = 0.08
+        static let pressSwellDuration: Double = 0.14
+        static let pressSettle: Double = 0.55
+        /// A new song sends a ripple of swells along the playback buttons, this far apart.
+        static let waveStep: Double = 0.06
+        static let waveSwell: CGFloat = 1.1
+        static let waveRise: Double = 0.16
+        static let waveSettle: Double = 0.45
+        /// A settings switch's knob stretches this much wider halfway across.
+        static let knobStretch: CGFloat = 1.45
+        static let knobStretchDuration: Double = 0.12
+        static let knobSettle: Double = 0.4
+
+        // Budding
+
+        /// Menus and panels grow out of what opened them on this spring...
+        static let budSpring: Animation = .spring(duration: 0.5, bounce: 0.24)
+        /// ...from no smaller than this, and as blurred as this.
+        static let budMinScale: CGFloat = 0.12
+        static let budBlur: CGFloat = 10
+    }
+
+    // MARK: Type
+
+    enum FontSize {
+        static let display: CGFloat = 60
+        static let heroSubtitle: CGFloat = 22
+        static let eyebrow: CGFloat = 13
+        static let shelfTitle: CGFloat = 22
+        static let tileTitle: CGFloat = 16
+        static let tileSubtitle: CGFloat = 13
+        static let stageTitle: CGFloat = 44
+        static let stageArtist: CGFloat = 24
+        static let topBar: CGFloat = 15
+        static let wordmark: CGFloat = 20
+        static let keycap: CGFloat = 12
+        static let control: CGFloat = 24
+        static let dockControl: CGFloat = 20
+        static let smallControl: CGFloat = 17
+        static let primaryControl: CGFloat = 26
+        static let time: CGFloat = 13
+        static let tileSymbol: CGFloat = 44
+    }
+
+    /// Long titles shrink this far before truncating.
+    static let titleMinimumScale: CGFloat = 0.6
 }
 
 /// Color treatments applied to images.

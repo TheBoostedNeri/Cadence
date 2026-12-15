@@ -14,15 +14,9 @@ struct HomeView: View {
     @Environment(\.isWideLayout) private var isWideLayout
     /// Every service's plays; the store keeps only the latest few, so filtering here is cheap.
     @Query(sort: \RecentPlay.lastPlayedAt, order: .reverse) private var recentPlays: [RecentPlay]
-    @State private var liked: LoadState<[Track]> = .idle
-    @State private var subscriptionUploads: LoadState<[Track]> = .idle
-    @State private var recentlyAdded: LoadState<[AddedTrack]> = .idle
+    /// The shelves, shared with the Mac's Theatre Mode.
+    @Environment(HomeFeed.self) private var feed
     @State private var isShowingAllRecentlyAdded = false
-    @State private var trending: LoadState<[Track]> = .idle
-    @State private var firstName: String?
-    /// The service the shelves were loaded from; switching services clears them.
-    @State private var loadedService: MusicService?
-    @State private var refreshError: AppError?
     @State private var pageSize: CGSize = .zero
     /// "Home" moves into the navigation bar once the hero scrolls away, like an artist's name.
     @State private var isPastHero = false
@@ -168,7 +162,7 @@ struct HomeView: View {
                     .pushedPage()
             }
             .task(id: hub.connectionKey) { await load(force: false) }
-            .errorAlert($refreshError)
+            .errorAlert(Bindable(feed).refreshError)
         }
     }
 
@@ -219,30 +213,10 @@ struct HomeView: View {
 
     // MARK: Hero
 
-    /// The songs the hero offers, and why: the most recently played song (recorded the moment
-    /// it starts) followed by the ones before it, else a liked song, else the top of the charts.
-    private struct HeroFeature {
-        let eyebrow: LocalizedStringKey
-        let tracks: [Track]
-    }
-
-    private var hero: HeroFeature? {
-        if !recentTracks.isEmpty {
-            return HeroFeature(eyebrow: "Pick Up Where You Left Off", tracks: recentTracks)
-        }
-        if hub.catalog.isConnected, let liked = liked.value, !liked.isEmpty {
-            return HeroFeature(eyebrow: "From Your Liked Music", tracks: liked)
-        }
-        if let trending = trending.value, !trending.isEmpty {
-            return HeroFeature(eyebrow: "Trending Now", tracks: trending)
-        }
-        return nil
-    }
+    private var hero: HomeFeed.Feature? { feed.hero(recentTracks: recentTracks) }
 
     /// Whether a song for the hero may still arrive, so it holds its place instead of popping in.
-    private var isHeroPending: Bool {
-        (hub.catalog.isConnected && supports(.likedSongs) && isPending(liked)) || isPending(trending)
-    }
+    private var isHeroPending: Bool { feed.isHeroPending }
 
     private var showsHero: Bool { hero != nil || isHeroPending }
 
@@ -340,11 +314,7 @@ struct HomeView: View {
 
     /// The songs played most often lately.
     @ViewBuilder private var onRepeatShelf: some View {
-        let tracks = recentPlays
-            .filter { $0.source == hub.current.rawValue && $0.playCount >= HomeContent.onRepeatMinPlays }
-            .sorted { $0.playCount > $1.playCount }
-            .prefix(Layout.songColumnsShown)
-            .map(\.track)
+        let tracks = feed.onRepeatTracks(from: recentPlays)
         if !tracks.isEmpty {
             trackShelf(
                 "On Repeat",
@@ -415,7 +385,7 @@ struct HomeView: View {
     }
 
     private func supports(_ capability: CatalogCapabilities) -> Bool {
-        hub.catalog.capabilities.contains(capability)
+        feed.supports(capability)
     }
 
     private var greeting: String {
@@ -542,98 +512,21 @@ struct HomeView: View {
     }
 
     /// The songs played lately on this service, newest first.
-    private var recentTracks: [Track] {
-        Array(
-            recentPlays
-                .lazy
-                .filter { $0.source == hub.current.rawValue }
-                .prefix(HomeContent.recentsLimit)
-                .map(\.track)
-        )
-    }
+    private var recentTracks: [Track] { feed.recentTracks(from: recentPlays) }
 
-    private func isPending<Value>(_ state: LoadState<Value>) -> Bool {
-        switch state {
-        case .idle, .loading: true
-        case .loaded, .failed: false
-        }
-    }
+    // MARK: Shelves, from the shared feed
 
-    // MARK: Loading
+    private var liked: LoadState<[Track]> { feed.liked }
+    private var subscriptionUploads: LoadState<[Track]> { feed.subscriptionUploads }
+    private var recentlyAdded: LoadState<[AddedTrack]> { feed.recentlyAdded }
+    private var trending: LoadState<[Track]> { feed.trending }
+    private var firstName: String? { feed.firstName }
 
-    private func load(force: Bool) async {
-        if loadedService != hub.current {
-            loadedService = hub.current
-            liked = .idle
-            subscriptionUploads = .idle
-            recentlyAdded = .idle
-            trending = .idle
-            firstName = nil
-        }
-        if hub.catalog.isConnected {
-            async let likedLoad: Void = loadLiked(force: force)
-            async let uploadsLoad: Void = loadSubscriptionUploads(force: force)
-            async let profileLoad: Void = loadFirstName(force: force)
-            async let trendingLoad: Void = loadTrending(force: force)
-            // Recently Added reads the playlists, so it waits for them.
-            await loadPlaylists(force: force)
-            await loadRecentlyAdded(force: force)
-            _ = await (likedLoad, uploadsLoad, profileLoad, trendingLoad)
-        } else {
-            liked = .idle
-            subscriptionUploads = .idle
-            recentlyAdded = .idle
-            firstName = nil
-            // The Trending shelf loads itself when it appears; only a pull-to-refresh reloads it here.
-            if force { await loadTrending(force: true) }
-        }
-    }
-
-    private func loadLiked(force: Bool) async {
-        guard supports(.likedSongs), force || liked.value == nil else { return }
-        if let error = await refreshContent($liked, operation: { try await hub.catalog.likedSongs() }) {
-            refreshError = error
-        }
-    }
-
-    private func loadSubscriptionUploads(force: Bool) async {
-        guard supports(.newFromSubscriptions), force || subscriptionUploads.value == nil else { return }
-        if let error = await refreshContent($subscriptionUploads, operation: { try await hub.catalog.newFromSubscriptions() }) {
-            refreshError = error
-        }
-    }
-
-    private func loadPlaylists(force: Bool) async {
-        guard force || library.playlists.value == nil else { return }
-        await library.loadPlaylists()
-    }
-
-    private func loadRecentlyAdded(force: Bool) async {
-        guard supports(.recentlyAdded), force || recentlyAdded.value == nil else { return }
-        // A playlist problem already shows on the playlists shelf, so this one just stays hidden.
-        let playlists = library.playlists.value ?? []
-        guard hub.current == .appleMusic || !playlists.isEmpty else {
-            recentlyAdded = .loaded([])
-            return
-        }
-        if let error = await refreshContent($recentlyAdded, operation: { try await hub.catalog.recentlyAdded(to: playlists) }) {
-            refreshError = error
-        }
-    }
-
-    private func loadTrending(force: Bool) async {
-        guard force || trending.value == nil else { return }
-        // Signed in, the chart is a bonus shelf: a failed refresh stays quiet.
-        let error = await refreshContent($trending, operation: { try await hub.catalog.trending() })
-        if let error, !hub.catalog.isConnected {
-            refreshError = error
-        }
-    }
-
-    private func loadFirstName(force: Bool) async {
-        guard force || firstName == nil else { return }
-        firstName = await hub.catalog.profileName()
-    }
+    private func load(force: Bool) async { await feed.load(force: force) }
+    private func loadLiked(force: Bool) async { await feed.loadLiked(force: force) }
+    private func loadSubscriptionUploads(force: Bool) async { await feed.loadSubscriptionUploads(force: force) }
+    private func loadRecentlyAdded(force: Bool) async { await feed.loadRecentlyAdded(force: force) }
+    private func loadTrending(force: Bool) async { await feed.loadTrending(force: force) }
 }
 
 // MARK: - Hero
@@ -819,7 +712,7 @@ private struct PlaylistTile: View {
     }
 }
 
-private enum HomeContent {
+enum HomeContent {
     /// How many recent plays the hero's Play queues up, newest first.
     static let recentsLimit = 12
     static let trendingPreviewCount = 10

@@ -32,6 +32,13 @@ enum Palette {
     #endif
     static let playerBackground = Color.black
     static let onPlayer = Color.white
+    /// Theatre Mode keeps to white rather than the app color: focus rings and glows, eyebrows,
+    /// controls that are on and prominent buttons.
+    static let theatreAccent = Color.white
+    /// Type and symbols on Theatre Mode's accent.
+    static let onTheatreAccent = Color.black
+    /// Theatre Mode's tiles drawn without artwork, like genres and New Playlist.
+    static let theatreTileFill = Color.white.opacity(Opacity.switchSelection)
     static let scrim = Color.black.opacity(Opacity.scrim)
     static let backdropDim = Color.black.opacity(Opacity.backdropDim)
     /// Behind Now Playing's selected buttons and pressed controls.

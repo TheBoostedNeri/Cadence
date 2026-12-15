@@ -17,6 +17,19 @@ struct AppCommands: Commands {
                 .keyboardShortcut(",")
         }
         #else
+        // In Theatre Mode Settings opens inside it, as its gear does; otherwise in its window.
+        CommandGroup(replacing: .appSettings) {
+            if router.isTheatreActive {
+                Button("Settings…") { router.showTheatreSettings() }
+                    .keyboardShortcut(",")
+                    .disabled(router.isTheatreSettingsShowing)
+            } else {
+                SettingsLink {
+                    Text("Settings…")
+                }
+                .keyboardShortcut(",")
+            }
+        }
         CommandGroup(after: .appInfo) {
             Button("Check for Updates…") { updater.checkForUpdates() }
                 .disabled(!updater.canCheckForUpdates)
@@ -37,7 +50,7 @@ struct AppCommands: Commands {
                 .disabled(!player.supportsShuffleAndRepeat)
             Button(player.isAutoplayEnabled ? "Turn Off Autoplay" : "Autoplay") { player.toggleAutoplay() }
             Divider()
-            Button("Show Now Playing") { player.presentNowPlaying() }
+            Button("Show Now Playing") { showNowPlaying() }
                 .keyboardShortcut("l")
             Button("Go to Album") {
                 if let track = player.currentTrack { router.showAlbum(for: track) }
@@ -49,17 +62,34 @@ struct AppCommands: Commands {
             .disabled(player.currentTrack == nil)
         }
         CommandGroup(before: .sidebar) {
-            Button("Home") { router.selectedTab = .home }
+            #if os(macOS)
+            Button(router.isTheatreActive ? "Exit Theatre Mode" : "Enter Theatre Mode") {
+                router.toggleTheatre()
+            }
+            .keyboardShortcut("t", modifiers: [.control, .command])
+            Divider()
+            #endif
+            // In Theatre Mode these pick its matching sections.
+            Button("Home") { router.select(.home) }
                 .keyboardShortcut("1")
-            Button("Discover") { router.selectedTab = .discover }
+            Button("Discover") { router.select(.discover) }
                 .keyboardShortcut("2")
-            Button("Playlists") { router.selectedTab = .playlists }
+            Button("Playlists") { router.select(.playlists) }
                 .keyboardShortcut("3")
-            Button("Recently Played") { router.selectedTab = .recents }
+            Button("Recently Played") { router.select(.recents) }
                 .keyboardShortcut("4")
-            Button("Search") { router.selectedTab = .search }
+            Button("Search") { router.select(.search) }
                 .keyboardShortcut("f")
             Divider()
+        }
+    }
+
+    /// In Theatre Mode, Now Playing is its stage rather than the panel beside the app.
+    private func showNowPlaying() {
+        if router.isTheatreActive {
+            if player.currentTrack != nil { router.theatreScreen = .stage }
+        } else {
+            player.presentNowPlaying()
         }
     }
 

@@ -539,6 +539,34 @@ final class PlayerController {
         }
     }
 
+    /// Stops and clears what's playing: the song, the rest of the queue and Autoplay's songs,
+    /// so nothing shows as playing until something's played again.
+    func stop() {
+        isPlaybackIntended = false
+        cancelMatch()
+        autoplayTask?.cancel()
+        autoplayTask = nil
+        isFindingAutoplayTracks = false
+        playWatchdog?.cancel()
+        playWatchdog = nil
+        if isAppleMusicQueue {
+            appleMusic.stop()
+        } else {
+            evaluate(PlayerBridge.pause)
+        }
+        stopDownloadPlayback()
+        pendingVideoID = nil
+        pendingStartTime = 0
+        unshuffledQueue = nil
+        autoplayCount = 0
+        didReportCurrentTrack = false
+        currentIndex = nil
+        queue = []
+        status = .idle
+        currentTime = 0
+        duration = 0
+    }
+
     func pause() {
         isPlaybackIntended = false
         if isAppleMusicQueue {

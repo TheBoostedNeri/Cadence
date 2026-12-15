@@ -49,3 +49,75 @@ constant int kTapsPerSide = 16;
     }
     return color;
 }
+
+/// One pass of a blur that grows toward the top of the window, for content scrolling up under
+/// a bar: a view blurs itself by where it is on screen, sharp below `clearAt` and blurred by
+/// `maxRadius` above `fullAt` (both measured down from the window's top). Run it twice, across
+/// then down, as `variableBlur`. Samples aren't clamped to the view, so its edges soften into
+/// what's around it as it blurs.
+///
+/// - `top`: the view's top edge, down from the window's top.
+[[ stitchable ]] half4 edgeBlur(
+    float2 position,
+    SwiftUI::Layer layer,
+    float top,
+    float fullAt,
+    float clearAt,
+    float maxRadius,
+    float2 direction
+) {
+    float progress = 1.0 - smoothstep(fullAt, clearAt, top + position.y);
+    float radius = maxRadius * progress;
+    if (radius < 0.5) {
+        return layer.sample(position);
+    }
+
+    half4 total = half4(0.0);
+    float weightTotal = 0.0;
+    for (int i = -kTapsPerSide; i <= kTapsPerSide; i++) {
+        float t = float(i) / float(kTapsPerSide);
+        float weight = exp(-4.0 * t * t);
+        total += layer.sample(position + direction * (t * radius)) * half(weight);
+        weightTotal += weight;
+    }
+    return total / half(weightTotal);
+}
+
+/// One pass of a blur that grows toward both ends of a scroll view, for rows scrolling behind
+/// what sits over its top and bottom: a row blurs itself by where it is in the scroll view,
+/// sharp between `topClear` and `bottomClear`, blurred by `maxRadius` above `topFull` and below
+/// `bottomFull`, and dimmed by up to `dim` as it blurs, so what's over it stays legible. Run it
+/// twice, across then down, as `variableBlur`; only the second pass should pass `dim`.
+///
+/// - `top`: the view's top edge, down from the scroll view's top.
+[[ stitchable ]] half4 bandBlur(
+    float2 position,
+    SwiftUI::Layer layer,
+    float top,
+    float topFull,
+    float topClear,
+    float bottomClear,
+    float bottomFull,
+    float maxRadius,
+    float dim,
+    float2 direction
+) {
+    float y = top + position.y;
+    float topProgress = 1.0 - smoothstep(topFull, topClear, y);
+    float bottomProgress = smoothstep(bottomClear, bottomFull, y);
+    float progress = max(topProgress, bottomProgress);
+    float radius = maxRadius * progress;
+    if (radius < 0.5) {
+        return layer.sample(position);
+    }
+
+    half4 total = half4(0.0);
+    float weightTotal = 0.0;
+    for (int i = -kTapsPerSide; i <= kTapsPerSide; i++) {
+        float t = float(i) / float(kTapsPerSide);
+        float weight = exp(-4.0 * t * t);
+        total += layer.sample(position + direction * (t * radius)) * half(weight);
+        weightTotal += weight;
+    }
+    return total / half(weightTotal) * half(1.0 - dim * progress);
+}

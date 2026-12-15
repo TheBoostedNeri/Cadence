@@ -1,11 +1,27 @@
 import SwiftUI
 
+/// The panel's moments without lyrics to show, for a host that draws them its own way.
+enum LyricsPanelState {
+    case loading
+    case failed(AppError, retry: (() -> Void)?)
+    case unavailable(title: LocalizedStringKey, systemImage: String, message: LocalizedStringKey)
+}
+
+extension EnvironmentValues {
+    /// Whether the panel's loading, empty and failed moments are drawn Theatre Mode's way, in
+    /// place of the system's views. Only the Mac has Theatre Mode.
+    @Entry var drawsTheatreLyricsStates = false
+    /// Whether a line offers its own menu (Sync This Line to Now) on a secondary click.
+    @Entry var showsLyricLineMenus = true
+}
+
 /// Lyrics for the current track, fetched only while the panel is open.
 struct LyricsPanel: View {
     let track: Track
 
     @Environment(LyricsService.self) private var lyricsService
     @Environment(PlayerController.self) private var player
+    @Environment(\.drawsTheatreLyricsStates) private var drawsTheatreStates
     @State private var lyrics: LoadState<Lyrics?> = .idle
     @State private var loadedTrackID: Track.ID?
 
@@ -28,6 +44,34 @@ struct LyricsPanel: View {
     }
 
     @ViewBuilder private var content: some View {
+        #if os(macOS)
+        if drawsTheatreStates, let state = hostedState {
+            TheatreLyricsState(state: state)
+        } else {
+            standardContent
+        }
+        #else
+        standardContent
+        #endif
+    }
+
+    /// The moment the host draws itself, when there are no lyrics to show.
+    private var hostedState: LyricsPanelState? {
+        switch lyrics {
+        case .idle, .loading:
+            .loading
+        case .failed(let error):
+            .failed(error, retry: error.isRetryable ? { Task { await load() } } : nil)
+        case .loaded(.none):
+            .unavailable(title: "No Lyrics Found", systemImage: "quote.bubble", message: "LRCLIB doesn't have lyrics for this song yet.")
+        case .loaded(.instrumental):
+            .unavailable(title: "Instrumental", systemImage: "music.note", message: "This track has no lyrics.")
+        case .loaded:
+            nil
+        }
+    }
+
+    @ViewBuilder private var standardContent: some View {
         switch lyrics {
         case .idle, .loading:
             VStack(spacing: Spacing.medium) {
@@ -223,6 +267,7 @@ private struct SyncedLyricsView: View {
     let onSyncLine: (LyricLine) -> Void
 
     @AppStorage(StorageKey.wordByWordLyrics) private var isWordSweepEnabled = false
+    @Environment(\.showsLyricLineMenus) private var showsLineMenus
     @State private var isUserScrolling = false
     /// Bumped on every automatic advance; replays the trailing animation on each line.
     @State private var followCount = 0
@@ -323,11 +368,11 @@ private struct SyncedLyricsView: View {
                             metrics.lineHeights[line.id] = height
                         }
                         .modifier(LyricFollowTrail(follow: metrics.follows[line.id], trigger: followCount))
-                        .contextMenu {
+                        .contextMenu(showsLineMenus ? ContextMenu {
                             Button("Sync This Line to Now", systemImage: "metronome") {
                                 onSyncLine(line)
                             }
-                        }
+                        } : nil)
                         .accessibilityAddTraits(isActive ? .isSelected : [])
                         .accessibilityHint("Plays from this line")
                         .id(line.id)
