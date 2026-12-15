@@ -41,6 +41,10 @@ import java.awt.AWTEvent
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
 import java.awt.event.MouseEvent
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.res.loadSvgPainter
+import androidx.compose.ui.res.useResource
+import androidx.compose.ui.unit.Density
 
 /** Starts Cadence. With `--theatre-spike`, starts the Theatre Mode test instead. */
 fun main(args: Array<String>) {
@@ -56,6 +60,7 @@ fun main(args: Array<String>) {
                 exitApplication()
             },
             title = "Cadence",
+            icon = remember { useResource("icon/Cadence.svg") { loadSvgPainter(it, Density(1f)) } },
             state = rememberWindowState(width = 1360.dp, height = 860.dp),
             // Escape goes back, as Android's Back does, when nothing else took it.
             onKeyEvent = { event ->
@@ -63,6 +68,9 @@ fun main(args: Array<String>) {
             },
         ) {
             if (!showsSpike) MouseBackButton()
+            // The title bar matches the app: always dark in the spike, as the system is in the app.
+            val isDark = showsSpike || isSystemInDarkTheme()
+            LaunchedEffect(isDark) { WindowsTitleBar.setDark(window.windowHandle, isDark) }
             var app by remember { mutableStateOf<CefApp?>(null) }
             LaunchedEffect(Unit) {
                 app = withContext(Dispatchers.IO) { Chromium.whenReady().await() }

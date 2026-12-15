@@ -158,6 +158,10 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
     on desktop. On desktop, Back is `DesktopBack`: Escape and the mouse's back button reach the
     newest enabled `BackHandler`. `VolumeSlider` is the phone's media volume on Android and the
     app's own volume (`DesktopVolume`) on desktop, for both players.
+- **The desktop window** has the iPhone app's icon, flattened into
+  `desktop/src/main/resources/icon/Cadence.svg` (the window's icon) and rendered with Skia into
+  `desktop/icons/Cadence.ico` (the exe's; regenerate it if the SVG changes). `WindowsTitleBar`
+  asks the Desktop Window Manager for the dark title bar while the app is dark.
 - **The theme sets the text colour** to the background's, so text outside a `Surface` (onboarding)
   isn't black on black. On desktop it was; check onboarding on a phone too.
 - **The desktop app's config**: `writeAppConfig` in `desktop/build.gradle.kts` writes

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The iPhone app's AppIcon.icon flattened for Windows: its purple fill as a gradient, and its Arc and Bars layers. -->
+  <defs>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7E66F8"/>
+      <stop offset="1" stop-color="#5B3DF5"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#fill)"/>
+  <path d="M717 307 A290 290 0 1 0 717 717" fill="none" stroke="#FFFFFF" stroke-width="94" stroke-linecap="round"/>
+  <rect x="418" y="427" width="60" height="171" rx="30" fill="#FFFFFF"/>
+  <rect x="512" y="358" width="60" height="307" rx="30" fill="#FFFFFF"/>
+  <rect x="606" y="452" width="60" height="119" rx="30" fill="#CECBF6"/>
+</svg>

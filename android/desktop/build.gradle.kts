@@ -103,6 +103,8 @@ compose.desktop {
             includeAllModules = true
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
             windows {
+                // Rendered from src/main/resources/icon/Cadence.svg, the iPhone app's icon flattened.
+                iconFile.set(project.file("icons/Cadence.ico"))
                 menuGroup = "Cadence"
                 upgradeUuid = "6b6f7a59-3f2e-4b8a-9a4f-2f4f8c1d5e21"
             }
