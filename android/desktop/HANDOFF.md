@@ -115,7 +115,8 @@ for about 2 seconds when playback resumes, despite `controls: 0`.
    - An installer (MSI through Compose's packaging) and updates. The MSI is done: per user (no
      administrator prompt, in `%LOCALAPPDATA%`), with Start menu and desktop shortcuts, and
      the workflow uploads it. The runtime is trimmed to the modules the app uses (see
-     `modules(...)`); Chromium is most of what's left. It hasn't been installed on this PC.
+     `modules(...)`); Chromium is most of what's left. Installing, upgrading and uninstalling
+     it were tried on this PC (below).
      Updates are done too, like Sparkle's for the Mac: `scripts/release-windows.ps1` builds
      `dist/Cadence-<version>-Windows.msi` and writes `updates/windows.json` (version, URL, size,
      SHA-256); upload the MSI to the `v<version>` release and get the JSON onto main.
@@ -144,7 +145,8 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
 - **Seams**, each with an Android and a desktop side:
   - `AppContainer` is abstract. `AndroidAppContainer` (in `:app`) adds Custom Tab sign-in, the
     `ImageLoader`, background playback and the launcher icon for the chosen accent (through
-    `AppSettings.onAccentChosen`). `DesktopAppContainer` (in `:desktop`) has no sign-in yet.
+    `AppSettings.onAccentChosen`). `DesktopAppContainer` (in `:desktop`) adds the desktop
+    sign-in, the players and the updater.
   - `WebPlayer` hosts the `PlayerBridge` page and has a `Surface` composable to show the video.
     `AndroidWebPlayer` is the WebView that `PlayerController` used to make. `DesktopWebPlayer` loads
     the same page in offscreen Chromium, with a script that turns `CadencePlayer.post(json)` into a
@@ -212,17 +214,21 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
   seeked, paused, played, ended, and failed cleanly on a missing file. `DesktopBackTest` covers
   Back's order. Sign-in's tests: PKCE against RFC 7636's example, the loopback redirect with real
   HTTP requests, and DPAPI and the token file round-tripping (`:desktop:test`).
-  **Not checked**: the Android app on a phone after the move (sign-in included); signing in on
-  desktop with a real Google client (none on this PC); playing a song from YouTube in the
-  desktop app (no API key on this PC); downloading a song on desktop; pressing Escape or the
-  mouse's back button in the window; and hearing the volume change.
+  With the keys in `Config/Secrets.xcconfig` (2026-12-15), in the packaged app: Home fills in
+  with trending music and its video; search returns results; a result plays, with the mini
+  player's progress moving; Now Playing shows the artwork, time, controls and volume; **Video**
+  plays the official video from the song's position; Escape closes Now Playing and playback
+  goes on. Signing in with the "Desktop app" client works.
+  **Not checked**: the Android app on a phone after the move (sign-in included); hearing the
+  sound and the volume change; relaunching and staying signed in; downloading a song on
+  desktop; the mouse's back button in the window.
+  **Seen**: YouTube's automatic captions show on the video; on bright artwork the glass Song /
+  Video switch lets the artwork through, so "Video" is hard to read.
 
 Next, for the desktop app:
-1. Create the "Desktop app" OAuth client (see `README.md`), sign in, and check that Home fills in
-   and that relaunching keeps the account.
-2. Play a song from search, with an API key in `Config/Secrets.xcconfig`, and check Now Playing:
-   the video's surface, the hidden player spot, progress, the queue, volume and Escape.
-3. Download a song with downloads turned on in Settings, and play it offline.
+1. Relaunch and check the account is kept, and that Home shows the account's music.
+2. Download a song with downloads turned on in Settings, and play it offline.
+3. Turn the captions off and make the Song / Video switch readable on bright artwork.
 
 ## Setup and preferences
 
