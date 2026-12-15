@@ -39,16 +39,16 @@ import org.json.JSONObject
  * result back to that client's reversed ID, which this app claims. Tokens are stored encrypted
  * with a key kept in the Android Keystore.
  */
-class GoogleAuthService(context: Context, private val config: AppConfig) {
+class GoogleAuthService(context: Context, private val config: AppConfig) : GoogleAccount {
     private val store = TokenStore(context)
     private var tokens: OAuthTokens? = store.load()
     private val refreshLock = Mutex()
     private var pendingRedirect: CompletableDeferred<Uri?>? = null
 
-    var isSignedIn by mutableStateOf(tokens != null)
+    override var isSignedIn by mutableStateOf(tokens != null)
         private set
 
-    val isConfigured: Boolean get() = config.googleClientId != null
+    override val isConfigured: Boolean get() = config.googleClientId != null
 
     // Sign in and out
 
@@ -112,7 +112,7 @@ class GoogleAuthService(context: Context, private val config: AppConfig) {
         pendingRedirect?.complete(null)
     }
 
-    suspend fun signOut() {
+    override suspend fun signOut() {
         val refreshToken = tokens?.refreshToken
         clearSession()
         refreshToken ?: return
@@ -130,13 +130,13 @@ class GoogleAuthService(context: Context, private val config: AppConfig) {
     // Tokens
 
     /** A current access token, refreshing it if needed, or null when no account is connected. */
-    suspend fun validAccessToken(): String? {
+    override suspend fun validAccessToken(): String? {
         val current = tokens ?: return null
         if (current.expiresAtMillis > System.currentTimeMillis()) return current.accessToken
         return refreshedTokens(current).accessToken
     }
 
-    suspend fun refreshAccessToken() {
+    override suspend fun refreshAccessToken() {
         tokens?.let { refreshedTokens(it) }
     }
 

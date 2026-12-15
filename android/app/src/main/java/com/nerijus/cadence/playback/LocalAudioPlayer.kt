@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import com.nerijus.cadence.config.PlaybackPolicy
 import com.nerijus.cadence.model.AppError
+import com.nerijus.cadence.playback.AudioFilePlayer.Event
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -20,16 +21,9 @@ import kotlin.math.roundToInt
  * go through YouTube's player. It takes audio focus while it plays, and pauses when another app
  * takes it or headphones are unplugged.
  */
-class LocalAudioPlayer(context: Context) {
+class LocalAudioPlayer(context: Context) : AudioFilePlayer {
 
-    sealed interface Event {
-        data class Status(val status: PlaybackStatus) : Event
-        /** Seconds into the song, and its length. */
-        data class Progress(val current: Double, val duration: Double) : Event
-        data object Ended : Event
-    }
-
-    var onEvent: (Event) -> Unit = {}
+    override var onEvent: (Event) -> Unit = {}
 
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
@@ -68,7 +62,7 @@ class LocalAudioPlayer(context: Context) {
 
     val isPlaying: Boolean get() = isPrepared && player?.isPlaying == true
 
-    fun load(file: File, startingAt: Double, autoplay: Boolean) {
+    override fun load(file: File, startingAt: Double, autoplay: Boolean) {
         stop()
         startPosition = startingAt
         playsWhenPrepared = autoplay
@@ -104,7 +98,7 @@ class LocalAudioPlayer(context: Context) {
         }
     }
 
-    fun play() {
+    override fun play() {
         val player = player ?: return
         if (!isPrepared) {
             playsWhenPrepared = true
@@ -120,7 +114,7 @@ class LocalAudioPlayer(context: Context) {
         onEvent(Event.Status(PlaybackStatus.Playing))
     }
 
-    fun pause() {
+    override fun pause() {
         val player = player ?: return
         if (!isPrepared) {
             playsWhenPrepared = false
@@ -132,13 +126,13 @@ class LocalAudioPlayer(context: Context) {
         onEvent(Event.Status(PlaybackStatus.Paused))
     }
 
-    fun seek(seconds: Double) {
+    override fun seek(seconds: Double) {
         val player = player ?: return
         if (isPrepared) player.seekTo(millis(seconds)) else startPosition = seconds
     }
 
     /** Stops and lets go of the file and audio focus. */
-    fun stop() {
+    override fun stop() {
         stopTicking()
         player?.let {
             it.setOnPreparedListener(null)

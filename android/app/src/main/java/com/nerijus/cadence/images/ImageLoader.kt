@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.http.HttpResponseCache
 import android.util.LruCache
+import androidx.compose.ui.graphics.asImageBitmap
 import com.nerijus.cadence.config.HttpStatus
 import com.nerijus.cadence.config.NetworkCache
 import com.nerijus.cadence.config.NetworkPolicy
@@ -34,6 +35,12 @@ class ImageLoader(context: Context) {
     /** A saved copy of the image at a URL, such as a downloaded song's artwork, used instead of
      *  the network. */
     @Volatile var localImage: ((String) -> File?)? = null
+
+    /** The same images for the shared Compose screens. */
+    val artwork = object : ArtworkLoader {
+        override fun cached(url: String, sizePx: Int) = this@ImageLoader.cached(url, sizePx)?.asImageBitmap()
+        override suspend fun load(url: String, sizePx: Int) = this@ImageLoader.load(url, sizePx)?.asImageBitmap()
+    }
 
     /** The image already in memory, so a screen can show it without a loading frame. */
     fun cached(url: String, sizePx: Int): Bitmap? = memory.get(key(url, sizePx))

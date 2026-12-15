@@ -35,7 +35,10 @@ fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\
 
 android {
     namespace = "com.nerijus.cadence"
-    compileSdk = 37
+    // 37.1: Compose 1.13, which the shared module's Compose Multiplatform brings, needs it.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.nerijus.cadence"
@@ -90,7 +93,13 @@ android {
     }
 }
 
+// Android has org.json built in; the shared module's Maven copy is for the desktop app.
+configurations.configureEach {
+    exclude(group = "org.json", module = "json")
+}
+
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.browser)

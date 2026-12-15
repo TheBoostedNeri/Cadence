@@ -1,12 +1,17 @@
-# Builds the Windows app (windows/) on a Windows runner and uploads it as a zip: unzip it and
-# run Cadence.exe. Runs on demand, and on pushes that change windows/.
+# Builds the Windows app (android/desktop, part of the Gradle project in android/) on a Windows
+# runner and uploads it as a zip: unzip it and run Cadence.exe. Runs on demand, and on pushes
+# that change the desktop app or the code it shares with the Android app.
 name: Windows
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "windows/**"
+      - "android/desktop/**"
+      - "android/shared/**"
+      - "android/gradle/**"
+      - "android/*.gradle.kts"
+      - "android/gradle.properties"
       - ".github/workflows/windows.yml"
 
 env:
@@ -19,7 +24,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: windows
+        working-directory: android
     steps:
       - uses: actions/checkout@v4
 
@@ -41,13 +46,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Test the shared code
+        run: ./gradlew --no-daemon :shared:desktopTest
+
       - name: Build
         run: |
-          ./gradlew --no-daemon createDistributable
-          # Chromium can't start without its helper beside java.exe.
-          test -f build/compose/binaries/main/app/Cadence/runtime/bin/jcef_helper.exe
+          ./gradlew --no-daemon :desktop:createDistributable
+          # Chromium can't start without its helper and its data beside java's DLLs.
+          runtime_bin=desktop/build/compose/binaries/main/app/Cadence/runtime/bin
+          for file in jcef_helper.exe icudtl.dat v8_context_snapshot.bin resources.pak locales/en-US.pak; do
+            test -f "$runtime_bin/$file" || { echo "Missing $file"; exit 1; }
+          done
 
       - uses: actions/upload-artifact@v4
         with:
           name: Cadence-Windows
-          path: windows/build/compose/binaries/main/app/Cadence
+          path: android/desktop/build/compose/binaries/main/app/Cadence

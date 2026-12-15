@@ -19,4 +19,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Cadence"
-include(":app")
+
+// The Android app, the code it shares with the desktop app, and the desktop app for Windows.
+include(":app", ":shared", ":desktop")

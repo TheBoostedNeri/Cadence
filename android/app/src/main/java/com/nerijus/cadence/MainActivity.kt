@@ -8,22 +8,23 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
-import com.nerijus.cadence.app.AppContainer
+import com.nerijus.cadence.app.AndroidAppContainer
 import com.nerijus.cadence.app.CadenceApp
 import com.nerijus.cadence.app.LocalAppContainer
+import com.nerijus.cadence.app.LocalAppScope
 import com.nerijus.cadence.app.LocalDownloads
-import com.nerijus.cadence.app.LocalImageLoader
 import com.nerijus.cadence.app.LocalPlayer
 import com.nerijus.cadence.designsystem.CadenceTheme
+import com.nerijus.cadence.images.LocalArtworkLoader
 
 class MainActivity : ComponentActivity() {
     // Rotation and resizing don't recreate the activity (see the manifest), so the player and
     // the song keep going.
-    private lateinit var container: AppContainer
+    private lateinit var container: AndroidAppContainer
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        container = AppContainer(this)
+        container = AndroidAppContainer.create(this)
         // Back on a tab's first page leaves the app running, as Android 12 and later do, so
         // background play carries on. Pages' own Back handlers, added later, come first.
         onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
@@ -32,7 +33,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(
                 LocalAppContainer provides container,
-                LocalImageLoader provides container.imageLoader,
+                LocalAppScope provides container.scope,
+                LocalArtworkLoader provides container.imageLoader.artwork,
                 LocalPlayer provides container.player,
                 LocalDownloads provides container.downloads,
             ) {
@@ -46,12 +48,12 @@ class MainActivity : ComponentActivity() {
     /** Google's sign-in comes back here, through the redirect this activity claims. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.data?.let(container.auth::handleRedirect)
+        intent.data?.let(container.googleAuth::handleRedirect)
     }
 
     override fun onResume() {
         super.onResume()
-        container.auth.handleAppResumed()
+        container.googleAuth.handleAppResumed()
     }
 
     /** Switching between light and dark doesn't recreate the activity either, so the system bar

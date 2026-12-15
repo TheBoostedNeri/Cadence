@@ -108,5 +108,8 @@ Cadence/
   Models/         Track, Playlist, AppError, LoadState
   Services/       YouTube API client, Google OAuth (PKCE + Keychain), player bridge, SwiftData recents, downloads
   Features/       Onboarding, Home, Discover, Search, Playlists, Recents, Downloads, Catalog (albums, artists), Player, Account
-android/          The Android app: the same layout under app/src/main/java/com/nerijus/cadence
+android/          Kotlin: one Gradle project for Android and Windows, the same layout under com/nerijus/cadence
+  app/            The Android app
+  shared/         Kotlin Multiplatform code both apps use: models, API clients, lyrics, design system
+  desktop/        The Windows app (Compose Multiplatform for desktop), still a test of Theatre Mode
 ```
