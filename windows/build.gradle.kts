@@ -54,3 +54,17 @@ compose.desktop {
         }
     }
 }
+
+/**
+ * Compose trims the runtime with `jlink --strip-native-commands`, which drops JCEF's helper
+ * program from `bin`. Chromium runs its renderer, GPU and audio processes from it, and JCEF
+ * looks for it beside `java`, so it goes back in.
+ */
+tasks.matching { it.name == "createRuntimeImage" }.configureEach {
+    doLast {
+        val helper = File(jbrHome, "bin/jcef_helper.exe")
+        if (helper.isFile) {
+            helper.copyTo(layout.buildDirectory.file("compose/tmp/main/runtime/bin/jcef_helper.exe").get().asFile, overwrite = true)
+        }
+    }
+}

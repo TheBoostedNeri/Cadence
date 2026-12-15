@@ -42,7 +42,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build
-        run: ./gradlew --no-daemon createDistributable
+        run: |
+          ./gradlew --no-daemon createDistributable
+          # Chromium can't start without its helper beside java.exe.
+          test -f build/compose/binaries/main/app/Cadence/runtime/bin/jcef_helper.exe
 
       - uses: actions/upload-artifact@v4
         with:
