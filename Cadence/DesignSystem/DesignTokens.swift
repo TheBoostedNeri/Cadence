@@ -457,6 +457,20 @@ enum Theatre {
     /// Theatre Mode's moving glass: the lens that flows to whatever is focused, the glass
     /// that melts together in a row of controls, and the glass that menus and panels grow
     /// out of and pages pass behind.
+    /// Springy scrolling for every list, as BouncyLayout's regular style: each line follows
+    /// the scroll on a spring, looser the further it is from the pointer.
+    nonisolated enum ScrollTrail {
+        /// Lines this far from the pointer or further follow on the loosest spring; nearer
+        /// ones, on one that much tighter.
+        static let resistanceDistance: CGFloat = 1000
+        /// The loosest spring: BouncyLayout's regular style, 1.5 Hz with a 0.7 damping ratio.
+        static let response: Double = 1 / 1.5
+        static let damping: Double = 0.7
+        /// The tightest spring, for the line right by the pointer: it barely trails, but
+        /// still eases rather than snapping.
+        static let minResponse: Double = 0.08
+    }
+
     nonisolated enum Glass {
         // The lens
 

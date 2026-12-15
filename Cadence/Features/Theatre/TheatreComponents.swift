@@ -304,6 +304,7 @@ struct TheatreShelfRow: View {
             .padding(.horizontal, Theatre.edgeMargin)
             .animation(Theatre.focusSpring, value: focusedIndex != nil)
             .theatreEdgeBlur()
+            .theatreTrail()
             .accessibilityAddTraits(.isHeader)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
@@ -321,6 +322,7 @@ struct TheatreShelfRow: View {
                                     side: tileSide,
                                     artworkNamespace: artworkNamespace
                                 )
+                                .theatreTrail(isAnchor: focusedIndex == index)
                                 .id(index)
                             }
                         }
@@ -328,6 +330,7 @@ struct TheatreShelfRow: View {
                     .padding(.vertical, Theatre.shelfFocusRoom)
                 }
                 .contentMargins(.horizontal, Theatre.edgeMargin, for: .scrollContent)
+                .theatreScrollTrailSource(.horizontal)
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
                 .onChange(of: focusedIndex) { previous, index in

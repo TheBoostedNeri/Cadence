@@ -86,6 +86,7 @@ struct TheatreSettingsPage: View {
                 .padding(.vertical, Spacing.large)
             }
             .scrollIndicators(.hidden)
+            .theatreScrollTrailSource(.vertical)
             .theatreTopBarRoom()
             .onChange(of: model.focus) { previous, focus in
                 guard model.focusMovedByKeyboard, case .item(let row, let index) = focus, row.hasPrefix(Self.rowPrefix) else { return }
@@ -111,8 +112,10 @@ struct TheatreSettingsPage: View {
                 .opacity(Opacity.secondaryOnMedia)
                 .padding(.horizontal, Spacing.large)
                 .theatreEdgeBlur()
+                .theatreTrail()
             ForEach(group.rows) { row in
                 rowView(row)
+                    .theatreTrail(isAnchor: isFocused(rowID(row)))
                     .id(rowID(row))
             }
             if let footer = group.footer {
@@ -121,6 +124,7 @@ struct TheatreSettingsPage: View {
                     .opacity(Opacity.secondaryOnMedia)
                     .padding(.horizontal, Spacing.large)
                     .theatreEdgeBlur()
+                    .theatreTrail()
             }
         }
         .foregroundStyle(Palette.onPlayer)
@@ -161,6 +165,10 @@ struct TheatreSettingsPage: View {
     private static let rowPrefix = "settings."
 
     private func rowID(_ row: SettingsRow) -> String { Self.rowPrefix + row.id }
+
+    private func isFocused(_ rowID: String) -> Bool {
+        if case .item(rowID, _) = model.focus { true } else { false }
+    }
 
     private func focusRows(_ groups: [SettingsGroup]) -> [TheatreFocusRow] {
         groups.flatMap(\.rows).compactMap { row in

@@ -526,6 +526,7 @@ struct TheatreStageView: View {
                                     focusID: .item(row: Self.upNextRow, index: index)
                                 )
                                 .opacity(entry.isAutoplay ? Opacity.secondaryOnMedia : Opacity.opaque)
+                                .theatreTrail(isAnchor: model.focus == .item(row: Self.upNextRow, index: index))
                                 .id(index)
                             }
                         }
@@ -537,6 +538,7 @@ struct TheatreStageView: View {
                         .padding(.vertical, Spacing.small)
                     }
                     .scrollIndicators(.hidden)
+                    .theatreScrollTrailSource(.vertical)
                     .edgeFade(length: Theatre.lyricsFadeLength)
                     .onChange(of: model.focus) { previous, focus in
                         guard model.focusMovedByKeyboard, case .item(Self.upNextRow, let index) = focus else { return }

@@ -75,6 +75,8 @@ struct TheatreShelvesPage: View {
                                 TheatreShelfRow(shelf: shelf, tileSide: tileSide, artworkNamespace: artworkNamespace)
                             }
                         }
+                        // Its title and tiles follow the page's springs one by one: moving the
+                        // whole shelf would move its scroll view, an AppKit view, every frame.
                         .id(shelf.id)
                         .cascade(step: 2 + index)
                     }
@@ -84,6 +86,7 @@ struct TheatreShelvesPage: View {
                 .padding(.bottom, max(size.height - Theatre.topBarHeight - tileSide * 2, 0))
             }
             .scrollIndicators(.hidden)
+            .theatreScrollTrailSource(.vertical)
             .theatreTopBarRoom()
             .onScrollGeometryChange(for: Double.self) { [fadeDistance = heroHeight * Theatre.heroFadeDistanceFraction] geometry in
                 let scrolled = geometry.contentOffset.y + geometry.contentInsets.top
@@ -173,6 +176,7 @@ struct TheatreShelvesPage: View {
                     side: tileSide,
                     artworkNamespace: artworkNamespace
                 )
+                .theatreTrail(isAnchor: model.focus == .item(row: shelf.id, index: index))
                 .id("\(shelf.id).\(index)")
             }
         }
@@ -404,6 +408,7 @@ struct TheatreListPage<Accessory: View>: View {
                     LazyVStack(spacing: Spacing.xSmall) {
                         ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                             TheatreSongRow(song: song, focusID: .item(row: songRowID, index: index))
+                                .theatreTrail(isAnchor: model.focus == .item(row: songRowID, index: index))
                                 .id(index)
                         }
                     }
@@ -419,6 +424,7 @@ struct TheatreListPage<Accessory: View>: View {
                     .padding(.vertical, Spacing.large)
                 }
                 .scrollIndicators(.hidden)
+                .theatreScrollTrailSource(.vertical)
                 .theatreTopBarRoom()
                 .onChange(of: model.focus) { previous, focus in
                     guard model.focusMovedByKeyboard, case .item(songRowID, let index) = focus else { return }

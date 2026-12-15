@@ -534,6 +534,7 @@ struct TheatreMenuOverlay: View {
                     ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
                         row(item, index: index)
                             .theatreScrollEdgeBlur()
+                            .theatreTrail(isAnchor: model.menuIndex == index)
                             .onGeometryChange(for: CGRect.self) { geometry in
                                 var frame = geometry.frame(in: .scrollView)
                                 // How tall the open part is, carried in the frame's x.
@@ -555,6 +556,7 @@ struct TheatreMenuOverlay: View {
             // header and hints as they stretch.
             .scrollBounceBehavior(.always)
             .scrollIndicators(.hidden)
+            .theatreScrollTrailSource(.vertical)
             .safeAreaInset(edge: .top, spacing: Spacing.none) { top }
             .safeAreaInset(edge: .bottom, spacing: Spacing.none) { hints }
             .frame(maxHeight: maxHeight)
