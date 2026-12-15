@@ -1,0 +1,44 @@
+# Builds the Windows app (windows/) on a Windows runner and uploads it as a zip: unzip it and
+# run Cadence.exe. Runs on demand, and on pushes that change windows/.
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+
+env:
+  # The JetBrains Runtime with JCEF (Chromium), which compiles and ships with the app.
+  JBR_URL: https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk_jcef-25.0.5.1-windows-x64-b635.117.tar.gz
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the JetBrains Runtime with JCEF
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/jbr.tar.gz" "$JBR_URL"
+          expected=$(curl -sSL "$JBR_URL.checksum" | cut -d' ' -f1)
+          actual=$(sha512sum "$RUNNER_TEMP/jbr.tar.gz" | cut -d' ' -f1)
+          test "$expected" = "$actual"
+          mkdir "$RUNNER_TEMP/jbr"
+          tar xzf "$RUNNER_TEMP/jbr.tar.gz" -C "$RUNNER_TEMP/jbr" --strip-components=1
+          echo "JAVA_HOME=$RUNNER_TEMP/jbr" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: ./gradlew --no-daemon createDistributable
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cadence-Windows
+          path: windows/build/compose/binaries/main/app/Cadence
