@@ -122,7 +122,9 @@ private struct TheatreRoot: View {
         .environment(\.colorScheme, .dark)
         .background(TheatreWindowChrome(showsButtons: !isQuiet))
         .toolbar(removing: .title)
-        .toolbarVisibility(.hidden, for: .windowToolbar)
+        // Only the bar's background goes: hiding the toolbar itself takes the title bar, and
+        // the window buttons with it.
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .focusable()
         .focusEffectDisabled()
         .focused($keyFocus, equals: .root)

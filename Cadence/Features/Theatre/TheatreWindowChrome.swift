@@ -75,6 +75,12 @@ final class TheatreChromeView: NSView {
     private func applyButtons(animated: Bool) {
         guard let window = managedWindow else { return }
         let alpha: CGFloat = showsButtons ? 1 : 0
+        // The window can hide its buttons on its own as the toolbar changes around Theatre
+        // Mode; fading is only ever done with alpha, so they're never hidden outright.
+        for button in buttons(of: window) {
+            button.isHidden = false
+            button.superview?.isHidden = false
+        }
         guard animated else {
             for button in buttons(of: window) { button.alphaValue = alpha }
             return
