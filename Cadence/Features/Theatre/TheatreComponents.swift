@@ -385,7 +385,7 @@ struct TheatreButtonRow: View {
 }
 
 /// A song in a big list: its number, rank or artwork, the title and artist, and its length.
-/// Focused, it lifts onto the lens's glass.
+/// Focused, it lifts onto the More menu's sheen.
 struct TheatreSongRow: View {
     let song: TheatreSong
     let focusID: TheatreFocusID
@@ -429,7 +429,8 @@ struct TheatreSongRow: View {
         .foregroundStyle(Palette.onPlayer)
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.small)
-        .theatreLens(focusID, shape: .row)
+        // The More menu's sheen, which the list holding the row draws.
+        .theatreSheenLens(focusID, shape: .row)
         .scaleEffect(isFocused ? Theatre.focusedRowScale : 1)
         .animation(Theatre.focusSpring, value: isFocused)
         .theatreEdgeBlur()

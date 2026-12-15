@@ -529,6 +529,8 @@ struct TheatreStageView: View {
                                 .id(index)
                             }
                         }
+                        // The More menu's flat sheen, bouncing from song to song.
+                        .theatreLensHost(TheatreSheenLensKey.self, material: .sheen, pressSerial: model.activation?.serial ?? 0)
                         // Room for a focused row to grow into, as the scroll view clips.
                         .padding(.leading, Theatre.rowFocusRoom)
                         .padding(.trailing, Spacing.large)

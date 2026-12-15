@@ -510,15 +510,15 @@ struct TheatreMenuOverlay: View {
                 }
                 .theatreLensHost(TheatreMenuLensKey.self, material: .sheen)
                 // Room for the sheen to swell and stretch past a row without the scroll view
-                // cutting its edges off; the room is taken back outside, so the rows keep
-                // their place in the pane.
+                // cutting its edges off. The sides take it back outside, so the rows keep their
+                // width in the pane; above and below it stays, as space from the header and hints.
                 .padding(Theatre.menuFocusRoom)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
             .frame(maxHeight: maxRowsHeight)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(-Theatre.menuFocusRoom)
+            .padding(.horizontal, -Theatre.menuFocusRoom)
             .onChange(of: model.menuIndex) { previous, index in
                 withAnimation(Theatre.focusSpring) {
                     proxy.theatreReveal(index, from: previous, count: menu.items.count)

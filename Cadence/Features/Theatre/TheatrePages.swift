@@ -407,6 +407,13 @@ struct TheatreListPage<Accessory: View>: View {
                                 .id(index)
                         }
                     }
+                    // The focus is the More menu's flat sheen, bouncing from song to song.
+                    .theatreLensHost(
+                        TheatreSheenLensKey.self,
+                        material: .sheen,
+                        pressSerial: model.activation?.serial ?? 0,
+                        fadesUnderTopBar: true
+                    )
                     .padding(.leading, Theatre.rowFocusRoom)
                     .padding(.trailing, Theatre.edgeMargin)
                     .padding(.vertical, Spacing.large)

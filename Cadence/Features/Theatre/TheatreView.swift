@@ -113,6 +113,7 @@ private struct TheatreRoot: View {
                 }
             }
             .frame(width: size.width, height: size.height)
+            .coordinateSpace(.named(TheatreSpace.root))
             .animation(isReduceMotionEnabled ? Motion.standard : Theatre.Glass.budSpring, value: model.menu != nil)
         }
         .ignoresSafeArea()

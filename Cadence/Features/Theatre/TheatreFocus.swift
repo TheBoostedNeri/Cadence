@@ -150,6 +150,9 @@ final class TheatreModel {
     private(set) var menuOrigin: CGRect?
     /// Where the focus lens is drawn now, in Theatre Mode's space. Kept up by the lens itself.
     @ObservationIgnored var lensFrame: CGRect?
+    /// Where the focused item is, in Theatre Mode's space, kept up by the item itself: what a
+    /// menu opened for it grows out of.
+    @ObservationIgnored var focusFrame: CGRect?
 
     /// A problem to show, in the menu's pane.
     var error: AppError?
@@ -329,10 +332,15 @@ final class TheatreModel {
 
     // MARK: More menu
 
-    func present(_ menu: TheatreMenu) {
+    /// Shows `menu`, growing out of `origin`, or out of the focused item when it's the first
+    /// one up; one opening from a menu (a confirmation, a prompt) grows where the menu did.
+    func present(_ menu: TheatreMenu, from origin: CGRect? = nil) {
         rememberFocus()
-        // A confirmation opening from a menu grows where the menu was.
-        if self.menu == nil { menuOrigin = lensFrame }
+        if let origin {
+            menuOrigin = origin
+        } else if self.menu == nil {
+            menuOrigin = focusFrame ?? lensFrame
+        }
         self.menu = menu
         menuText = menu.field?.text ?? ""
         menuIndex = menu.items.firstIndex { $0.isEnabled } ?? 0
@@ -443,9 +451,20 @@ private struct TheatreFocusable: ViewModifier {
 
     @Environment(TheatreModel.self) private var model
     @Environment(TheatreMenuContext.self) private var menus
+    /// Where this item is, kept in a box so scrolling past doesn't redraw it.
+    @State private var frame = TheatreFrameBox()
 
     func body(content: Content) -> some View {
         content
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .named(TheatreSpace.root))
+            } action: { rect in
+                frame.rect = rect
+                if model.focus == id { model.focusFrame = rect }
+            }
+            .onChange(of: model.focus == id) { _, isFocused in
+                if isFocused, let rect = frame.rect { model.focusFrame = rect }
+            }
             .modifier(TheatreLensReporter<TheatrePageLensKey>(
                 id: id,
                 shape: lens ?? .row,
@@ -461,7 +480,8 @@ private struct TheatreFocusable: ViewModifier {
             .onChange(of: model.activation) { _, activation in
                 guard let activation, activation.target == id else { return }
                 if activation.kind == .more {
-                    if let menu { model.present(menus.menu(for: menu)) }
+                    // The menu grows out of this item, wherever the lens still is.
+                    if let menu { model.present(menus.menu(for: menu), from: frame.rect) }
                 } else {
                     perform(activation.kind)
                 }
@@ -475,6 +495,16 @@ private struct TheatreFocusable: ViewModifier {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.activate(id) }
     }
+}
+
+/// Theatre Mode's own coordinate space, filling its window.
+enum TheatreSpace {
+    static let root = "theatre"
+}
+
+/// An item's frame, held by reference so updating it as the page scrolls redraws nothing.
+final class TheatreFrameBox {
+    var rect: CGRect?
 }
 
 /// Catches a secondary click (a right click, or a Control-click) and nothing else: every
