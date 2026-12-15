@@ -53,6 +53,14 @@ Google issues desktop clients a secret but doesn't treat it as confidential in i
 PKCE protects the sign-in. Connect opens Google in your browser, which then returns to a server
 the app runs on `127.0.0.1` for that one redirect. The tokens are kept in
 `%LOCALAPPDATA%\Cadence\Account`, encrypted for your Windows account with the Data Protection API.
+## Releasing
+
+`scripts/release-windows.ps1` (with `JAVA_HOME` and `ANDROID_HOME` set as above) builds
+`dist/Cadence-<version>-Windows.msi` for `appVersion` in `desktop/build.gradle.kts` and points
+`updates/windows.json` at it. Upload the MSI to the `v<version>` GitHub release, then get
+`updates/windows.json` onto main: installed copies check it at launch and offer to update, and
+Settings has Check Now.
+
 The **Windows** GitHub workflow builds it on Windows and uploads both: `Cadence-Windows`, a zip
 to unzip and run `Cadence.exe` from, and `Cadence-Windows-Installer`, the MSI.
 

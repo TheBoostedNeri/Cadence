@@ -7,7 +7,9 @@ import com.nerijus.cadence.desktop.browser.DesktopWebPlayer
 import com.nerijus.cadence.auth.OAuthClient
 import com.nerijus.cadence.desktop.auth.DesktopGoogleAuth
 import com.nerijus.cadence.desktop.auth.FileTokenVault
+import com.nerijus.cadence.desktop.updates.WindowsUpdater
 import com.nerijus.cadence.storage.DesktopStorage
+import com.nerijus.cadence.updates.AppUpdates
 import org.cef.CefApp
 import java.util.Properties
 
@@ -32,6 +34,11 @@ class DesktopAppContainer private constructor(
     val artwork = DesktopArtworkLoader(storage.localDirectory.resolve("Caches/Artwork")).apply {
         localImage = downloads::artworkFile
     }
+
+    /** Updates from the Windows releases on GitHub. */
+    val updater = WindowsUpdater(appVersion, scope, storage.localDirectory.resolve("Updates"))
+
+    override val updates: AppUpdates get() = updater
 
     override suspend fun connectAccount() = googleAuth.signIn()
 

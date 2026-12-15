@@ -53,6 +53,13 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import com.nerijus.cadence.desktop.windows.WindowsMediaControls
 import javax.swing.SwingUtilities
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.nerijus.cadence.desktop.updates.WindowsUpdater
+import com.nerijus.cadence.updates.UpdateState
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 /** Starts Cadence. With `--theatre-spike`, starts the Theatre Mode test instead. */
 fun main(args: Array<String>) {
@@ -63,14 +70,15 @@ fun main(args: Array<String>) {
         var container by remember { mutableStateOf<DesktopAppContainer?>(null) }
         val windowState = remember { WindowPlacement.initialState(windowStore) }
         val placement = remember { PlacementKeeper(windowState, windowStore) }
+        val quit = {
+            placement.save()
+            // The player's browser closes before Chromium does.
+            container?.release()
+            Chromium.shutDown()
+            exitApplication()
+        }
         Window(
-            onCloseRequest = {
-                placement.save()
-                // The player's browser closes before Chromium does.
-                container?.release()
-                Chromium.shutDown()
-                exitApplication()
-            },
+            onCloseRequest = quit,
             title = "Cadence",
             icon = remember { useResource("icon/Cadence.svg") { loadSvgPainter(it, Density(1f)) } },
             state = windowState,
@@ -95,6 +103,13 @@ fun main(args: Array<String>) {
                 else -> {
                     val current = container ?: remember { DesktopAppContainer.create(ready) }.also { container = it }
                     MediaControls(window.windowHandle, current.player)
+                    LaunchedEffect(current) {
+                        current.updater.onRestart = quit
+                        current.updater.removeOldDownloads()
+                        // A moment after opening, so the check doesn't hold up the first screen.
+                        delay(5.seconds)
+                        current.updater.checkQuietly()
+                    }
                     Cadence(current)
                 }
             }
@@ -178,8 +193,37 @@ private fun Cadence(container: DesktopAppContainer) {
     ) {
         CadenceTheme(accent = container.settings.accent) {
             CadenceApp()
+            UpdatePrompt(container.updater)
         }
     }
+}
+
+/** Asks once a launch, when the check at launch finds a newer version. Settings has it after. */
+@Composable
+private fun UpdatePrompt(updater: WindowsUpdater) {
+    var hasAsked by remember { mutableStateOf(false) }
+    val available = updater.state as? UpdateState.Available
+    if (available == null || hasAsked) return
+    AlertDialog(
+        onDismissRequest = { hasAsked = true },
+        title = { Text("Cadence ${available.version} is available") },
+        text = {
+            Text(
+                if (available.canInstall) {
+                    "You have ${updater.currentVersion}. Cadence closes to install it and opens again."
+                } else {
+                    "You have ${updater.currentVersion}. Download the new version from its release page."
+                },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                hasAsked = true
+                updater.install()
+            }) { Text(if (available.canInstall) "Install and Restart" else "Download") }
+        },
+        dismissButton = { TextButton(onClick = { hasAsked = true }) { Text("Later") } },
+    )
 }
 
 /** The mouse's back button goes back too. */

@@ -116,7 +116,15 @@ for about 2 seconds when playback resumes, despite `controls: 0`.
      administrator prompt, in `%LOCALAPPDATA%`), with Start menu and desktop shortcuts, and
      the workflow uploads it. The runtime is trimmed to the modules the app uses (see
      `modules(...)`); Chromium is most of what's left. It hasn't been installed on this PC.
-     Updates are still to do: the per-user install lets the app replace itself.
+     Updates are done too, like Sparkle's for the Mac: `scripts/release-windows.ps1` builds
+     `dist/Cadence-<version>-Windows.msi` and writes `updates/windows.json` (version, URL, size,
+     SHA-256); upload the MSI to the `v<version>` release and get the JSON onto main.
+     `WindowsUpdater` checks it a few seconds after launch and asks; Settings has an Updates
+     row (the shared `AppUpdates`, null on Android). An installed copy downloads the MSI (only
+     from this repository's releases), checks size and hash, and a hidden PowerShell waits for
+     Cadence to close, runs msiexec /passive and reopens it. A copy from the zip opens the
+     release page instead. Tested against a local server, and the restart script with stand-ins
+     for msiexec and Cadence; a real update from one installed version to the next hasn't run.
 3. Port Theatre Mode itself, then a Mac-style main window (sidebar and player bar).
 
 ## The shared module so far

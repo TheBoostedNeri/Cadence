@@ -19,6 +19,7 @@ import com.nerijus.cadence.playback.AudioFilePlayer
 import com.nerijus.cadence.playback.PlayerController
 import com.nerijus.cadence.playback.WebPlayer
 import com.nerijus.cadence.storage.Storage
+import com.nerijus.cadence.updates.AppUpdates
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 
@@ -66,6 +67,9 @@ abstract class AppContainer(
     val discover = DiscoverModel(api, scope)
     val search = SearchModel(api, scope)
     val home = HomeModel(api, library, scope)
+
+    /** The app's own updates, where it installs them itself; null on Android. */
+    open val updates: AppUpdates? get() = null
 
     /** Connects a Google account, in the platform's browser. */
     protected abstract suspend fun connectAccount()

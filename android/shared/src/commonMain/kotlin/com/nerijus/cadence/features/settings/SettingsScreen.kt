@@ -83,6 +83,9 @@ import kotlinx.coroutines.launch
 import com.nerijus.cadence.platform.BackHandler
 import com.nerijus.cadence.platform.rememberFileSizeText
 import com.nerijus.cadence.platform.rememberNotificationPermissionRequest
+import androidx.compose.material.icons.filled.SystemUpdate
+import com.nerijus.cadence.updates.AppUpdates
+import com.nerijus.cadence.updates.UpdateState
 
 /** The YouTube account, experimental options, what's configured, and the legal links YouTube's
  *  policies require. */
@@ -227,6 +230,10 @@ fun SettingsScreen() {
                 )
             }
 
+            container.updates?.let { updates ->
+                Section("Updates") { UpdatesRow(updates) }
+            }
+
             Section("About") {
                 LinkRow("YouTube Terms of Service", Icons.AutoMirrored.Filled.Article) { uriHandler.openUri(LegalLink.YOUTUBE_TERMS) }
                 LinkRow("Google Privacy Policy", Icons.Filled.PrivacyTip) { uriHandler.openUri(LegalLink.GOOGLE_PRIVACY) }
@@ -262,6 +269,50 @@ fun SettingsScreen() {
             dismissButton = { TextButton(onClick = { isConfirmingDisconnect = false }) { Text("Cancel") } },
         )
     }
+}
+
+/** The version, what the last check found, and the one thing to do next. */
+@Composable
+private fun UpdatesRow(updates: AppUpdates) {
+    val state = updates.state
+    val status = when (state) {
+        UpdateState.Idle -> null
+        UpdateState.Checking -> "Checking for updates…"
+        UpdateState.UpToDate -> "Up to date"
+        is UpdateState.Available -> "Version ${state.version} is available"
+        is UpdateState.Downloading -> "Downloading ${state.version}…" +
+            (state.fraction?.let { " ${(it * 100).toInt()}%" } ?: "")
+        is UpdateState.Installing -> "Closing to install ${state.version}…"
+        is UpdateState.Failed -> state.message
+    }
+    val action = when (state) {
+        UpdateState.Idle, UpdateState.UpToDate, is UpdateState.Failed -> "Check Now" to updates::check
+        is UpdateState.Available -> (if (state.canInstall) "Install and Restart" else "Download") to updates::install
+        else -> null
+    }
+    ListItem(
+        headlineContent = { Text("Cadence ${updates.currentVersion}") },
+        supportingContent = status?.let { text ->
+            {
+                Text(
+                    text,
+                    color = when (state) {
+                        is UpdateState.Failed -> Palette.warning
+                        is UpdateState.Available -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        },
+        leadingContent = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
+        trailingContent = {
+            when {
+                action != null -> TextButton(onClick = action.second) { Text(action.first) }
+                else -> CircularProgressIndicator(Modifier.size(ArtworkSize.mini))
+            }
+        },
+        colors = clear(),
+    )
 }
 
 @Composable
