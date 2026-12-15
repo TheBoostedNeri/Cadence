@@ -2,10 +2,11 @@
 import SwiftUI
 
 /// Theatre Mode's stage: the song playing, across the whole window. Huge artwork (or the music
-/// video) beside the song and big round controls, everything the usual Now Playing panel has:
-/// Like, the song or its video, volume, Lyrics and Up Next, which slide in from the side as the
-/// artwork steps back, and the song's More menu. Left alone while music plays, the controls
-/// drift away and leave just the picture.
+/// video) beside the song's name, and below them a single slab of glass, the dock, holding
+/// everything the usual Now Playing panel has: the song's position, playback, Like, the song or
+/// its video, Lyrics and Up Next (which rise beside the artwork as it steps back), the song's
+/// More menu and the volume. Left alone while music plays, the dock sinks away and leaves just
+/// the picture.
 struct TheatreStageView: View {
     let size: CGSize
     let artworkNamespace: Namespace.ID
@@ -35,17 +36,13 @@ struct TheatreStageView: View {
 
     // MARK: Focus
 
-    /// The progress bar, the playback buttons, the smaller ones under them and the volume,
-    /// top to bottom; → from the end of a row crosses into Up Next, and ← comes back.
+    /// Up Next's rows when it's open, above the dock as it is on screen; then the progress
+    /// bar, the dock's buttons and the volume. → from the end of a dock row crosses into Up
+    /// Next, and ← comes back.
     private func focusRows(for track: Track) -> [TheatreFocusRow] {
         let queue = upNextItems.indices.map { TheatreFocusID.item(row: Self.upNextRow, index: $0) }
         let firstQueued = model.stagePanel == .upNext ? (upNextButtons.first.map { .action($0.id) } ?? queue.first) : nil
-        var rows = [
-            TheatreFocusRow(id: "stage.progress", items: [.progress], adjusts: true, trailingExit: firstQueued),
-            TheatreFocusRow(id: "stage.transport", items: transport.map(TheatreFocusID.control), trailingExit: firstQueued),
-            TheatreFocusRow(id: "stage.secondary", items: secondaryControls(for: track).map(TheatreFocusID.control), trailingExit: firstQueued),
-            TheatreFocusRow(id: "stage.volume", items: [.volume], adjusts: true, trailingExit: firstQueued),
-        ]
+        var rows: [TheatreFocusRow] = []
         if model.stagePanel == .upNext {
             let back = TheatreFocusID.control(.upNext)
             if !upNextButtons.isEmpty {
@@ -53,18 +50,33 @@ struct TheatreStageView: View {
             }
             rows += queue.map { TheatreFocusRow(id: "stage.upNext.\($0)", items: [$0], leadingExit: back) }
         }
+        rows += [
+            TheatreFocusRow(id: "stage.progress", items: [.progress], adjusts: true, trailingExit: firstQueued),
+            TheatreFocusRow(
+                id: "stage.controls",
+                items: dockControls(for: track).map(TheatreFocusID.control),
+                trailingExit: firstQueued,
+                entry: .control(.playPause)
+            ),
+            TheatreFocusRow(id: "stage.volume", items: [.volume], adjusts: true, trailingExit: firstQueued),
+        ]
         return rows
     }
 
     private static let upNextRow = "upNext"
 
-    private var transport: [StageControl] { [.previous, .playPause, .next, .shuffle, .repeatMode] }
+    /// The dock's buttons, left to right: the song's, playback, then More.
+    private func dockControls(for track: Track) -> [StageControl] {
+        songControls(for: track) + transport + [.more]
+    }
 
-    private func secondaryControls(for track: Track) -> [StageControl] {
+    private var transport: [StageControl] { [.shuffle, .previous, .playPause, .next, .repeatMode] }
+
+    private func songControls(for track: Track) -> [StageControl] {
         var controls: [StageControl] = []
         if likes.canLike(track) { controls.append(.like) }
         if track.hasOtherVersions { controls.append(.version) }
-        controls += [.lyrics, .upNext, .more]
+        controls += [.lyrics, .upNext]
         return controls
     }
 
@@ -72,51 +84,74 @@ struct TheatreStageView: View {
 
     private var panel: StagePanel? { model.stagePanel }
 
-    /// The artwork's side: large alone, smaller beside the lyrics or Up Next.
-    private var artworkSide: CGFloat {
-        let fraction = panel != nil ? Theatre.stageCompactArtworkFraction : Theatre.stageArtworkFraction
-        return min(size.height * fraction, size.width * Theatre.stageArtworkMaxWidthFraction)
-    }
-
-    /// The video at its own 16:9 shape, as wide as the artwork would be tall and a bit more,
-    /// never below YouTube's minimum height.
-    private func coverSize(for track: Track) -> CGSize {
-        guard track.showsVideo else { return CGSize(width: artworkSide, height: artworkSide) }
-        let width = min(artworkSide * Layout.videoAspectRatio, size.width * Theatre.stageVideoMaxWidthFraction)
-        let height = max(width / Layout.videoAspectRatio, Layout.playerMinimumSide)
-        return CGSize(width: height * Layout.videoAspectRatio, height: height)
+    /// The artwork as tall as the room above the dock, less beside Lyrics or Up Next, and
+    /// never wider than its share of the window. The video keeps its own 16:9 shape, never
+    /// below YouTube's minimum height.
+    private func coverSize(for track: Track, in area: CGSize) -> CGSize {
+        let height = area.height * (panel != nil ? Theatre.stageCompactArtworkScale : 1)
+        let side = max(min(height, area.width * Theatre.stageArtworkMaxWidthFraction), 0)
+        guard track.showsVideo else { return CGSize(width: side, height: side) }
+        let width = min(side * Layout.videoAspectRatio, area.width * Theatre.stageVideoMaxWidthFraction)
+        let videoHeight = max(width / Layout.videoAspectRatio, Layout.playerMinimumSide)
+        return CGSize(width: videoHeight * Layout.videoAspectRatio, height: videoHeight)
     }
 
     private func stage(for track: Track) -> some View {
-        HStack(alignment: .center, spacing: Theatre.stageSpacing) {
-            cover(for: track)
-            column(for: track)
-                .frame(minWidth: Theatre.stageColumnMinWidth, maxWidth: Theatre.stageColumnMaxWidth, alignment: .leading)
-            switch panel {
-            case .lyrics:
-                LyricsPanel(track: track)
-                    .environment(\.colorScheme, .dark)
-                    .frame(maxWidth: .infinity, maxHeight: size.height * Theatre.stageLyricsHeightFraction)
-                    .edgeFade(length: Theatre.lyricsFadeLength)
-                    .transition(panelTransition)
-            case .upNext:
-                upNextPanel
-                    .frame(maxWidth: .infinity, maxHeight: size.height * Theatre.stageLyricsHeightFraction)
-                    .transition(panelTransition)
-            case nil:
-                EmptyView()
+        VStack(spacing: Theatre.dockGap) {
+            GeometryReader { proxy in
+                scene(for: track, in: proxy.size)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
             }
+            dock(for: track)
+                .frame(maxWidth: Theatre.dockMaxWidth)
+                .opacity(isQuiet ? Opacity.hidden : Opacity.opaque)
+                .offset(y: isQuiet && !isReduceMotionEnabled ? Theatre.dockBottomMargin : 0)
+                .animation(Theatre.enter, value: isQuiet)
         }
         .padding(.horizontal, Theatre.edgeMargin)
         .padding(.top, Theatre.stageTopClearance)
+        .padding(.bottom, Theatre.dockBottomMargin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(Theatre.screenChange, value: panel)
     }
 
-    /// Lyrics and Up Next grow out of the column of controls beside them, where their buttons
-    /// are, and shrink back into it.
+    /// The picture, and beside it the song's name over what comes next, or over Lyrics or
+    /// Up Next as the picture steps back for them.
+    private func scene(for track: Track, in area: CGSize) -> some View {
+        HStack(alignment: .center, spacing: Theatre.stageSpacing) {
+            cover(for: track, size: coverSize(for: track, in: area))
+            VStack(alignment: .leading, spacing: Spacing.xLarge) {
+                titleBlock(for: track)
+                switch panel {
+                case .lyrics:
+                    LyricsPanel(track: track)
+                        .environment(\.colorScheme, .dark)
+                        .edgeFade(length: Theatre.lyricsFadeLength)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(panelTransition)
+                case .upNext:
+                    upNextPanel
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(panelTransition)
+                case nil:
+                    if let next = player.upcoming.first?.track ?? player.autoplayUpcoming.first?.track {
+                        nextUp(next)
+                    }
+                }
+            }
+            .frame(
+                maxWidth: panel == nil ? Theatre.stageColumnMaxWidth : .infinity,
+                maxHeight: panel == nil ? nil : .infinity,
+                alignment: .leading
+            )
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Lyrics and Up Next rise out of the dock below, where their buttons are, and sink back
+    /// into it.
     private var panelTransition: AnyTransition {
-        isReduceMotionEnabled ? .opacity : .theatreBud(anchor: .leading)
+        isReduceMotionEnabled ? .opacity : .theatreBud(anchor: .bottom)
     }
 
     // MARK: Cover
@@ -124,9 +159,8 @@ struct TheatreStageView: View {
     /// Songs change with a push: the new artwork slides in from the side as it grows into
     /// place, and the old one leaves the other way. The video stays put between videos, as
     /// moving it would pause it.
-    private func cover(for track: Track) -> some View {
-        let size = coverSize(for: track)
-        return ZStack {
+    private func cover(for track: Track, size: CGSize) -> some View {
+        ZStack {
             coverContent(for: track)
                 .id(track.showsVideo ? "video" : track.id)
                 .transition(trackChange)
@@ -227,44 +261,30 @@ struct TheatreStageView: View {
         .padding(Spacing.large)
     }
 
-    // MARK: Song and controls
+    // MARK: The song
 
-    private func column(for track: Track) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xLarge) {
-            VStack(alignment: .leading, spacing: Spacing.small) {
-                Text(eyebrow(for: track))
-                    .font(Typography.theatreEyebrow)
-                    .textCase(.uppercase)
-                    .tracking(Theatre.eyebrowTracking)
-                    .foregroundStyle(Palette.theatreAccent)
-                Text(track.title)
-                    .font(Typography.theatreStageTitle)
-                    .lineLimit(panel != nil ? 2 : 3)
-                    .minimumScaleFactor(Theatre.titleMinimumScale)
-                Text(track.artist)
-                    .font(Typography.theatreStageArtist)
-                    .lineLimit(1)
-                    .opacity(Opacity.secondaryOnMedia)
-            }
-            .id(track.id)
-            .transition(isReduceMotionEnabled ? .opacity : .opacity.combined(with: .offset(y: Spacing.medium)))
-            .animation(Theatre.heroChange, value: track.id)
-
-            Group {
-                TheatreProgressBar()
-                controls(for: track)
-                secondaryRow(for: track)
-                TheatreVolumeBar()
-                if panel != .upNext, let next = player.upcoming.first?.track ?? player.autoplayUpcoming.first?.track {
-                    nextUp(next)
-                }
-            }
-            .opacity(isQuiet ? Opacity.hidden : Opacity.opaque)
-            .offset(y: isQuiet && !isReduceMotionEnabled ? Spacing.large : 0)
-            .animation(Theatre.enter, value: isQuiet)
+    private func titleBlock(for track: Track) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Text(eyebrow(for: track))
+                .font(Typography.theatreEyebrow)
+                .textCase(.uppercase)
+                .tracking(Theatre.eyebrowTracking)
+                .foregroundStyle(Palette.theatreAccent)
+                .lineLimit(1)
+            Text(track.title)
+                .font(Typography.theatreStageTitle)
+                .lineLimit(panel != nil ? 2 : 3)
+                .minimumScaleFactor(Theatre.titleMinimumScale)
+            Text(track.artist)
+                .font(Typography.theatreStageArtist)
+                .lineLimit(1)
+                .opacity(Opacity.secondaryOnMedia)
         }
         .foregroundStyle(Palette.onPlayer)
         .shadow(color: Palette.shadow, radius: Elevation.shadowRadius)
+        .id(track.id)
+        .transition(isReduceMotionEnabled ? .opacity : .opacity.combined(with: .offset(y: Spacing.medium)))
+        .animation(Theatre.heroChange, value: track.id)
     }
 
     private func eyebrow(for track: Track) -> String {
@@ -274,110 +294,123 @@ struct TheatreStageView: View {
         return String(localized: "Now Playing")
     }
 
-    /// The playback buttons, their glass in one container so a pressed one melts into its
-    /// neighbours. A new song sends a ripple of swells along them.
-    private func controls(for track: Track) -> some View {
-        let wave = AnyHashable(track.id)
-        return GlassEffectContainer(spacing: Theatre.Glass.mergeSpacing) {
-            HStack(spacing: Theatre.stageControlSpacing) {
-                TheatreControlButton(
-                    control: .previous,
-                    symbol: "backward.fill",
-                    label: "Previous",
-                    isEnabled: player.hasPrevious,
-                    wave: wave,
-                    waveIndex: 0
-                ) {
-                    if player.hasPrevious { player.previous() }
+    // MARK: Dock
+
+    /// One slab of glass along the bottom: the song's position across the top; below it the
+    /// song's own buttons, playback in the middle, and More and the volume. Its focus is a
+    /// sheen on the glass, and a new song sends a ripple along the playback buttons.
+    private func dock(for track: Track) -> some View {
+        VStack(spacing: Theatre.dockRowSpacing) {
+            TheatreProgressBar()
+            HStack(spacing: Theatre.dockGroupSpacing) {
+                HStack(spacing: Theatre.stageControlSpacing) {
+                    songButtons(for: track)
                 }
-                TheatreControlButton(
-                    control: .playPause,
-                    symbol: player.isPlaying ? "pause.fill" : "play.fill",
-                    label: player.isPlaying ? "Pause" : "Play",
-                    isPrimary: true,
-                    wave: wave,
-                    waveIndex: 1
-                ) {
-                    player.togglePlayPause()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: Theatre.stageControlSpacing) {
+                    transportButtons(wave: AnyHashable(track.id))
                 }
-                TheatreControlButton(
-                    control: .next,
-                    symbol: "forward.fill",
-                    label: "Next",
-                    isEnabled: player.hasNext,
-                    wave: wave,
-                    waveIndex: 2
-                ) {
-                    if player.hasNext { player.next() }
+                HStack(spacing: Theatre.dockGroupSpacing) {
+                    TheatreControlButton(control: .more, symbol: "ellipsis", label: "More", menu: .track(track)) {
+                        model.activate(.control(.more), .more)
+                    }
+                    TheatreVolumeBar()
+                        .frame(width: Theatre.dockVolumeWidth)
                 }
-                TheatreControlButton(
-                    control: .shuffle,
-                    symbol: "shuffle",
-                    label: "Shuffle",
-                    isOn: player.isShuffled,
-                    isEnabled: player.supportsShuffleAndRepeat,
-                    wave: wave,
-                    waveIndex: 3
-                ) {
-                    if player.supportsShuffleAndRepeat { player.toggleShuffle() }
-                }
-                TheatreControlButton(
-                    control: .repeatMode,
-                    symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
-                    label: "Repeat",
-                    isOn: player.repeatMode != .off,
-                    isEnabled: player.supportsShuffleAndRepeat,
-                    wave: wave,
-                    waveIndex: 4
-                ) {
-                    if player.supportsShuffleAndRepeat { player.cycleRepeatMode() }
-                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
+        }
+        .padding(.horizontal, Theatre.dockHorizontalPadding)
+        .padding(.vertical, Theatre.dockVerticalPadding)
+        .theatreLensHost(TheatreDockLensKey.self, material: .sheen, pressSerial: model.activation?.serial ?? 0, isHidden: isQuiet)
+        .foregroundStyle(Palette.onPlayer)
+        .glassEffect(.regular, in: .rect(cornerRadius: Theatre.dockCornerRadius, style: .continuous))
+    }
+
+    @ViewBuilder private func transportButtons(wave: AnyHashable) -> some View {
+        TheatreControlButton(
+            control: .shuffle,
+            symbol: "shuffle",
+            label: "Shuffle",
+            isOn: player.isShuffled,
+            isEnabled: player.supportsShuffleAndRepeat,
+            wave: wave,
+            waveIndex: 0
+        ) {
+            if player.supportsShuffleAndRepeat { player.toggleShuffle() }
+        }
+        TheatreControlButton(
+            control: .previous,
+            symbol: "backward.fill",
+            label: "Previous",
+            isEnabled: player.hasPrevious,
+            wave: wave,
+            waveIndex: 1
+        ) {
+            if player.hasPrevious { player.previous() }
+        }
+        TheatreControlButton(
+            control: .playPause,
+            symbol: player.isPlaying ? "pause.fill" : "play.fill",
+            label: player.isPlaying ? "Pause" : "Play",
+            isPrimary: true,
+            wave: wave,
+            waveIndex: 2
+        ) {
+            player.togglePlayPause()
+        }
+        TheatreControlButton(
+            control: .next,
+            symbol: "forward.fill",
+            label: "Next",
+            isEnabled: player.hasNext,
+            wave: wave,
+            waveIndex: 3
+        ) {
+            if player.hasNext { player.next() }
+        }
+        TheatreControlButton(
+            control: .repeatMode,
+            symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
+            label: "Repeat",
+            isOn: player.repeatMode != .off,
+            isEnabled: player.supportsShuffleAndRepeat,
+            wave: wave,
+            waveIndex: 4
+        ) {
+            if player.supportsShuffleAndRepeat { player.cycleRepeatMode() }
         }
     }
 
-    /// Like, the song or its video, Lyrics, Up Next and More, smaller under the playback buttons.
-    private func secondaryRow(for track: Track) -> some View {
-        GlassEffectContainer(spacing: Theatre.Glass.mergeSpacing) {
-            secondaryButtons(for: track)
+    /// Like, the song or its video, Lyrics and Up Next.
+    @ViewBuilder private func songButtons(for track: Track) -> some View {
+        if likes.canLike(track) {
+            let isLiked = likes.isLiked(track)
+            TheatreControlButton(
+                control: .like,
+                symbol: isLiked ? "star.fill" : "star",
+                label: isLiked ? "Remove Like" : "Like on YouTube",
+                isOn: isLiked
+            ) {
+                toggleLike(track)
+            }
         }
-    }
-
-    private func secondaryButtons(for track: Track) -> some View {
-        HStack(spacing: Theatre.stageControlSpacing) {
-            if likes.canLike(track) {
-                let isLiked = likes.isLiked(track)
-                TheatreControlButton(
-                    control: .like,
-                    symbol: isLiked ? "star.fill" : "star",
-                    label: isLiked ? "Remove Like" : "Like on YouTube",
-                    isSmall: true,
-                    isOn: isLiked
-                ) {
-                    toggleLike(track)
-                }
+        if track.hasOtherVersions {
+            TheatreControlButton(
+                control: .version,
+                symbol: track.isMusicVideo ? "play.rectangle.fill" : "play.rectangle",
+                label: track.isMusicVideo ? "Switch to Song" : "Switch to Video",
+                isOn: track.isMusicVideo,
+                isEnabled: !player.isSwitchingVersion
+            ) {
+                switchVersion(toVideo: !track.isMusicVideo)
             }
-            if track.hasOtherVersions {
-                TheatreControlButton(
-                    control: .version,
-                    symbol: track.isMusicVideo ? "play.rectangle.fill" : "play.rectangle",
-                    label: track.isMusicVideo ? "Switch to Song" : "Switch to Video",
-                    isSmall: true,
-                    isOn: track.isMusicVideo,
-                    isEnabled: !player.isSwitchingVersion
-                ) {
-                    switchVersion(toVideo: !track.isMusicVideo)
-                }
-            }
-            TheatreControlButton(control: .lyrics, symbol: "quote.bubble", label: "Lyrics", isSmall: true, isOn: panel == .lyrics) {
-                toggle(.lyrics)
-            }
-            TheatreControlButton(control: .upNext, symbol: "list.bullet", label: "Up Next", isSmall: true, isOn: panel == .upNext) {
-                toggle(.upNext)
-            }
-            TheatreControlButton(control: .more, symbol: "ellipsis", label: "More", isSmall: true, menu: .track(track)) {
-                model.activate(.control(.more), .more)
-            }
+        }
+        TheatreControlButton(control: .lyrics, symbol: "quote.bubble", label: "Lyrics", isOn: panel == .lyrics) {
+            toggle(.lyrics)
+        }
+        TheatreControlButton(control: .upNext, symbol: "list.bullet", label: "Up Next", isOn: panel == .upNext) {
+            toggle(.upNext)
         }
     }
 
@@ -519,6 +552,7 @@ struct TheatreStageView: View {
                     .opacity(Opacity.secondaryOnMedia)
             }
         }
+        .foregroundStyle(Palette.onPlayer)
         .padding(Spacing.medium)
         .padding(.trailing, Spacing.small)
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.large))
@@ -539,8 +573,8 @@ struct TheatreStageView: View {
     }
 }
 
-/// A thick progress bar with the times beneath. Focused, it grows in a slim pool of the
-/// lens's glass, and ← and → move through the song; clicking it jumps there.
+/// A thick progress bar between the times, across the top of the dock. Focused, it grows in a
+/// slim pool of the dock's sheen, and ← and → move through the song; clicking it jumps there.
 private struct TheatreProgressBar: View {
     @Environment(TheatreModel.self) private var model
     @Environment(PlayerController.self) private var player
@@ -553,7 +587,9 @@ private struct TheatreProgressBar: View {
     }
 
     var body: some View {
-        VStack(spacing: Spacing.small) {
+        HStack(spacing: Spacing.medium) {
+            Text(Duration.seconds(player.currentTime).formatted(.time(pattern: .minuteSecond)))
+                .frame(width: Theatre.dockTimeWidth, alignment: .leading)
             GeometryReader { proxy in
                 let height = isFocused ? Theatre.focusedProgressHeight : Theatre.progressHeight
                 ZStack(alignment: .leading) {
@@ -565,7 +601,7 @@ private struct TheatreProgressBar: View {
                 }
                 .frame(height: height)
                 // A slim pool of glass around the bar itself, not its times.
-                .theatreLens(.progress, shape: .control)
+                .theatreDockLens(.progress, shape: .control)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { location in
@@ -574,14 +610,11 @@ private struct TheatreProgressBar: View {
                 }
             }
             .frame(height: Theatre.focusedProgressHeight)
-            HStack {
-                Text(Duration.seconds(player.currentTime).formatted(.time(pattern: .minuteSecond)))
-                Spacer()
-                Text("-" + Duration.seconds(max(player.duration - player.currentTime, 0)).formatted(.time(pattern: .minuteSecond)))
-            }
-            .font(Typography.theatreTime)
-            .opacity(Opacity.secondaryOnMedia)
+            Text("-" + Duration.seconds(max(player.duration - player.currentTime, 0)).formatted(.time(pattern: .minuteSecond)))
+                .frame(width: Theatre.dockTimeWidth, alignment: .trailing)
         }
+        .font(Typography.theatreTime)
+        .foregroundStyle(Palette.onPlayer.opacity(Opacity.secondaryOnMedia))
         .animation(Theatre.focusSpring, value: isFocused)
         // Return plays and pauses; clicking the bar itself jumps there.
         .theatreFocusable(.progress, lens: nil) { _ in player.togglePlayPause() }
@@ -613,7 +646,7 @@ private struct TheatreVolumeBar: View {
                         .frame(width: proxy.size.width * min(max(player.volume, 0), 1))
                 }
                 .frame(height: height)
-                .theatreLens(.volume, shape: .control)
+                .theatreDockLens(.volume, shape: .control)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { location in

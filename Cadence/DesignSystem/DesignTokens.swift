@@ -321,27 +321,35 @@ enum Theatre {
     static let placeholderPulse: Animation = .easeInOut(duration: 0.9).repeatForever(autoreverses: true)
     /// Songs per track shelf.
     static let shelfLimit = 20
-    /// The stage's artwork, as a share of the window's height, alone and beside the lyrics.
-    static let stageArtworkFraction: CGFloat = 0.6
-    static let stageCompactArtworkFraction: CGFloat = 0.34
+    /// The stage's artwork fills the height above the dock, and this much of it beside the
+    /// lyrics or Up Next.
+    static let stageCompactArtworkScale: CGFloat = 0.62
     /// The most of the window's width the stage's artwork takes.
     static let stageArtworkMaxWidthFraction: CGFloat = 0.42
     /// The music video may run a little wider than artwork would.
     static let stageVideoMaxWidthFraction: CGFloat = 0.5
-    /// The lyrics beside the artwork: this much of the window's height, faded at both ends.
-    static let stageLyricsHeightFraction: CGFloat = 0.72
     static let lyricsFadeLength: CGFloat = 48
     /// Room above the stage for the top bar.
-    static let stageTopClearance: CGFloat = 64
-    static let stageColumnMaxWidth: CGFloat = 520
-    static let stageColumnMinWidth: CGFloat = 320
+    static let stageTopClearance: CGFloat = topBarHeight + 8
+    static let stageColumnMaxWidth: CGFloat = 560
     static let stageSpacing: CGFloat = 56
     static let stageCornerRadius: CGFloat = 24
-    static let stageControlSide: CGFloat = 60
-    static let stagePrimaryControlSide: CGFloat = 84
-    /// Like, Lyrics, Up Next and More, under the playback buttons.
-    static let stageSmallControlSide: CGFloat = 44
-    static let stageControlSpacing: CGFloat = 18
+    // Now Playing's dock: every control on one slab of glass along the bottom.
+    static let dockMaxWidth: CGFloat = 1120
+    static let dockCornerRadius: CGFloat = 34
+    static let dockHorizontalPadding: CGFloat = 28
+    static let dockVerticalPadding: CGFloat = 20
+    static let dockRowSpacing: CGFloat = 14
+    /// Between the stage above and the dock, and the dock and the window's bottom edge.
+    static let dockGap: CGFloat = 36
+    static let dockBottomMargin: CGFloat = 32
+    static let dockVolumeWidth: CGFloat = 170
+    static let dockTimeWidth: CGFloat = 52
+    static let stageControlSide: CGFloat = 48
+    static let stagePrimaryControlSide: CGFloat = 64
+    static let stageControlSpacing: CGFloat = 10
+    /// Between the dock's groups of controls: the song's, the playback buttons, the rest.
+    static let dockGroupSpacing: CGFloat = 32
     static let progressHeight: CGFloat = 6
     static let focusedProgressHeight: CGFloat = 12
     /// How far ← and → move through the song while the progress bar is focused.
@@ -537,8 +545,9 @@ enum Theatre {
         static let wordmark: CGFloat = 20
         static let keycap: CGFloat = 12
         static let control: CGFloat = 24
+        static let dockControl: CGFloat = 20
         static let smallControl: CGFloat = 17
-        static let primaryControl: CGFloat = 36
+        static let primaryControl: CGFloat = 26
         static let time: CGFloat = 13
         static let tileSymbol: CGFloat = 44
     }

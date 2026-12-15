@@ -85,7 +85,21 @@ struct TheatreMenuLensKey: PreferenceKey {
     }
 }
 
+/// The focus in Now Playing's dock, a sheen over the dock's own glass.
+struct TheatreDockLensKey: PreferenceKey {
+    static var defaultValue: TheatreLensTarget? { nil }
+
+    static func reduce(value: inout TheatreLensTarget?, nextValue: () -> TheatreLensTarget?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
 extension View {
+    /// Asks the dock's lens to rest on this view while it has the focus.
+    func theatreDockLens(_ id: TheatreFocusID, shape: TheatreLensShape) -> some View {
+        modifier(TheatreFocusLens<TheatreDockLensKey>(id: id, shape: shape))
+    }
+
     /// Asks the page's lens to rest on this view while it has the focus. Views that
     /// `theatreFocusable` already reports only need this to put the lens on a part of
     /// themselves, as a tile does on its artwork.

@@ -503,15 +503,15 @@ struct TheatreKeyHint: View {
     }
 }
 
-/// A big round control on the stage, on glass that melts into its neighbours' for a moment
-/// when it's pressed, then springs apart. Switched on (Shuffle, Repeat, Lyrics), its glass
-/// turns white. Focused, it grows in a pool of the lens's glass.
+/// A control in Now Playing's dock: a symbol on the dock's glass. Play and Pause sits on a
+/// white disc of its own; switched on (Shuffle, Repeat, Lyrics), a control holds a soft sheen.
+/// A press dips it and swells it back, a new song sends a swell along the row, and focused it
+/// grows in the dock's sheen.
 struct TheatreControlButton: View {
     let control: StageControl
     let symbol: String
     let label: LocalizedStringKey
     var isPrimary = false
-    var isSmall = false
     var isOn = false
     var isEnabled = true
     var menu: TheatreMenuSource?
@@ -526,24 +526,23 @@ struct TheatreControlButton: View {
 
     private var isFocused: Bool { model.focus == .control(control) }
 
-    private var side: CGFloat {
-        isPrimary ? Theatre.stagePrimaryControlSide : isSmall ? Theatre.stageSmallControlSide : Theatre.stageControlSide
-    }
+    private var side: CGFloat { isPrimary ? Theatre.stagePrimaryControlSide : Theatre.stageControlSide }
 
     var body: some View {
-        TheatreControlGlass(
+        TheatreControlFace(
             side: side,
+            isPrimary: isPrimary,
             isOn: isOn,
             presses: presses,
             wave: wave,
             waveDelay: Double(waveIndex) * Theatre.Glass.waveStep
         ) {
             Image(systemName: symbol)
-                .font(isPrimary ? Typography.theatrePrimaryControl : isSmall ? Typography.theatreSmallControl : Typography.theatreControl)
+                .font(isPrimary ? Typography.theatrePrimaryControl : Typography.theatreDockControl)
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(isOn ? Palette.onTheatreAccent : Palette.onPlayer)
+                .foregroundStyle(isPrimary ? Palette.onTheatreAccent : Palette.onPlayer)
         }
-        .theatreLens(.control(control), shape: .control)
+        .theatreDockLens(.control(control), shape: .control)
         .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
         .opacity(isEnabled ? Opacity.opaque : Opacity.inactive)
         .animation(Theatre.focusSpring, value: isFocused)
@@ -555,15 +554,16 @@ struct TheatreControlButton: View {
         .help(Text(label))
         .accessibilityElement()
         .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
-/// A control's symbol on its round glass, the symbol drawn on the glass rather than under it.
-/// A press dips the glass, then swells it past its spacing so it melts into the glass beside
-/// it (they share a `GlassEffectContainer`), before it springs back; a wave swells it a
+/// A control's symbol and what's behind it: the primary control's white disc, or a sheen
+/// while it's on. A press dips it, then swells it before it springs back; a wave swells it a
 /// little, a moment after the control before it. The control keeps its place throughout.
-private struct TheatreControlGlass<Symbol: View>: View {
+private struct TheatreControlFace<Symbol: View>: View {
     let side: CGFloat
+    let isPrimary: Bool
     let isOn: Bool
     let presses: Int
     let wave: AnyHashable?
@@ -574,15 +574,18 @@ private struct TheatreControlGlass<Symbol: View>: View {
 
     var body: some View {
         symbol
+            .frame(width: side, height: side)
+            .background {
+                if isPrimary {
+                    Circle().fill(Palette.theatreAccent)
+                } else if isOn {
+                    Circle().fill(.white.opacity(Theatre.Glass.sheenOpacity))
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
             .keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? nil : wave) { content, waveSwell in
                 content.keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? 0 : presses) { content, pressSwell in
-                    let glassSide = side * waveSwell * pressSwell
-                    content
-                        .frame(width: glassSide, height: glassSide)
-                        .glassEffect(
-                            isOn ? .regular.tint(Palette.theatreAccent).interactive() : .regular.interactive(),
-                            in: .circle
-                        )
+                    content.scaleEffect(waveSwell * pressSwell)
                 } keyframes: { _ in
                     CubicKeyframe(Theatre.Glass.pressDip, duration: Theatre.Glass.pressDipDuration)
                     CubicKeyframe(Theatre.Glass.pressSwell, duration: Theatre.Glass.pressSwellDuration)
@@ -593,7 +596,6 @@ private struct TheatreControlGlass<Symbol: View>: View {
                 CubicKeyframe(Theatre.Glass.waveSwell, duration: Theatre.Glass.waveRise)
                 SpringKeyframe(1, duration: Theatre.Glass.waveSettle, spring: .bouncy)
             }
-            .frame(width: side, height: side)
     }
 }
 

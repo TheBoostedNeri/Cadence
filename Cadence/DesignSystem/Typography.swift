@@ -65,6 +65,7 @@ enum Typography {
     static let theatreWordmark = Font.system(size: Theatre.FontSize.wordmark, weight: .heavy, design: .rounded)
     static let theatreKeycap = Font.system(size: Theatre.FontSize.keycap, weight: .semibold, design: .rounded)
     static let theatreControl = Font.system(size: Theatre.FontSize.control, weight: .semibold)
+    static let theatreDockControl = Font.system(size: Theatre.FontSize.dockControl, weight: .semibold)
     static let theatrePrimaryControl = Font.system(size: Theatre.FontSize.primaryControl, weight: .bold)
     static let theatreSmallControl = Font.system(size: Theatre.FontSize.smallControl, weight: .semibold)
     static let theatreTime = Font.system(size: Theatre.FontSize.time, weight: .semibold, design: .rounded).monospacedDigit()

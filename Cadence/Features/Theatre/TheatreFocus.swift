@@ -61,6 +61,9 @@ struct TheatreFocusRow: Equatable {
     /// across to its list.
     var leadingExit: TheatreFocusID?
     var trailingExit: TheatreFocusID?
+    /// Where ↑ and ↓ land coming from a row of a single item, such as the progress bar, which
+    /// has no column to keep; nil for the row's first item.
+    var entry: TheatreFocusID?
 }
 
 enum TheatreMove {
@@ -232,11 +235,11 @@ final class TheatreModel {
             if rowIndex == 0 {
                 setFocus(.screen(currentScreen))
             } else {
-                setFocus(nearest(index, in: rows[rowIndex - 1]))
+                setFocus(nearest(index, in: rows[rowIndex - 1], from: row))
             }
         case .down:
             if rowIndex < rows.count - 1 {
-                setFocus(nearest(index, in: rows[rowIndex + 1]))
+                setFocus(nearest(index, in: rows[rowIndex + 1], from: row))
             }
         }
         return nil
@@ -258,8 +261,9 @@ final class TheatreModel {
         }
     }
 
-    private func nearest(_ index: Int, in row: TheatreFocusRow) -> TheatreFocusID {
-        row.items[min(index, row.items.count - 1)]
+    private func nearest(_ index: Int, in row: TheatreFocusRow, from origin: TheatreFocusRow) -> TheatreFocusID {
+        if origin.items.count == 1, let entry = row.entry, row.items.contains(entry) { return entry }
+        return row.items[min(index, row.items.count - 1)]
     }
 
     private func position(of focus: TheatreFocusID) -> (Int, Int)? {
