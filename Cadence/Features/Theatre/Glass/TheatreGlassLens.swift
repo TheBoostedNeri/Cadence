@@ -9,8 +9,6 @@ struct TheatreLensShape: Equatable {
     /// Nil makes a capsule, as round as the lens is short (a circle around a round control).
     var cornerRadius: CGFloat?
     var outset: CGFloat = 0
-    /// A circle as wide as the target's shorter side, centered on it, as `.circle` glass is.
-    var isCircle = false
 
     /// A frame of glass just outside a tile's artwork.
     static let tile = TheatreLensShape(
@@ -23,8 +21,6 @@ struct TheatreLensShape: Equatable {
     static let control = TheatreLensShape(cornerRadius: nil, outset: Theatre.Glass.controlOutset)
     /// A capsule hugging a pill.
     static let pill = TheatreLensShape(cornerRadius: nil)
-    /// A circle filling round glass, like the top bar's Settings.
-    static let circle = TheatreLensShape(cornerRadius: nil, isCircle: true)
 }
 
 /// The focused view, reported up to where its lens is drawn.
@@ -35,11 +31,7 @@ struct TheatreLensTarget {
 
     /// Where the lens goes, in the space of the view drawing it.
     func resolved(in proxy: GeometryProxy) -> TheatreResolvedLens {
-        var rect = proxy[bounds].insetBy(dx: -shape.outset, dy: -shape.outset)
-        if shape.isCircle {
-            let inset = (rect.width - rect.height) / 2
-            rect = rect.insetBy(dx: max(inset, 0), dy: max(-inset, 0))
-        }
+        let rect = proxy[bounds].insetBy(dx: -shape.outset, dy: -shape.outset)
         let roundest = min(rect.width, rect.height) / 2
         return TheatreResolvedLens(id: id, rect: rect, radius: min(shape.cornerRadius ?? roundest, roundest))
     }
@@ -330,7 +322,11 @@ struct TheatreDropletLens: View {
                 RoundedRectangle(cornerRadius: drop.radius * drop.scale, style: .continuous)
                     .path(in: Self.scaled(drop.rect, by: drop.scale))
             }
+            let room = Theatre.Glass.dropletRoom
             Canvas { context, _ in
+                // The canvas reaches past the bar on every side, so a drop overshooting the
+                // first or last item as it bounces isn't cut off at the bar's edge.
+                context.translateBy(x: room, y: room)
                 // The necks: the drops blurred together, then cut at half strength, so where
                 // two come close their blur meets and fills in between them.
                 context.drawLayer { goo in
@@ -344,6 +340,7 @@ struct TheatreDropletLens: View {
                 // drop that's standing still.
                 for shape in shapes { context.fill(shape, with: .color(.white)) }
             }
+            .padding(-room)
             .opacity(Theatre.Glass.sheenOpacity)
         }
         .transaction { $0.animation = nil }

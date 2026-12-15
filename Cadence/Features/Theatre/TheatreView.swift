@@ -114,6 +114,7 @@ private struct TheatreRoot: View {
             }
             .frame(width: size.width, height: size.height)
             .coordinateSpace(.named(TheatreSpace.root))
+            .modifier(TheatreSecondaryClicks())
             .animation(isReduceMotionEnabled ? Motion.standard : Theatre.Glass.budSpring, value: model.menu != nil)
         }
         .ignoresSafeArea()
@@ -411,9 +412,9 @@ private struct TheatrePageDepth: ViewModifier {
     }
 }
 
-/// Theatre Mode's top bar: the wordmark, its sections and Now Playing, then the song playing,
-/// the time, Settings and how to leave. A section shows its name once it's picked, and just
-/// its symbol otherwise, even while focused.
+/// Theatre Mode's top bar: Back and the wordmark, its sections and Now Playing, then the song
+/// playing, the time and Settings. A section shows its name once it's picked, and just its
+/// symbol otherwise, even while focused.
 private struct TheatreTopBar: View {
     let isQuiet: Bool
 
@@ -425,10 +426,13 @@ private struct TheatreTopBar: View {
 
     var body: some View {
         TheatreTopBarLayout(spacing: Spacing.large) {
-            Text("Cadence")
-                .font(Typography.theatreWordmark)
-                .foregroundStyle(Palette.onPlayer)
-                .fixedSize()
+            HStack(spacing: Spacing.large) {
+                backButton
+                Text("Cadence")
+                    .font(Typography.theatreWordmark)
+                    .foregroundStyle(Palette.onPlayer)
+            }
+            .fixedSize()
             sectionPicker
                 .fixedSize()
             trailingItems
@@ -448,21 +452,19 @@ private struct TheatreTopBar: View {
         }
     }
 
-    /// The song playing, the time, Settings and Back. In a narrow window the song's title
+    /// The song playing, the time and Settings. In a narrow window the song's title
     /// shortens to fit beside the sections; everything else keeps its size.
     private var trailingItems: some View {
-        GlassEffectContainer(spacing: Theatre.Glass.mergeSpacing) {
-            trailingRow
-        }
-    }
-
-    private var trailingRow: some View {
         HStack(spacing: Spacing.large) {
-            if screen != .stage, let track = player.currentTrack {
-                // Its glass condenses as a song starts, and evaporates on the stage.
-                nowPlayingChip(track)
-                    .glassEffectTransition(.materialize)
-                    .transition(.scale(scale: Theatre.Glass.condenseScale, anchor: .trailing).combined(with: .opacity))
+            // Only the chip's glass is in a container, for it to condense; Settings and Back
+            // stay apart, never melting into it or each other.
+            GlassEffectContainer(spacing: Theatre.Glass.mergeSpacing) {
+                if screen != .stage, let track = player.currentTrack {
+                    // Its glass condenses as a song starts, and evaporates on the stage.
+                    nowPlayingChip(track)
+                        .glassEffectTransition(.materialize)
+                        .transition(.scale(scale: Theatre.Glass.condenseScale, anchor: .trailing).combined(with: .opacity))
+                }
             }
             TimelineView(.everyMinute) { context in
                 Text(context.date, format: .dateTime.hour().minute())
@@ -472,8 +474,6 @@ private struct TheatreTopBar: View {
             }
             .fixedSize()
             settingsButton
-                .fixedSize()
-            backButton
                 .fixedSize()
         }
     }
@@ -502,9 +502,10 @@ private struct TheatreTopBar: View {
         .font(Typography.theatreTopBar)
         .foregroundStyle(Palette.onPlayer)
         .padding(.horizontal, Spacing.large)
-        .padding(.vertical, Spacing.small)
+        .frame(minHeight: Theatre.topBarPillHeight)
         // The picked section's fill is one drop of the bar's liquid, the focus another.
-        .theatreTopBarLens(.screen(screen), shape: .pill, isSelected: isSelected)
+        // While Settings is open, the picked drop sits on the gear instead.
+        .theatreTopBarLens(.screen(screen), shape: .pill, isSelected: isSelected && !router.isTheatreSettingsShowing)
         .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
         .animation(Theatre.focusSpring, value: isFocused)
         .animation(Theatre.focusSpring, value: isSelected)
@@ -520,70 +521,65 @@ private struct TheatreTopBar: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// Settings, on round glass. Focused, the glass springs a little bigger with the bar's focus
-    /// drop filling it. It grows by its own size, not a scale (glass in a container is drawn
-    /// by the container, which ignores scales), and without moving what's beside it.
+    /// Settings, on glass of its own as tall as the section picker and apart from it: a pill
+    /// like the sections', the bar's focus drop flowing over it, and while Settings is open the
+    /// picked drop moves onto the gear and its name shows, as a tab's does.
     private var settingsButton: some View {
-        let isFocused = model.focus == .settings
-        let isShowing = router.isTheatreSettingsShowing
-        return Image(systemName: "gearshape.fill")
-            .font(Typography.theatreTopBar)
-            .foregroundStyle(isShowing ? Palette.onTheatreAccent : Palette.onPlayer)
-            // The gear itself pops as its glass grows.
-            .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
-            .padding(Spacing.small)
-            .padding(isFocused ? Theatre.Glass.focusGrowth : 0)
-            .background {
-                Circle()
-                    .fill(Palette.theatreAccent)
-                    .opacity(isShowing ? Opacity.opaque : Opacity.hidden)
-            }
-            .glassEffect(.regular, in: .circle)
-            .theatreTopBarLens(.settings, shape: .circle)
-            .padding(isFocused ? -Theatre.Glass.focusGrowth : 0)
-            .animation(Motion.standard, value: isShowing)
-            .animation(Theatre.focusSpring, value: isFocused)
-            .contentShape(.circle)
-            .onContinuousHover { phase in
-                if case .active = phase, model.isPointing, model.menu == nil {
-                    model.setFocus(.settings, byKeyboard: false)
-                }
-            }
-            .onTapGesture { model.activate(.settings) }
-            .accessibilityLabel("Settings")
-            .accessibilityAddTraits(.isButton)
+        barPill(
+            .settings,
+            symbol: "gearshape.fill",
+            title: "Settings",
+            isSelected: router.isTheatreSettingsShowing
+        )
+        .padding(Theatre.topBarItemSpacing)
+        .glassEffect(.regular, in: .capsule)
     }
 
-    /// Back a step, as Esc does, on a capsule of glass with Esc's keycap beside the word; on
-    /// Home with nowhere left to go back to, it leaves Theatre Mode.
+    /// Back, at the bar's start, built like Settings: it steps back as Esc does, or leaves
+    /// Theatre Mode from Home.
     private var backButton: some View {
         let isExit = screen == .home && router.theatrePath.isEmpty
-        let isFocused = model.focus == .back
-        return HStack(spacing: Spacing.small) {
-            Image(systemName: isExit ? "xmark" : "chevron.backward")
-                .font(Typography.theatreKeycap.weight(.bold))
-                .contentTransition(.symbolEffect(.replace))
-            TheatreKeyHint(key: "esc", label: isExit ? "Exit" : "Back")
-        }
-        .foregroundStyle(Palette.onPlayer)
-        .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
-        .padding(.leading, Spacing.medium)
-        .padding(.trailing, Spacing.small)
-        .padding(.vertical, Spacing.small)
+        return barPill(
+            .back,
+            symbol: isExit ? "xmark" : "chevron.backward",
+            title: isExit ? "Exit Theatre Mode" : "Back",
+            isSelected: false
+        )
+        .padding(Theatre.topBarItemSpacing)
         .glassEffect(.regular, in: .capsule)
-        .theatreTopBarLens(.back, shape: .pill)
+    }
+
+    /// A button as tall as a section's pill, for Settings or Back: round around its symbol, and
+    /// a pill once it's picked and shows its name too.
+    private func barPill(_ id: TheatreFocusID, symbol: String, title: LocalizedStringKey, isSelected: Bool) -> some View {
+        let isFocused = model.focus == id
+        return HStack(spacing: Spacing.small) {
+            Image(systemName: symbol)
+                .contentTransition(.symbolEffect(.replace))
+            if isSelected {
+                Text(title)
+                    .lineLimit(1)
+                    .transition(.opacity.combined(with: .scale(scale: Theatre.trackChangeScale, anchor: .leading)))
+            }
+        }
+        .font(Typography.theatreTopBar)
+        .foregroundStyle(Palette.onPlayer)
+        .padding(.horizontal, isSelected ? Spacing.large : 0)
+        .frame(minWidth: Theatre.topBarPillHeight, minHeight: Theatre.topBarPillHeight)
+        .theatreTopBarLens(id, shape: .pill, isSelected: isSelected)
+        .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
         .animation(Theatre.focusSpring, value: isFocused)
-        .animation(Motion.standard, value: isExit)
+        .animation(Theatre.focusSpring, value: isSelected)
         .contentShape(.capsule)
         .onContinuousHover { phase in
             if case .active = phase, model.isPointing, model.menu == nil {
-                model.setFocus(.back, byKeyboard: false)
+                model.setFocus(id, byKeyboard: false)
             }
         }
-        .onTapGesture { model.activate(.back) }
+        .onTapGesture { model.activate(id) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isExit ? "Exit Theatre Mode" : "Back")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(Text(title))
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     private func nowPlayingChip(_ track: Track) -> some View {

@@ -207,7 +207,7 @@ enum Layout {
     static let stepIndicatorActiveWidth: CGFloat = 24
 }
 
-enum Opacity {
+nonisolated enum Opacity {
     static let hidden: Double = 0
     static let opaque: Double = 1
     static let inactive: Double = 0.3
@@ -282,6 +282,8 @@ enum Theatre {
     /// The top bar's distance from the window's top edge, clear of the traffic lights' row.
     static let topBarInset: CGFloat = 20
     static let topBarItemSpacing: CGFloat = 6
+    /// How tall the top bar's pills are, sections and all; Settings and Back are circles this wide.
+    static let topBarPillHeight: CGFloat = 34
     /// The hero takes this much of the window's height above the shelves.
     static let heroHeightFraction: CGFloat = 0.42
     static let heroTextMaxWidth: CGFloat = 720
@@ -446,7 +448,7 @@ enum Theatre {
     /// Theatre Mode's moving glass: the lens that flows to whatever is focused, the glass
     /// that melts together in a row of controls, and the glass that menus and panels grow
     /// out of and pages pass behind.
-    enum Glass {
+    nonisolated enum Glass {
         // The lens
 
         /// The lens's glass is tinted this much white, so it reads over dark artwork.
@@ -500,9 +502,9 @@ enum Theatre {
         static let dropletSpeed: CGFloat = 180
         /// ...and only this much at rest, too little to join neighbouring sections.
         static let dropletRestBlur: CGFloat = 1.5
+        /// How far past the top bar its drops may bounce and stretch before they'd be cut off.
+        static let dropletRoom: CGFloat = 48
 
-        /// Focused, round glass in the top bar grows this much on each side.
-        static let focusGrowth: CGFloat = 3
 
         // Groups of glass
 

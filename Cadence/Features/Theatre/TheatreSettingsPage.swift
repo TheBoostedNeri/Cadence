@@ -530,10 +530,11 @@ private struct TheatreSwitch: View {
             .fill(isOn ? Palette.theatreAccent : .white.opacity(Opacity.switchSelection))
             .frame(width: Theatre.switchWidth, height: Theatre.switchHeight)
             .overlay(alignment: isOn ? .trailing : .leading) {
+                let side = knobSide
                 Capsule()
                     .fill(isOn ? Palette.onTheatreAccent : Palette.onPlayer)
                     .keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? false : isOn) { knob, stretch in
-                        knob.frame(width: knobSide * stretch, height: knobSide)
+                        knob.frame(width: side * stretch, height: side)
                     } keyframes: { _ in
                         CubicKeyframe(Theatre.Glass.knobStretch, duration: Theatre.Glass.knobStretchDuration)
                         SpringKeyframe(1, duration: Theatre.Glass.knobSettle, spring: .bouncy)

@@ -343,8 +343,8 @@ struct TheatreShelfRow: View {
 
 // MARK: - Buttons and rows
 
-/// A big capsule button, like a page's Play and Shuffle. Focused, it grows in a pool of the
-/// lens's glass.
+/// A big capsule button, like a page's Play and Shuffle. Focused, it grows, holding the More
+/// menu's sheen.
 struct TheatreActionButton: View {
     let button: TheatreButton
     @Environment(TheatreModel.self) private var model
@@ -358,15 +358,17 @@ struct TheatreActionButton: View {
             .padding(.horizontal, Spacing.xLarge)
             .padding(.vertical, Spacing.medium)
             .background {
+                // Prominent, it's white; focused, it holds the More menu's sheen, on its own
+                // glass rather than a lens behind it, which the glass would blur.
                 Capsule()
                     .fill(Palette.theatreAccent)
-                    .opacity(button.isProminent ? Opacity.opaque : Opacity.hidden)
+                    .opacity(button.isProminent ? Opacity.opaque : isFocused ? Theatre.Glass.sheenOpacity : Opacity.hidden)
             }
             .glassEffect(.regular.interactive(), in: .capsule)
             .scaleEffect(isFocused ? Theatre.focusedControlScale : 1)
             .opacity(button.isEnabled ? Opacity.opaque : Opacity.inactive)
             .animation(Theatre.focusSpring, value: isFocused)
-            .theatreFocusable(.action(button.id), menu: button.menu, lens: .control) { kind in
+            .theatreFocusable(.action(button.id), menu: button.menu, lens: nil) { kind in
                 if button.isEnabled { button.perform(kind) }
             }
             .accessibilityElement(children: .combine)
@@ -583,16 +585,35 @@ private struct TheatreControlFace<Symbol: View>: View {
                         .transition(.scale.combined(with: .opacity))
                 }
             }
-            .keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? nil : wave) { content, waveSwell in
-                content.keyframeAnimator(initialValue: CGFloat(1), trigger: isReduceMotionEnabled ? 0 : presses) { content, pressSwell in
-                    content.scaleEffect(waveSwell * pressSwell)
-                } keyframes: { _ in
-                    CubicKeyframe(Theatre.Glass.pressDip, duration: Theatre.Glass.pressDipDuration)
-                    CubicKeyframe(Theatre.Glass.pressSwell, duration: Theatre.Glass.pressSwellDuration)
-                    SpringKeyframe(1, duration: Theatre.Glass.pressSettle, spring: .bouncy)
-                }
+            .modifier(TheatreControlSwell(
+                presses: isReduceMotionEnabled ? 0 : presses,
+                wave: isReduceMotionEnabled ? nil : wave,
+                waveDelay: waveDelay
+            ))
+    }
+}
+
+/// A press's dip and swell, and a wave's swell a moment after the control before it, each
+/// scaling the control on its own so the two can overlap.
+private struct TheatreControlSwell: ViewModifier {
+    let presses: Int
+    let wave: AnyHashable?
+    let waveDelay: Double
+
+    func body(content: Content) -> some View {
+        let delay = waveDelay
+        content
+            .keyframeAnimator(initialValue: CGFloat(1), trigger: presses) { view, swell in
+                view.scaleEffect(swell)
             } keyframes: { _ in
-                LinearKeyframe(1, duration: waveDelay)
+                CubicKeyframe(Theatre.Glass.pressDip, duration: Theatre.Glass.pressDipDuration)
+                CubicKeyframe(Theatre.Glass.pressSwell, duration: Theatre.Glass.pressSwellDuration)
+                SpringKeyframe(1, duration: Theatre.Glass.pressSettle, spring: .bouncy)
+            }
+            .keyframeAnimator(initialValue: CGFloat(1), trigger: wave) { view, swell in
+                view.scaleEffect(swell)
+            } keyframes: { _ in
+                LinearKeyframe(1, duration: delay)
                 CubicKeyframe(Theatre.Glass.waveSwell, duration: Theatre.Glass.waveRise)
                 SpringKeyframe(1, duration: Theatre.Glass.waveSettle, spring: .bouncy)
             }

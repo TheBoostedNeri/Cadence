@@ -153,6 +153,16 @@ final class TheatreModel {
     /// Where the focused item is, in Theatre Mode's space, kept up by the item itself: what a
     /// menu opened for it grows out of.
     @ObservationIgnored var focusFrame: CGRect?
+    /// Where each item with a More menu is, in Theatre Mode's space, for a secondary click.
+    @ObservationIgnored var menuItemFrames: [TheatreFocusID: CGRect] = [:]
+
+    /// The item with a More menu under `point`, the smallest where several overlap.
+    func menuItem(at point: CGPoint) -> TheatreFocusID? {
+        menuItemFrames
+            .filter { $0.value.contains(point) }
+            .min { $0.value.width * $0.value.height < $1.value.width * $1.value.height }?
+            .key
+    }
 
     /// A problem to show, in the menu's pane.
     var error: AppError?
@@ -261,7 +271,8 @@ final class TheatreModel {
     }
 
     private func moveInTopBar(from focus: TheatreFocusID, _ direction: TheatreMove) {
-        let items = TheatreScreen.allCases.map(TheatreFocusID.screen) + [.settings, .back]
+        // Left to right as they sit: Back, the sections, then Settings.
+        let items = [.back] + TheatreScreen.allCases.map(TheatreFocusID.screen) + [.settings]
         let index = items.firstIndex(of: focus) ?? 0
         switch direction {
         case .left where index > 0: setFocus(items[index - 1])
@@ -461,6 +472,8 @@ private struct TheatreFocusable: ViewModifier {
             } action: { rect in
                 frame.rect = rect
                 if model.focus == id { model.focusFrame = rect }
+                // Where a secondary click finds it, to open its menu.
+                if menu != nil { model.menuItemFrames[id] = rect }
             }
             .onChange(of: model.focus == id) { _, isFocused in
                 if isFocused, let rect = frame.rect { model.focusFrame = rect }
@@ -486,11 +499,8 @@ private struct TheatreFocusable: ViewModifier {
                     perform(activation.kind)
                 }
             }
-            .overlay {
-                // A secondary click opens the same pane as ⌥Return, not the system's menu.
-                if menu != nil {
-                    TheatreSecondaryClick { model.activate(id, .more) }
-                }
+            .onDisappear {
+                if model.menuItemFrames[id] == frame.rect { model.menuItemFrames[id] = nil }
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.activate(id) }
@@ -498,7 +508,7 @@ private struct TheatreFocusable: ViewModifier {
 }
 
 /// Theatre Mode's own coordinate space, filling its window.
-enum TheatreSpace {
+nonisolated enum TheatreSpace {
     static let root = "theatre"
 }
 
@@ -507,42 +517,35 @@ final class TheatreFrameBox {
     var rect: CGRect?
 }
 
-/// Catches a secondary click (a right click, or a Control-click) and nothing else: every
-/// other click, and the pointer's moves, pass through to the view beneath.
-private struct TheatreSecondaryClick: NSViewRepresentable {
-    let action: () -> Void
+/// Opens the More menu of whatever's under a secondary click (a right click, or a
+/// Control-click) anywhere in Theatre Mode's window, in place of the system's menu. One
+/// listener for the window, finding the item from where items say they are, so nothing of
+/// AppKit's sits in the pages, where Metal effects like the edge blur can't draw it.
+struct TheatreSecondaryClicks: ViewModifier {
+    @Environment(TheatreModel.self) private var model
+    @State private var monitor: Any?
 
-    func makeNSView(context: Context) -> SecondaryClickView {
-        SecondaryClickView()
-    }
-
-    func updateNSView(_ view: SecondaryClickView, context: Context) {
-        view.action = action
-    }
-
-    final class SecondaryClickView: NSView {
-        var action: () -> Void = {}
-
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            guard let event = NSApp.currentEvent, Self.isSecondary(event) else { return nil }
-            return super.hitTest(point)
-        }
-
-        override func rightMouseDown(with event: NSEvent) {
-            action()
-        }
-
-        override func mouseDown(with event: NSEvent) {
-            if Self.isSecondary(event) { action() }
-        }
-
-        private static func isSecondary(_ event: NSEvent) -> Bool {
-            switch event.type {
-            case .rightMouseDown, .rightMouseUp: true
-            case .leftMouseDown, .leftMouseUp: event.modifierFlags.contains(.control)
-            default: false
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                let model = model
+                monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { event in
+                    guard event.type == .rightMouseDown || event.modifierFlags.contains(.control),
+                          let height = event.window?.contentView?.bounds.height else { return event }
+                    // The window counts up from its bottom; Theatre Mode counts down from its top.
+                    let point = CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)
+                    let isHandled = MainActor.assumeIsolated {
+                        guard model.menu == nil, let target = model.menuItem(at: point) else { return false }
+                        model.activate(target, .more)
+                        return true
+                    }
+                    return isHandled ? nil : event
+                }
             }
-        }
+            .onDisappear {
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                monitor = nil
+            }
     }
 }
 

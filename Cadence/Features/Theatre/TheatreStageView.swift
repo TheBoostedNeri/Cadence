@@ -132,7 +132,7 @@ struct TheatreStageView: View {
                         .environment(\.colorScheme, .dark)
                         // Theatre Mode's own loading, empty and failed moments, and no system
                         // menus on the lines.
-                        .environment(\.lyricsStateView) { AnyView(TheatreLyricsState(state: $0)) }
+                        .environment(\.drawsTheatreLyricsStates, true)
                         .environment(\.showsLyricLineMenus, false)
                         .edgeFade(length: Theatre.lyricsFadeLength)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -590,7 +590,7 @@ struct TheatreStageView: View {
 }
 
 /// The Lyrics panel's moments without lyrics, as Theatre Mode's status and buttons.
-private struct TheatreLyricsState: View {
+struct TheatreLyricsState: View {
     let state: LyricsPanelState
 
     var body: some View {

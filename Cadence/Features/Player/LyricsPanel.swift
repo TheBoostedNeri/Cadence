@@ -8,9 +8,9 @@ enum LyricsPanelState {
 }
 
 extension EnvironmentValues {
-    /// Draws the panel's loading, empty and failed moments in place of the system's views, as
-    /// Theatre Mode does.
-    @Entry var lyricsStateView: ((LyricsPanelState) -> AnyView)?
+    /// Whether the panel's loading, empty and failed moments are drawn Theatre Mode's way, in
+    /// place of the system's views. Only the Mac has Theatre Mode.
+    @Entry var drawsTheatreLyricsStates = false
     /// Whether a line offers its own menu (Sync This Line to Now) on a secondary click.
     @Entry var showsLyricLineMenus = true
 }
@@ -21,7 +21,7 @@ struct LyricsPanel: View {
 
     @Environment(LyricsService.self) private var lyricsService
     @Environment(PlayerController.self) private var player
-    @Environment(\.lyricsStateView) private var stateView
+    @Environment(\.drawsTheatreLyricsStates) private var drawsTheatreStates
     @State private var lyrics: LoadState<Lyrics?> = .idle
     @State private var loadedTrackID: Track.ID?
 
@@ -44,11 +44,15 @@ struct LyricsPanel: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let stateView, let state = hostedState {
-            stateView(state)
+        #if os(macOS)
+        if drawsTheatreStates, let state = hostedState {
+            TheatreLyricsState(state: state)
         } else {
             standardContent
         }
+        #else
+        standardContent
+        #endif
     }
 
     /// The moment the host draws itself, when there are no lyrics to show.
