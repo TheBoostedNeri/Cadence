@@ -605,7 +605,7 @@ enum Theatre {
         /// is uncovered as the glass grows over it, the tab's symbol giving way to its artwork
         /// over `contentSwap`, `contentSwapDelay` in; after `expandSettle` the chip takes over.
         /// Back to the tab, the chip shrinks into it on `expandSpring`, landing after
-        /// `landing`, and the tab shows over `tabReveal`.
+        /// `landing`, and the tab takes over from it after `landingSettle`.
         static let splitPause: Double = 0.08
         /// Further than the sections and the chip ever melt, but short of the bar's other
         /// glass, across the wordmark or the clock.
@@ -619,10 +619,9 @@ enum Theatre {
         /// When the chip takes over from the drop, once the drop's bounce has died down.
         static let expandSettle: Double = 1.0
         static let landing: Double = 0.32
-        /// Landing, the tab shows this quickly, over the drop that brought its symbol, and
-        /// the drop stays this much longer, under it, for its wobble to die down.
-        static let tabReveal: Double = 0.15
-        static let landingSettle: Double = 0.3
+        /// Landed, the drop stays this much longer, standing in for the tab, until it's still
+        /// enough for the tab to take over at once with nothing moving.
+        static let landingSettle: Double = 0.45
         /// The chip overshooting its place along the bar as it arrives, this far into growing:
         /// heading `bounceOvershoot` past it on `bounceOutSpring`, turned back after
         /// `bounceKick` while still moving, and bouncing back to rest on `bounceSpring`.

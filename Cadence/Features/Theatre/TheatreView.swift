@@ -635,13 +635,24 @@ private struct TheatreTopBar: View {
                         .offset(x: chipFrame.minX - base.minX, y: chipFrame.minY - base.minY)
                         .opacity(flow.isChipContentShown ? Opacity.opaque : Opacity.hidden)
                 }
-                // The tab's symbol, riding the drop's leading end.
-                Image(systemName: TheatreScreen.stage.theatreSymbol)
-                    .font(Typography.theatreTopBar)
-                    .foregroundStyle(Palette.onPlayer)
-                    .frame(width: stageIconWidth, height: max(base.height - inset * 2, 0))
-                    .opacity(flow.isIconShown ? Opacity.opaque : Opacity.hidden)
-                    .padding(inset)
+                // The tab's symbol, riding the drop's leading end, laid out as the tab lays it
+                // out. Landing in Now Playing, its name rides along after it, uncovered as the
+                // drop takes the tab's shape, so the tab's name never blinks out while it lands.
+                HStack(spacing: Spacing.small) {
+                    Image(systemName: TheatreScreen.stage.theatreSymbol)
+                    if screen == .stage {
+                        Text(TheatreScreen.stage.theatreTitle)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+                .font(Typography.theatreTopBar)
+                .foregroundStyle(Palette.onPlayer)
+                .padding(.horizontal, Spacing.large)
+                .frame(height: max(base.height - inset * 2, 0))
+                .fixedSize(horizontal: true, vertical: false)
+                .opacity(flow.isIconShown ? Opacity.opaque : Opacity.hidden)
+                .padding(inset)
             }
             .frame(width: base.width, height: base.height, alignment: .topLeading)
             .clipShape(.capsule)
@@ -650,8 +661,14 @@ private struct TheatreTopBar: View {
             // as it does.
             .theatreRipple(trigger: flow.dropRipple, in: Capsule())
             // Heading back into Now Playing's tab, it carries the picked drop with it until the
-            // tab shows, so that doesn't race ahead into the empty gap the tab will fill.
-            .theatreTopBarLens(.screen(.stage), shape: .pill, isSelected: flow.isTabHeld && screen == .stage, reportsFocus: false)
+            // tab shows, so that doesn't race ahead into the empty gap the tab will fill. It's
+            // the tab's size inside the drop's glass, as it is inside the sections', so it
+            // doesn't shrink as the tab takes over.
+            .background {
+                Color.clear
+                    .theatreTopBarLens(.screen(.stage), shape: .pill, isSelected: flow.isTabHeld && screen == .stage, reportsFocus: false)
+                    .padding(inset)
+            }
             // Placed by layout rather than offset, so the picked drop finds where it is.
             .position(x: rect.midX, y: rect.midY)
                 .allowsHitTesting(false)
@@ -834,15 +851,13 @@ private struct TheatreTopBar: View {
             if sinceMoved < glass.slideSettle {
                 guard await hold(glass.slideSettle - sinceMoved, serial) else { return }
             }
-            flow.isLandingOnTab = false
             flow.ripple += 1
-            // The tab shows over the drop, the drop's own symbol giving way to the tab's so the
-            // two don't double up as it wobbles; then it goes once it's still.
-            withAnimation(.easeInOut(duration: glass.tabReveal)) {
-                flow.isTabHeld = false
-                flow.isIconShown = false
-            }
-            guard await hold(glass.tabReveal + glass.landingSettle, serial) else { return }
+            // Once it's still, the tab takes over from the drop all at once: the same shape with
+            // the same symbol and name in the same place, so there's nothing to fade, and a
+            // fade would only dim the two as they cross.
+            guard await hold(glass.landingSettle, serial) else { return }
+            flow.isLandingOnTab = false
+            flow.isTabHeld = false
             flow.drop = nil
             flow.isIconShown = false
             flow.isChipContentShown = false
@@ -938,7 +953,9 @@ private struct TheatreTopBar: View {
             }
             stageTabReports += 1
         })
-        .modifier(TheatreRoomyGrowth(isFocused: isFocused))
+        // Held for its drop, Now Playing's tab doesn't grow under the pointer: the drop
+        // standing in for it couldn't grow with it, and the sections would widen around it.
+        .modifier(TheatreRoomyGrowth(isFocused: isFocused && !(screen == .stage && flow.isTabHeld)))
         .animation(Theatre.focusSpring, value: isFocused)
         .animation(Theatre.focusSpring, value: isSelected)
         .contentShape(.capsule)
