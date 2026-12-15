@@ -551,7 +551,9 @@ struct TheatreMenuOverlay: View {
                 .padding(Theatre.menuFocusRoom)
                 .padding(.horizontal, Spacing.xLarge - Theatre.menuFocusRoom)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            // Rubber-bands at either end, even when every row fits, the rows sliding behind the
+            // header and hints as they stretch.
+            .scrollBounceBehavior(.always)
             .scrollIndicators(.hidden)
             .safeAreaInset(edge: .top, spacing: Spacing.none) { top }
             .safeAreaInset(edge: .bottom, spacing: Spacing.none) { hints }
