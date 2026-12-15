@@ -137,8 +137,16 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
     `PlayerPage` serves the files from the app's origin with byte ranges, so seeking works.
     **The JetBrains Chromium plays no AAC**, only Opus, so `downloadFormats` and
     `downloadExtension` (in `platform/`) make desktop save Opus in WebM; Android keeps M4A.
-  - `GoogleAccount` (with `AccessTokenProvider`) is the account as the screens see it;
-    `GoogleAuthService` implements it, and desktop has `NoGoogleAccount`.
+  - `GoogleAccount` (with `AccessTokenProvider`) is the account as the screens see it. The shared
+    `OAuthSession` does PKCE, the token exchange, refreshing and signing out; each platform brings
+    the browser and a `TokenVault`. Android's `GoogleAuthService` keeps its Custom Tab and its
+    Keystore store, with the same names and format, so phones stay signed in. Desktop's
+    `DesktopGoogleAuth` opens the user's browser and takes the redirect on a `LoopbackRedirect`
+    (`http://127.0.0.1:<port>`), with a "Desktop app" client (`DESKTOP_GOOGLE_CLIENT_ID` and
+    `DESKTOP_GOOGLE_CLIENT_SECRET`). `FileTokenVault` encrypts the tokens with Windows' DPAPI,
+    called through the JDK's foreign function API (`WindowsDataProtection`), in
+    `%LOCALAPPDATA%\Cadence\Account`. On a Mac it writes an owner-only file for now; the Keychain
+    would be better.
   - `Storage` and `KeyValueStore`. `AndroidStorage` keeps the same SharedPreferences names and
     `filesDir`, so data on phones stays put. `DesktopStorage` writes properties files in
     `%APPDATA%\Cadence`, with caches in `%LOCALAPPDATA%\Cadence`.
@@ -166,22 +174,26 @@ needs no import changes. Both targets are JVM, so common code uses the JDK (`jav
   app and the packaged `Cadence.exe` open onboarding and Home (rail, mini player, sign-in hint).
   `DesktopAudioPlayer`, driven by a throwaway program with a 6-second Opus file, started at 2 s,
   seeked, paused, played, ended, and failed cleanly on a missing file. `DesktopBackTest` covers
-  Back's order.
-  **Not checked**: the Android app on a phone after the move; playing a song from YouTube in the
+  Back's order. Sign-in's tests: PKCE against RFC 7636's example, the loopback redirect with real
+  HTTP requests, and DPAPI and the token file round-tripping (`:desktop:test`).
+  **Not checked**: the Android app on a phone after the move (sign-in included); signing in on
+  desktop with a real Google client (none on this PC); playing a song from YouTube in the
   desktop app (no API key on this PC); downloading a song on desktop; pressing Escape or the
-  mouse's back button in the window; hearing the volume change; and the GitHub workflow.
+  mouse's back button in the window; and hearing the volume change.
 
 Next, for the desktop app:
-1. Play a song from search, with an API key in `Config/Secrets.xcconfig`, and check Now Playing:
+1. Create the "Desktop app" OAuth client (see `README.md`), sign in, and check that Home fills in
+   and that relaunching keeps the account.
+2. Play a song from search, with an API key in `Config/Secrets.xcconfig`, and check Now Playing:
    the video's surface, the hidden player spot, progress, the queue, volume and Escape.
-2. Sign-in: a "Desktop app" OAuth client with a loopback redirect, since Windows can't claim the
-   iPhone client's reversed-ID scheme.
 3. Download a song with downloads turned on in Settings, and play it offline.
 
 ## Setup and preferences
 
 - Secrets come from `Config/Secrets.xcconfig` (git-ignored): `YOUTUBE_API_KEY`,
-  `GOOGLE_CLIENT_ID`, `CADENCE_BUNDLE_IDENTIFIER`. Copy it to the PC; the test doesn't need it.
+  `GOOGLE_CLIENT_ID`, `CADENCE_BUNDLE_IDENTIFIER`, and for the desktop app
+  `DESKTOP_GOOGLE_CLIENT_ID` and `DESKTOP_GOOGLE_CLIENT_SECRET`. Copy it to the PC; the test
+  doesn't need it.
 - **No Claude attribution** anywhere in this repo: no `Co-Authored-By: Claude` trailers in
   commits and no "Generated with Claude Code" lines in pull requests.
 - Releases ship a Mac zip, an iOS IPA and an Android APK as a GitHub pre-release; a Windows

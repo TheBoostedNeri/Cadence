@@ -6,11 +6,12 @@ import java.util.Properties
 /**
  * The desktop app's data folder: `%APPDATA%\Cadence` on Windows, `~/Library/Application Support/Cadence`
  * on macOS, `~/.cadence` elsewhere. Each key-value store is a properties file in its `Settings` folder.
- * Caches, which may be thrown away, go in [cacheDirectory] instead, outside what Windows roams.
+ * What belongs to this PC only, caches and the encrypted account, goes in [localDirectory] instead,
+ * outside what Windows roams.
  */
 class DesktopStorage(
     private val root: File = defaultRoot(),
-    val cacheDirectory: File = defaultCacheRoot(),
+    val localDirectory: File = defaultLocalRoot(),
 ) : Storage {
     private val stores = mutableMapOf<String, KeyValueStore>()
 
@@ -31,14 +32,15 @@ class DesktopStorage(
             }
         }
 
-        /** `%LOCALAPPDATA%\Cadence` on Windows, `~/Library/Caches/Cadence` on macOS, `~/.cache/cadence` elsewhere. */
-        fun defaultCacheRoot(): File {
+        /** `%LOCALAPPDATA%\Cadence` on Windows, `~/Library/Application Support/Cadence/Local` on macOS,
+         *  `~/.local/share/cadence` elsewhere. */
+        fun defaultLocalRoot(): File {
             val os = System.getProperty("os.name").orEmpty().lowercase()
             val home = File(System.getProperty("user.home"))
             return when {
                 "windows" in os -> File(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(home, "AppData/Local"), "Cadence")
-                "mac" in os -> File(home, "Library/Caches/Cadence")
-                else -> File(home, ".cache/cadence")
+                "mac" in os -> File(home, "Library/Application Support/Cadence/Local")
+                else -> File(home, ".local/share/cadence")
             }
         }
     }

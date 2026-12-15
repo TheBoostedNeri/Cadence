@@ -107,7 +107,7 @@ sealed class AppError : Exception() {
     override val message: String
         get() = when (this) {
             MissingApiKey -> "Connect your YouTube account, or add a YouTube Data API key (YOUTUBE_API_KEY) to Config/Secrets.xcconfig and build the app again."
-            MissingClientId -> "Add the iOS OAuth client ID (GOOGLE_CLIENT_ID) to Config/Secrets.xcconfig to connect a YouTube account."
+            MissingClientId -> "Add an OAuth client ID to Config/Secrets.xcconfig to connect a YouTube account: GOOGLE_CLIENT_ID, the iOS client, for phones, or DESKTOP_GOOGLE_CLIENT_ID for Windows."
             SignInRequired -> "Connect your YouTube account to use your playlists."
             SignInCancelled -> "You can connect your account any time from Settings."
             SessionExpired -> "Connect your YouTube account again to continue."

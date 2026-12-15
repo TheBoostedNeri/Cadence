@@ -42,7 +42,14 @@ val writeAppConfig = tasks.register("writeAppConfig") {
             .filter { "=" in it && !it.startsWith("#") }
             .associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
         val properties = Properties()
-        listOf("YOUTUBE_API_KEY", "CADENCE_BUNDLE_IDENTIFIER", "GOOGLE_CLIENT_ID").forEach { key ->
+        // DESKTOP_GOOGLE_CLIENT_ID and its secret: a "Desktop app" OAuth client, for loopback sign-in.
+        listOf(
+            "YOUTUBE_API_KEY",
+            "CADENCE_BUNDLE_IDENTIFIER",
+            "GOOGLE_CLIENT_ID",
+            "DESKTOP_GOOGLE_CLIENT_ID",
+            "DESKTOP_GOOGLE_CLIENT_SECRET",
+        ).forEach { key ->
             properties.setProperty(key, values[key].orEmpty())
         }
         properties.setProperty("VERSION", appVersion)
@@ -64,6 +71,12 @@ dependencies {
     implementation(libs.org.json)
     // Dispatchers.Main on the AWT event thread.
     implementation(libs.kotlinx.coroutines.swing)
+
+    testImplementation(kotlin("test"))
+}
+
+tasks.test {
+    jvmArgs("--add-modules=jcef", "--enable-native-access=ALL-UNNAMED")
 }
 
 kotlin {
@@ -77,7 +90,8 @@ compose.desktop {
     application {
         mainClass = "com.nerijus.cadence.desktop.MainKt"
         javaHome = jbrHome
-        jvmArgs += listOf("--add-modules=jcef")
+        // The token store calls Windows' Data Protection API through the foreign function API.
+        jvmArgs += listOf("--add-modules=jcef", "--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
             packageName = "Cadence"

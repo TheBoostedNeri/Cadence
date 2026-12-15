@@ -67,7 +67,7 @@ fun ConnectAccountButton(modifier: Modifier = Modifier, showsSetupHint: Boolean 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xSmall)) {
                 Icon(Icons.Filled.Warning, contentDescription = null, tint = Palette.warning, modifier = Modifier.size(Layout.inlineIconSide))
                 Text(
-                    "Add GOOGLE_CLIENT_ID to Config/Secrets.xcconfig to enable this.",
+                    "Add ${container.auth.clientIdSetting} to Config/Secrets.xcconfig to enable this.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.warning,
                 )

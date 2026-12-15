@@ -46,8 +46,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Test the shared code
-        run: ./gradlew --no-daemon :shared:desktopTest
+      - name: Test the shared code and the desktop app
+        run: ./gradlew --no-daemon :shared:desktopTest :desktop:test
 
       - name: Build
         run: |

@@ -14,6 +14,9 @@ interface GoogleAccount : AccessTokenProvider {
     /** Whether the app has an OAuth client to sign in with. */
     val isConfigured: Boolean
 
+    /** The Config/Secrets.xcconfig setting that holds this platform's OAuth client ID. */
+    val clientIdSetting: String
+
     /** Observable: whether an account is connected. */
     val isSignedIn: Boolean
 

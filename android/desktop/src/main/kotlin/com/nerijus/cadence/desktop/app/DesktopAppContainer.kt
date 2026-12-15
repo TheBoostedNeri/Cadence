@@ -4,32 +4,36 @@ import com.nerijus.cadence.app.AppContainer
 import com.nerijus.cadence.config.AppConfig
 import com.nerijus.cadence.desktop.browser.DesktopAudioPlayer
 import com.nerijus.cadence.desktop.browser.DesktopWebPlayer
-import com.nerijus.cadence.model.AppError
+import com.nerijus.cadence.auth.OAuthClient
+import com.nerijus.cadence.desktop.auth.DesktopGoogleAuth
+import com.nerijus.cadence.desktop.auth.FileTokenVault
 import com.nerijus.cadence.storage.DesktopStorage
 import org.cef.CefApp
 import java.util.Properties
 
 /** The desktop app's container: settings and files under the user's app data, YouTube's player
- *  and downloaded songs in offscreen Chromium. Sign-in comes later. */
+ *  and downloaded songs in offscreen Chromium, and Google sign-in in the user's browser. */
 class DesktopAppContainer private constructor(
     storage: DesktopStorage,
     config: AppConfig,
     app: CefApp,
     appVersion: String,
     private val audio: DesktopAudioPlayer = DesktopAudioPlayer(app),
+    /** The same account as [auth], with what only desktop sign-in does. */
+    val googleAuth: DesktopGoogleAuth,
 ) : AppContainer(
     storage = storage,
     config = config,
-    auth = NoGoogleAccount,
+    auth = googleAuth,
     webPlayer = DesktopWebPlayer(app),
     audioFiles = audio,
     appVersion = appVersion,
 ) {
-    val artwork = DesktopArtworkLoader(storage.cacheDirectory.resolve("Artwork")).apply {
+    val artwork = DesktopArtworkLoader(storage.localDirectory.resolve("Caches/Artwork")).apply {
         localImage = downloads::artworkFile
     }
 
-    override suspend fun connectAccount() = throw AppError.MissingClientId
+    override suspend fun connectAccount() = googleAuth.signIn()
 
     override fun release() {
         super.release()
@@ -48,7 +52,12 @@ class DesktopAppContainer private constructor(
                 applicationId = APPLICATION_ID,
                 googleClientId = values.getProperty("GOOGLE_CLIENT_ID").orEmpty(),
             )
-            return DesktopAppContainer(DesktopStorage(), config, app, values.getProperty("VERSION", "dev"))
+            val storage = DesktopStorage()
+            val googleClient = values.getProperty("DESKTOP_GOOGLE_CLIENT_ID").orEmpty().trim().ifEmpty { null }?.let { id ->
+                OAuthClient(id, values.getProperty("DESKTOP_GOOGLE_CLIENT_SECRET").orEmpty().trim().ifEmpty { null })
+            }
+            val googleAuth = DesktopGoogleAuth(googleClient, FileTokenVault(storage.localDirectory.resolve("Account/google-oauth.bin")))
+            return DesktopAppContainer(storage, config, app, values.getProperty("VERSION", "dev"), googleAuth = googleAuth)
         }
 
         /** The Android app's ID, so YouTube sees the same player origin. */

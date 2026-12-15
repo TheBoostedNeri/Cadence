@@ -4,7 +4,8 @@ Cadence for Windows, in Kotlin and Compose Multiplatform for desktop. It runs th
 screens from the shared module. YouTube's IFrame player runs in an offscreen Chromium (JCEF), and
 each frame it paints is drawn by Compose like any other image, so the video can be scaled, moved,
 rounded and blurred. Downloaded songs play in Chromium too, saved as Opus since its build has no
-AAC. Escape and the mouse's back button go back. Sign-in isn't there yet.
+AAC. Escape and the mouse's back button go back. Google sign-in opens in your browser and comes
+back to the app on this PC.
 
 With `--theatre-spike` (`.\gradlew.bat :desktop:run --args="--theatre-spike"`), it runs the
 earlier test of Theatre Mode's look instead, with glass and the liquid lens over the video.
@@ -25,9 +26,26 @@ $env:JAVA_HOME = "C:\path\to\jbrsdk_jcef"; .\gradlew.bat :desktop:run      # Win
 ```
 
 `:desktop:createDistributable` builds the app with its runtime in `desktop/build/compose/binaries`.
-`:shared:desktopTest` runs the shared code's tests. The app reads `YOUTUBE_API_KEY` and
+`:shared:desktopTest` and `:desktop:test` run the tests. The app reads `YOUTUBE_API_KEY` and
 `CADENCE_BUNDLE_IDENTIFIER` from `Config/Base.xcconfig` and the git-ignored `Config/Secrets.xcconfig`,
 as the Android app does; without a key, Discover and Home ask for one.
+
+## Signing in
+
+Windows can't receive the iPhone OAuth client's redirect, so the desktop app has its own client.
+In the Google Cloud project with the YouTube Data API, under **APIs & Services → Credentials**,
+create an **OAuth client ID** of type **Desktop app**, then add both values to
+`Config/Secrets.xcconfig` and build again:
+
+```
+DESKTOP_GOOGLE_CLIENT_ID = 123-abc.apps.googleusercontent.com
+DESKTOP_GOOGLE_CLIENT_SECRET = GOCSPX-...
+```
+
+Google issues desktop clients a secret but doesn't treat it as confidential in installed apps;
+PKCE protects the sign-in. Connect opens Google in your browser, which then returns to a server
+the app runs on `127.0.0.1` for that one redirect. The tokens are kept in
+`%LOCALAPPDATA%\Cadence\Account`, encrypted for your Windows account with the Data Protection API.
 The **Windows** GitHub workflow builds it on Windows and uploads it as a zip: unzip it and run
 `Cadence.exe`.
 
