@@ -241,11 +241,18 @@ struct TheatreTile: View {
         // Each tile is its own source; the stage's artwork takes the ID of the tile that
         // started the song, so it grows out of that tile and settles back into it.
         .matchedGeometryEffect(id: focusID, in: artworkNamespace)
-        .shadow(
-            color: Palette.shadow,
-            radius: isFocused ? Theatre.focusShadowRadius : Elevation.shadowRadius / 2,
-            y: isFocused ? Theatre.focusShadowOffsetY : Elevation.shadowOffsetY / 2
-        )
+        // Cast by the tile's shape behind the artwork rather than by the artwork itself: a
+        // shape's shadow draws without rendering the artwork offscreen and blurring it, which
+        // every tile would otherwise redo each frame as tiles spring about while scrolling.
+        .background {
+            shape
+                .fill(.black)
+                .shadow(
+                    color: Palette.shadow,
+                    radius: isFocused ? Theatre.focusShadowRadius : Elevation.shadowRadius / 2,
+                    y: isFocused ? Theatre.focusShadowOffsetY : Elevation.shadowOffsetY / 2
+                )
+        }
         .animation(Motion.standard, value: isCurrent)
     }
 }
