@@ -68,7 +68,7 @@ final class TheatreFeatherRun {
     /// Forward, items travel right to left; back, left to right.
     let isForward: Bool
     /// When the first may go.
-    let start: Date
+    private(set) var start: Date
     /// The page, in the window's space: what's in view, and its leading edge the hinge. Nil
     /// for each item to swing on its own leading edge, with every item in view.
     let bounds: CGRect?
@@ -82,9 +82,26 @@ final class TheatreFeatherRun {
         self.bounds = bounds
     }
 
-    /// Whether an item appearing now is part of the run, rather than scrolled into view later.
+    /// How many of the page's spinners and placeholders are showing, standing in for what's
+    /// still loading.
+    private var loadingCount = 0
+
+    /// Whether an item appearing now is part of the run, rather than scrolled into view later:
+    /// it's arriving with the page, or coming in in place of something that was loading.
     var isFresh: Bool {
-        Date.now.timeIntervalSince(start) < Theatre.featherWindow
+        loadingCount > 0 || Date.now.timeIntervalSince(start) < Theatre.featherWindow
+    }
+
+    /// Something on the page is loading, a spinner or placeholders in its place.
+    func beginLoading() {
+        loadingCount += 1
+    }
+
+    /// What was loading has come in: what appears now arrives as the page did, rather than
+    /// just showing as though it had been scrolled into view.
+    func endLoading() {
+        loadingCount = max(loadingCount - 1, 0)
+        start = .now
     }
 
     func enqueue(_ place: TheatreFeatherPlace, index: Int?, go: @escaping (Double?, CGFloat?) -> Void) {

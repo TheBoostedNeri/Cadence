@@ -255,6 +255,7 @@ struct TheatreTile: View {
 struct TheatrePlaceholderTile: View {
     let side: CGFloat
     @State private var isDimmed = false
+    @Environment(\.theatreFeatherArrival) private var arrival
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theatre.tileTitleSpacing) {
@@ -268,10 +269,13 @@ struct TheatrePlaceholderTile: View {
         .opacity(isDimmed ? Opacity.unavailable : Opacity.opaque)
         .theatreEdgeBlur()
         .onAppear {
+            arrival?.beginLoading()
             withAnimation(Theatre.placeholderPulse) {
                 isDimmed = true
             }
         }
+        // Its shelf's tiles in, they arrive in their turn, as they would have with the page.
+        .onDisappear { arrival?.endLoading() }
         .accessibilityHidden(true)
     }
 }
@@ -657,6 +661,11 @@ struct TheatreStatusView: View {
     }
 
     let status: Status
+    @Environment(\.theatreFeatherArrival) private var arrival
+
+    private var isLoading: Bool {
+        if case .loading = status { true } else { false }
+    }
 
     var body: some View {
         VStack(spacing: Spacing.large) {
@@ -690,6 +699,17 @@ struct TheatreStatusView: View {
         .padding(Theatre.edgeMargin)
         // It arrives with the page's items, as one.
         .theatreFeather()
+        // Done loading, the page's items arrive in their turn as they come in, as they
+        // would have with the page.
+        .onAppear {
+            if isLoading { arrival?.beginLoading() }
+        }
+        .onChange(of: isLoading) { _, isLoading in
+            if isLoading { arrival?.beginLoading() } else { arrival?.endLoading() }
+        }
+        .onDisappear {
+            if isLoading { arrival?.endLoading() }
+        }
     }
 }
 
