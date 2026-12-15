@@ -281,6 +281,13 @@ enum Theatre {
     static let edgeMargin: CGFloat = 64
     /// The top bar's distance from the window's top edge, clear of the traffic lights' row.
     static let topBarInset: CGFloat = 20
+    /// The top bar's distance from each side of the window: nearer the edges than the pages,
+    /// leaving more room between its ends for the sections and the song's chip.
+    static let topBarEdgeMargin: CGFloat = 24
+    /// The window's traffic lights, sitting in the top bar at its start: from one light to
+    /// the next, and the room the three take.
+    static let windowButtonPitch: CGFloat = 20
+    static let windowButtonsWidth: CGFloat = windowButtonPitch * 2 + 14
     static let topBarItemSpacing: CGFloat = 6
     /// The pointer rests on a section tab this long before it grows, widening the bar.
     static let tabGrowthDwell: Double = 0.15
@@ -585,9 +592,10 @@ enum Theatre {
 
         // Groups of glass
 
-        /// Glass in a row of controls melts together when closer than this. Just under the
-        /// controls' spacing, so they stand apart until one swells.
-        static let mergeSpacing: CGFloat = 15
+        /// The top bar's glass melts together at rest when closer than this: well under the
+        /// space between its sections and the song's chip, so they stand apart even when a
+        /// narrow window pushes them as close as they go.
+        static let mergeSpacing: CGFloat = 8
         /// The Now Playing tab and the song's chip turn into each other through a drop of
         /// glass, like the Dynamic Island taking a second activity. Leaving the sections, the
         /// tab's end of their glass waits `splitPause` for the ripple's first beat, then tears
@@ -633,6 +641,8 @@ enum Theatre {
         /// The sections sliding over as the chip makes room or gives it back, and how long
         /// the tab waits for them to settle before tearing off.
         static let slideSpring: Animation = .spring(duration: 0.35, bounce: 0.2)
+        /// With Reduce Motion, the tab and the chip just swap, the bar settling with no bounce.
+        static let reducedChange: Animation = .easeInOut(duration: 0.2)
         static let slideSettle: Double = 0.3
         /// A pressed control dips, then swells into its neighbours before springing back.
         static let pressDip: CGFloat = 0.94

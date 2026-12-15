@@ -116,8 +116,10 @@ extension View {
 
     /// Tells the top bar's liquid where this view is while it has the focus, or while it's
     /// the section picked.
-    func theatreTopBarLens(_ id: TheatreFocusID, shape: TheatreLensShape, isSelected: Bool = false) -> some View {
-        modifier(TheatreTopBarReporter(id: id, shape: shape, isSelected: isSelected))
+    /// `reportsFocus` false reports only the picked drop, for a stand-in that carries it
+    /// while the item itself is in the bar to take the focus.
+    func theatreTopBarLens(_ id: TheatreFocusID, shape: TheatreLensShape, isSelected: Bool = false, reportsFocus: Bool = true) -> some View {
+        modifier(TheatreTopBarReporter(id: id, shape: shape, isSelected: isSelected, reportsFocus: reportsFocus))
     }
 
     /// Draws the top bar's liquid in front of this view: the section picked and the focus as
@@ -169,10 +171,11 @@ private struct TheatreTopBarReporter: ViewModifier {
     let id: TheatreFocusID
     let shape: TheatreLensShape
     let isSelected: Bool
+    var reportsFocus = true
     @Environment(TheatreModel.self) private var model
 
     func body(content: Content) -> some View {
-        let isFocused = model.shows(id)
+        let isFocused = reportsFocus && model.shows(id)
         return content.anchorPreference(key: TheatreTopBarLensKey.self, value: .bounds) { anchor in
             let target = TheatreLensTarget(id: id, bounds: anchor, shape: shape)
             return TheatreTopBarLenses(focus: isFocused ? target : nil, selection: isSelected ? target : nil)

@@ -519,6 +519,10 @@ private struct TheatreTopBar: View {
     /// The song on the chip, kept once it's cleared, for the drop to carry the chip's content
     /// back into the tab.
     @State private var chipTrack: Track?
+    /// Whether it was playing, and had a next song, as it was cleared: the drop carries the
+    /// chip's buttons back as they were, rather than as the cleared player has them.
+    @State private var chipIsPlaying = false
+    @State private var chipHasNext = false
 
     /// The song's chip belongs in the bar: something's playing, and it isn't on the stage.
     /// The Now Playing tab then gives way to it, like an island splitting in two.
@@ -544,9 +548,17 @@ private struct TheatreTopBar: View {
             flow.isChipOut = wantsChip
             flow.isChipShown = wantsChip
             chipTrack = player.currentTrack
+            chipIsPlaying = player.isPlaying
+            chipHasNext = player.hasNext
         }
         .onChange(of: player.currentTrack) { _, track in
             if let track { chipTrack = track }
+        }
+        .onChange(of: player.isPlaying) { _, isPlaying in
+            if player.currentTrack != nil { chipIsPlaying = isPlaying }
+        }
+        .onChange(of: player.hasNext) { _, hasNext in
+            if player.currentTrack != nil { chipHasNext = hasNext }
         }
         // As a song starts or the stage is left, the tab drops off into the chip; as Now
         // Playing opens or the song is cleared, the chip drops back into the tab.
@@ -557,7 +569,7 @@ private struct TheatreTopBar: View {
         // The picked section and the focus are drops of one liquid flowing along the bar, from
         // section to section and over to Settings, in front of the glass so it can't blur them.
         .theatreTopBarDroplets(pressSerial: model.activation?.serial ?? 0)
-        .padding(.horizontal, Theatre.edgeMargin)
+        .padding(.horizontal, Theatre.topBarEdgeMargin)
         .padding(.top, Theatre.topBarInset)
         .background(alignment: .top) {
             // The bar's empty space drags the window, as its title bar did.
@@ -571,6 +583,11 @@ private struct TheatreTopBar: View {
     private var bar: some View {
         TheatreTopBarLayout(spacing: Spacing.large) {
             HStack(spacing: Spacing.large) {
+                #if os(macOS)
+                // The window's traffic lights sit here, in the bar, as Safari's do in its tabs.
+                Color.clear
+                    .frame(width: Theatre.windowButtonsWidth, height: Theatre.topBarPillHeight)
+                #endif
                 backButton
                 Text("Cadence")
                     .font(Typography.theatreWordmark)
@@ -584,7 +601,7 @@ private struct TheatreTopBar: View {
         .animation(Motion.standard, value: screen)
         // Making room for the chip or giving it back, the sections slide over rather than
         // jumping, and a cleared chip evaporates rather than vanishing.
-        .animation(Theatre.Glass.slideSpring, value: wantsChip)
+        .animation(isReduceMotionEnabled ? Theatre.Glass.reducedChange : Theatre.Glass.slideSpring, value: wantsChip)
         // A focused tab widens the bar's glass, and the bar settles around it, all on the
         // tab's own spring rather than snapping while the tab grows.
         .animation(Theatre.focusSpring, value: focusedTab)
@@ -608,7 +625,12 @@ private struct TheatreTopBar: View {
                 // it's uncovered as the glass reaches it, as the Dynamic Island opens, and
                 // covered again as it shrinks away.
                 if let track = player.currentTrack ?? chipTrack {
-                    chipRow(track, standsInForTab: false)
+                    chipRow(
+                        track,
+                        standsInForTab: false,
+                        isPlaying: player.currentTrack == nil ? chipIsPlaying : player.isPlaying,
+                        hasNext: player.currentTrack == nil ? chipHasNext : player.hasNext
+                    )
                         .frame(width: chipFrame.width, height: chipFrame.height)
                         .offset(x: chipFrame.minX - base.minX, y: chipFrame.minY - base.minY)
                         .opacity(flow.isChipContentShown ? Opacity.opaque : Opacity.hidden)
@@ -624,10 +646,24 @@ private struct TheatreTopBar: View {
             .frame(width: base.width, height: base.height, alignment: .topLeading)
             .clipShape(.capsule)
             .glassEffect(.regular, in: .capsule)
-            .offset(x: rect.minX, y: rect.minY)
+            // The ripple as it tears off the sections, here rather than on the tab, which goes
+            // as it does.
+            .theatreRipple(trigger: flow.dropRipple, in: Capsule())
+            // Heading back into Now Playing's tab, it carries the picked drop with it until the
+            // tab shows, so that doesn't race ahead into the empty gap the tab will fill.
+            .theatreTopBarLens(.screen(.stage), shape: .pill, isSelected: flow.isTabHeld && screen == .stage, reportsFocus: false)
+            // Placed by layout rather than offset, so the picked drop finds where it is.
+            .position(x: rect.midX, y: rect.midY)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+
+    /// The tab's symbol and the glass around it, at the tab's leading end: the tab's end of
+    /// the sections' glass, without its name if that's still fading out.
+    private var tabSymbolEnd: CGRect {
+        CGRect(x: stageTabFrame.minX, y: stageTabFrame.minY, width: stageIconWidth, height: stageTabFrame.height)
+            .insetBy(dx: -Theatre.topBarItemSpacing, dy: -Theatre.topBarItemSpacing)
     }
 
     /// The tab's end of the sections' glass: the tab and the glass around it.
@@ -664,6 +700,24 @@ private struct TheatreTopBar: View {
         }
     }
 
+    /// Starts a new flow: what an interrupted one left behind is cleared, so it can't show
+    /// on the next drop or keep the bar's glass melting further than it should.
+    private func beginFlow() -> Int {
+        flow.serial += 1
+        flow.isLandingOnTab = false
+        flow.isIconShown = false
+        flow.isChipContentShown = false
+        flow.bounce = 0
+        flow.reach = Theatre.Glass.mergeSpacing
+        return flow.serial
+    }
+
+    /// With Reduce Motion, or with the drop already where it's going, the bar just changes:
+    /// a short fade with Reduce Motion, its usual spring otherwise.
+    private var settleAnimation: Animation {
+        isReduceMotionEnabled ? Theatre.Glass.reducedChange : Theatre.Glass.splitSpring
+    }
+
     /// Waits, and says whether this flow is still the latest.
     private func hold(_ seconds: Double, _ serial: Int) async -> Bool {
         try? await Task.sleep(for: .seconds(seconds))
@@ -674,12 +728,10 @@ private struct TheatreTopBar: View {
     /// in one motion: as the glass closes up behind it, it stretches out to the chip's size and
     /// place, the neck between them thinning until it snaps.
     private func splitChip() {
-        flow.serial += 1
-        flow.isLandingOnTab = false
-        let serial = flow.serial
+        let serial = beginFlow()
         flow.isTabHeld = false
         guard !isReduceMotionEnabled, !flow.isChipOut else {
-            withAnimation(Theatre.Glass.splitSpring) {
+            withAnimation(settleAnimation) {
                 flow.isChipOut = true
                 flow.isChipShown = true
                 flow.drop = nil
@@ -687,10 +739,9 @@ private struct TheatreTopBar: View {
             return
         }
         flow.isChipShown = false
-        flow.ripple += 1
         let glass = Theatre.Glass.self
         Task { @MainActor in
-            // The ripple's first beat, and the tab settled at its size off the stage.
+            // The tab settled at its size off the stage.
             guard await hold(glass.splitPause, serial) else { return }
             // While the sections slide over to make room for the chip, the drop would tear off
             // where they're going rather than where they are: it waits for them to settle.
@@ -698,8 +749,9 @@ private struct TheatreTopBar: View {
             if sinceMoved < glass.slideSettle {
                 guard await hold(glass.slideSettle - sinceMoved, serial) else { return }
             }
-            // The tab's end becomes the drop, in place, as the tab leaves the sections.
-            flow.drop = tabEnd
+            // The tab's end becomes the drop, in place, as the tab leaves the sections: its
+            // symbol's part of the tab, as leaving Now Playing its name may still be fading.
+            flow.drop = tabSymbolEnd
             flow.isIconShown = true
             flow.reach = glass.tearSpacing
             // All at once: the glass closes up behind it, it grows into the chip, and the neck
@@ -708,7 +760,11 @@ private struct TheatreTopBar: View {
             // With the tab gone, the chip has more room and may widen: it grows to the chip as
             // it's laid out now, not as it was.
             guard await hold(glass.layoutBeat, serial) else { return }
+            // It ripples as it tears off, now that it's there to ripple.
+            flow.dropRipple += 1
             withAnimation(glass.expandSpring) { flow.drop = chipFrame }
+            // If the chip's still being laid out at its new width, it follows.
+            flow.isGrowingToChip = true
             rampReach(to: glass.mergeSpacing, over: glass.snapRamp, serial)
             // The symbol gives way to the chip's artwork as it sets off; the rest of the chip
             // is uncovered as the glass grows over it.
@@ -722,6 +778,7 @@ private struct TheatreTopBar: View {
             // Grown and still: the chip takes over from the drop, the same shape with the same
             // content in the same place, so nothing fades.
             guard await hold(glass.expandSettle - glass.bounceAt, serial) else { return }
+            flow.isGrowingToChip = false
             flow.isChipShown = true
             flow.drop = nil
             flow.isChipContentShown = false
@@ -732,11 +789,10 @@ private struct TheatreTopBar: View {
     /// song's cleared: as the sections' glass opens for the tab, it gathers to the tab's size
     /// and flows into the gap, a neck reaching out to it, and the tab ripples as it lands.
     private func mergeChip() {
-        flow.serial += 1
-        flow.isLandingOnTab = false
-        let serial = flow.serial
+        let serial = beginFlow()
+        flow.isGrowingToChip = false
         guard !isReduceMotionEnabled, flow.isChipOut else {
-            withAnimation(Theatre.Glass.splitSpring) {
+            withAnimation(settleAnimation) {
                 flow.isChipOut = false
                 flow.isChipShown = false
                 flow.isTabHeld = false
@@ -802,8 +858,16 @@ private struct TheatreTopBar: View {
                 // Laid out at once, so its drop knows where to go, and shown once the drop's
                 // there. Leaving, a drop takes its place at once, so it just goes.
                 nowPlayingChip(track, isShown: flow.isChipShown)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TheatreTopBarSpace.name)) } action: {
-                        chipFrame = $0
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TheatreTopBarSpace.name)) } action: { frame in
+                        if flow.isGrowingToChip {
+                            // Laid out at its new width as the drop grows: the drop follows.
+                            withAnimation(Theatre.Glass.expandSpring) {
+                                chipFrame = frame
+                                flow.drop = frame
+                            }
+                        } else {
+                            chipFrame = frame
+                        }
                     }
                     // Leaving, a drop takes its place at once, so it goes at once too, giving
                     // its room back for the sections to slide into, and the tab's place there
@@ -841,6 +905,11 @@ private struct TheatreTopBar: View {
         let isFocused = model.shows(.screen(screen))
         return HStack(spacing: Spacing.small) {
             Image(systemName: screen.theatreSymbol)
+                // Now Playing's tab with only its symbol, whatever its name's doing: the drop's
+                // size as it tears off, and where its symbol sits.
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    if screen == .stage { stageIconWidth = width + Spacing.large * 2 }
+                }
             if isSelected {
                 Text(screen.theatreTitle)
                     .lineLimit(1)
@@ -853,7 +922,8 @@ private struct TheatreTopBar: View {
         .frame(minHeight: Theatre.topBarPillHeight)
         // The picked section's fill is one drop of the bar's liquid, the focus another.
         // While Settings is open, the picked drop sits on the gear instead.
-        .theatreTopBarLens(.screen(screen), shape: .pill, isSelected: isSelected && !router.isTheatreSettingsShowing)
+        // While its drop lands, the drop carries the picked drop instead.
+        .theatreTopBarLens(.screen(screen), shape: .pill, isSelected: isSelected && !router.isTheatreSettingsShowing && !(screen == .stage && flow.isTabHeld))
         .modifier(TheatreStageTab(isStage: screen == .stage, isHeld: flow.isTabHeld, rippleSerial: flow.ripple) { frame in
             if frame.minX != stageTabFrame.minX { stageTabMovedAt = .now }
             if flow.isLandingOnTab {
@@ -867,7 +937,6 @@ private struct TheatreTopBar: View {
                 stageTabFrame = frame
             }
             stageTabReports += 1
-            if !isSelected { stageIconWidth = frame.width }
         })
         .modifier(TheatreRoomyGrowth(isFocused: isFocused))
         .animation(Theatre.focusSpring, value: isFocused)
@@ -895,6 +964,7 @@ private struct TheatreTopBar: View {
         )
         .padding(Theatre.topBarItemSpacing)
         .glassEffect(.regular, in: .capsule)
+        .theatreOwnGlass()
         .modifier(TheatreGlassGrowth(isFocused: model.shows(.settings)))
     }
 
@@ -911,6 +981,7 @@ private struct TheatreTopBar: View {
         )
         .padding(Theatre.topBarItemSpacing)
         .glassEffect(.regular, in: .capsule)
+        .theatreOwnGlass()
         .modifier(TheatreGlassGrowth(isFocused: model.shows(.back)))
     }
 
@@ -950,7 +1021,7 @@ private struct TheatreTopBar: View {
     /// The song playing, on glass as tall as Settings and Back: its round artwork and title,
     /// which show Now Playing, then Play or Pause and Next.
     private func nowPlayingChip(_ track: Track, isShown: Bool) -> some View {
-        chipRow(track, standsInForTab: flow.isChipOut && isShown)
+        chipRow(track, standsInForTab: flow.isChipOut && isShown, isPlaying: player.isPlaying, hasNext: player.hasNext)
             .opacity(isShown ? Opacity.opaque : Opacity.hidden)
             // No glass of its own until its drop has grown into it.
             .glassEffect(isShown ? .regular : .identity, in: .capsule)
@@ -961,7 +1032,7 @@ private struct TheatreTopBar: View {
 
     /// What's on the chip: the song's artwork and title, then Play or Pause, Next and Clear.
     /// The drop carries a copy of it as it grows into the chip, or shrinks away from it.
-    private func chipRow(_ track: Track, standsInForTab: Bool) -> some View {
+    private func chipRow(_ track: Track, standsInForTab: Bool, isPlaying: Bool, hasNext: Bool) -> some View {
         HStack(spacing: Spacing.small) {
             HStack(spacing: Spacing.small) {
                 // The large artwork, which the tile the song was played from has loaded already,
@@ -991,12 +1062,12 @@ private struct TheatreTopBar: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Shows the song playing")
             TheatreChipControl(
-                symbol: player.isPlaying ? "pause.fill" : "play.fill",
-                label: player.isPlaying ? "Pause" : "Play"
+                symbol: isPlaying ? "pause.fill" : "play.fill",
+                label: isPlaying ? "Pause" : "Play"
             ) {
                 player.togglePlayPause()
             }
-            TheatreChipControl(symbol: "forward.fill", label: "Next", isEnabled: player.hasNext) {
+            TheatreChipControl(symbol: "forward.fill", label: "Next", isEnabled: hasNext) {
                 if player.hasNext { player.next() }
             }
             // Stops the song and clears it, and the queue: the chip goes, and the Now Playing
@@ -1026,8 +1097,12 @@ private struct TheatreChipFlow {
     var isIconShown = false
     /// ...and whether it shows the chip's content.
     var isChipContentShown = false
-    /// The drop is landing in the tab, following it if it moves.
+    /// The drop is landing in the tab, following it if it moves...
     var isLandingOnTab = false
+    /// ...or growing into the chip, following that.
+    var isGrowingToChip = false
+    /// Bumped for the drop to ripple as it tears off.
+    var dropRipple = 0
     /// The chip's bounce as it arrives: past its place when above zero, short of it below.
     var bounce: CGFloat = 0
     /// How far the bar's glass melts across: further while the drop tears off or joins.
@@ -1041,16 +1116,19 @@ private struct TheatreChipAsStageTab: ViewModifier {
     let isActive: Bool
     @Environment(TheatreModel.self) private var model
 
-    @ViewBuilder func body(content: Content) -> some View {
-        if isActive {
-            content
-                .theatreTopBarLens(.screen(.stage), shape: .pill, isSelected: false)
-                .onHover { isInside in
-                    if isInside { model.pointerEntered(.screen(.stage)) } else { model.pointerExited(.screen(.stage)) }
+    // The same structure either way: branching the content would rebuild it as the chip
+    // takes over, reloading its artwork.
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if isActive {
+                    Color.clear.theatreTopBarLens(.screen(.stage), shape: .pill, isSelected: false)
                 }
-        } else {
-            content
-        }
+            }
+            .onHover { isInside in
+                guard isActive || !isInside else { return }
+                if isInside { model.pointerEntered(.screen(.stage)) } else { model.pointerExited(.screen(.stage)) }
+            }
     }
 }
 
@@ -1109,6 +1187,14 @@ private struct TheatreRoomyGrowth: ViewModifier {
 }
 
 /// A top bar button with glass of its own growing as it takes the focus, glass and all.
+private extension View {
+    /// Keeps a button's glass to itself, out of the bar's container: there, glass is drawn by
+    /// the container and wouldn't grow with the button, coming apart from what's on it.
+    func theatreOwnGlass() -> some View {
+        GlassEffectContainer { self }
+    }
+}
+
 private struct TheatreGlassGrowth: ViewModifier {
     let isFocused: Bool
 
