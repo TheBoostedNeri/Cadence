@@ -25,13 +25,19 @@ jobs:
 
       - name: Download the JetBrains Runtime with JCEF
         run: |
-          curl -sSL -o "$RUNNER_TEMP/jbr.tar.gz" "$JBR_URL"
-          expected=$(curl -sSL "$JBR_URL.checksum" | cut -d' ' -f1)
-          actual=$(sha512sum "$RUNNER_TEMP/jbr.tar.gz" | cut -d' ' -f1)
+          archive="$(cygpath -u "$RUNNER_TEMP")/jbr.tar.gz"
+          runtime="$(cygpath -u "$RUNNER_TEMP")/jbr"
+          curl -fsSL -o "$archive" "$JBR_URL"
+          expected=$(curl -fsSL "$JBR_URL.checksum" | tr -d '\r' | cut -d' ' -f1)
+          actual=$(sha512sum "$archive" | cut -d' ' -f1)
+          echo "expected $expected"
+          echo "actual   $actual"
           test "$expected" = "$actual"
-          mkdir "$RUNNER_TEMP/jbr"
-          tar xzf "$RUNNER_TEMP/jbr.tar.gz" -C "$RUNNER_TEMP/jbr" --strip-components=1
-          echo "JAVA_HOME=$RUNNER_TEMP/jbr" >> "$GITHUB_ENV"
+          mkdir -p "$runtime"
+          # --force-local: a Windows path's "D:" isn't a remote host.
+          tar --force-local -xzf "$archive" -C "$runtime" --strip-components=1
+          ls "$runtime"
+          echo "JAVA_HOME=$(cygpath -w "$runtime")" >> "$GITHUB_ENV"
 
       - uses: gradle/actions/setup-gradle@v4
 
