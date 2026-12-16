@@ -1,0 +1,69 @@
+<!--
+  Installs the WinUI app for the current user, without an administrator prompt, into
+  %LOCALAPPDATA%\Programs\Cadence, with a Start menu shortcut. Its data stays in
+  %LOCALAPPDATA%\Cadence, apart from the program, so updates and uninstalling leave it alone.
+
+  Its own UpgradeCode: while the WinUI app is being built it installs beside the Compose app
+  rather than replacing it.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Cadence"
+    Manufacturer="Cadence"
+    Version="$(ProductVersion)"
+    UpgradeCode="7FBE12CA-19BB-4C35-9366-F65F73A29425"
+    Scope="perUser"
+    Compressed="yes">
+
+    <MajorUpgrade
+      AllowSameVersionUpgrades="yes"
+      DowngradeErrorMessage="A newer version of Cadence is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <!-- Replace every file, whatever its version: all of them are the app's own, and an update
+         that keeps a file whose version went down would lose it when the old version is removed. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
+    <Icon Id="AppIcon" SourceFile="..\Cadence\Assets\AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/TheBoostedNeri/Cadence" />
+
+    <!-- %LOCALAPPDATA%\Programs\Cadence, where per-user apps go. -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Cadence" />
+      </Directory>
+    </StandardDirectory>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(PublishDir)**">
+        <!-- Debug symbols aren't needed to run. -->
+        <Exclude Files="$(PublishDir)**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="5CA3746C-169D-476A-A9AF-8593670063DA">
+        <Shortcut
+          Id="CadenceShortcut"
+          Name="Cadence"
+          Description="Cadence for Windows"
+          Target="[INSTALLFOLDER]Cadence.exe"
+          WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue
+          Root="HKCU"
+          Key="Software\Cadence\WinUI"
+          Name="StartMenuShortcut"
+          Type="integer"
+          Value="1"
+          KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+  </Package>
+</Wix>

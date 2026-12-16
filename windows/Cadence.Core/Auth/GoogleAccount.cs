@@ -208,7 +208,7 @@ public sealed class GoogleAccount : IAccessTokenProvider
         }
 
         TokenResponse? json = null;
-        try { json = JsonSerializer.Deserialize<TokenResponse>(body); }
+        try { json = JsonSerializer.Deserialize(body, AuthJson.Default.TokenResponse); }
         catch (JsonException) { }
         if ((int)status is < 200 or > 299)
         {
@@ -249,7 +249,7 @@ public sealed class GoogleAccount : IAccessTokenProvider
     private static string FormEncode(Dictionary<string, string> parameters) =>
         string.Join("&", parameters.Select(pair => $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value)}"));
 
-    private sealed class TokenResponse
+    internal sealed class TokenResponse
     {
         [JsonPropertyName("access_token")] public string? AccessToken { get; init; }
         [JsonPropertyName("refresh_token")] public string? RefreshToken { get; init; }
@@ -268,13 +268,13 @@ public sealed record OAuthTokens(
     [JsonIgnore]
     public DateTimeOffset ExpiresAt => DateTimeOffset.FromUnixTimeMilliseconds(ExpiresAtMillis);
 
-    public string ToJson() => JsonSerializer.Serialize(this);
+    public string ToJson() => JsonSerializer.Serialize(this, AuthJson.Default.OAuthTokens);
 
     public static OAuthTokens? FromJson(string json)
     {
         try
         {
-            var tokens = JsonSerializer.Deserialize<OAuthTokens>(json);
+            var tokens = JsonSerializer.Deserialize(json, AuthJson.Default.OAuthTokens);
             return tokens is { AccessToken.Length: > 0, RefreshToken.Length: > 0 } ? tokens : null;
         }
         catch (JsonException)
@@ -283,6 +283,11 @@ public sealed record OAuthTokens(
         }
     }
 }
+
+/// <summary>The account's JSON, generated at build time so trimming the published app keeps it working.</summary>
+[JsonSerializable(typeof(OAuthTokens))]
+[JsonSerializable(typeof(GoogleAccount.TokenResponse))]
+internal sealed partial class AuthJson : JsonSerializerContext;
 
 /// <summary>Proof Key for Code Exchange (RFC 7636).</summary>
 internal static class Pkce

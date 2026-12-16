@@ -96,6 +96,9 @@ public sealed partial class MainWindow : Window
         PlayerBar.Loaded += async (_, _) =>
         {
             await AppServices.PlayerHost.AttachAsync(PlayerView, Path.Combine(AppServices.LocalDirectory, "WebView2"));
+            // An installer left from the last update has done its job.
+            AppServices.Updates.RemoveOldDownloads();
+            _ = AppServices.Updates.CheckQuietlyAsync();
             if (!AppServices.Settings.HasCompletedOnboarding) await Onboarding.ShowAsync();
         };
         Closed += (_, _) =>

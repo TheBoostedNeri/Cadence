@@ -20,7 +20,6 @@
          Developer Mode or certificate to run it, and no runtime for users to install. -->
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <Version>0.6.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

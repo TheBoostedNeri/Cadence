@@ -8,6 +8,7 @@ using Cadence.Core.Lyrics;
 using Cadence.Core.Network;
 using Cadence.Core.Playback;
 using Cadence.Core.Storage;
+using Cadence.Core.Updates;
 using Cadence.Playback;
 
 namespace Cadence.Services;
@@ -73,6 +74,27 @@ public static class AppServices
         // Lyrics saved with a download show offline.
         SavedLyrics = videoId => Settings.IsDownloadsEnabled ? Downloads.SavedLyrics(videoId) : null,
     };
+
+    /// <summary>Where the installer puts the app, per user: %LOCALAPPDATA%\Programs\Cadence. Apart
+    /// from <see cref="LocalDirectory"/>, so updating the app never touches its data.</summary>
+    public static string InstallDirectory { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Cadence");
+
+    public static WindowsUpdater Updates { get; } = MakeUpdates();
+
+    private static WindowsUpdater MakeUpdates()
+    {
+        var directory = Path.Combine(LocalDirectory, "Updates");
+        var executable = Environment.ProcessPath;
+        return new WindowsUpdater(Version, new HttpClient { Timeout = TimeSpan.FromMinutes(30) }, directory,
+            WindowsUpdater.IsInstalledCopy(executable, InstallDirectory))
+        {
+            StartInstaller = installer => WindowsUpdater.RunPowerShell(WindowsUpdater.InstallerScript(
+                Environment.ProcessId, installer, Path.Combine(directory, "install.log"), executable!)),
+            Restart = () => App.MainWindow?.DispatcherQueue.TryEnqueue(() => App.MainWindow?.Close()),
+            OpenPage = url => _ = Windows.System.Launcher.LaunchUriAsync(new Uri(url)),
+        };
+    }
 
     /// <summary>The page that hosts YouTube's player. Its WebView2 is set by the main window.</summary>
     public static WebPlayerHost PlayerHost { get; } = new(Config);

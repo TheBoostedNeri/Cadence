@@ -1,0 +1,24 @@
+<!--
+  The per-user MSI for the WinUI app. scripts/release-windows-winui.ps1 publishes the app and
+  builds this with the published folder and the version:
+
+    dotnet build Installer -c Release -p:PublishDir=<folder> -p:ProductVersion=0.6.0
+
+  WiX 5: later versions ask everyone building with them to accept a separate license first.
+-->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>Cadence-WinUI-$(ProductVersion)</OutputName>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <PublishDir Condition="'$(PublishDir)' == ''">..\artifacts\publish\</PublishDir>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">0.0.0</ProductVersion>
+    <DefineConstants>PublishDir=$(PublishDir);ProductVersion=$(ProductVersion)</DefineConstants>
+    <!-- A per-user install keeps its files in the user's profile: ICE38, ICE64 and ICE91 expect
+         machine-wide installs, and the Start menu shortcut is keyed to the user's registry.
+         ICE03: some Windows App SDK DLLs list languages Windows Installer doesn't know.
+         ICE40: Package.wxs sets REINSTALLMODE on purpose.
+         ICE61: reinstalling the same version is allowed on purpose, for testing a build. -->
+    <SuppressIces>ICE03;ICE38;ICE40;ICE61;ICE64;ICE91</SuppressIces>
+  </PropertyGroup>
+</Project>

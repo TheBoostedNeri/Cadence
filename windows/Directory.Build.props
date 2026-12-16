@@ -1,0 +1,8 @@
+<!-- Shared by every project in windows/. The version is the WinUI app's: Cadence.Core carries it
+     too, so the installer never sees one of the app's own files go down a version and keep the
+     old one. scripts/release-windows-winui.ps1 reads it from here. -->
+<Project>
+  <PropertyGroup>
+    <Version>0.6.0</Version>
+  </PropertyGroup>
+</Project>

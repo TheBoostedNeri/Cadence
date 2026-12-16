@@ -1,3 +1,4 @@
+using System.Net;
 using Cadence.Core.Downloads;
 using Cadence.Core.Models;
 using YoutubeExplode;
@@ -24,6 +25,18 @@ public sealed class YouTubeAudioResolver(HttpClient http) : IAudioStreamResolver
         {
             manifest = await _youtube.Videos.Streams.GetManifestAsync(videoId, cancellation);
         }
+        catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.Forbidden)
+        {
+            // YouTube turns down some requests at random; a second one usually goes through.
+            try
+            {
+                manifest = await _youtube.Videos.Streams.GetManifestAsync(videoId, cancellation);
+            }
+            catch (Exception retryError) when (retryError is not OperationCanceledException)
+            {
+                throw DownloadError(retryError);
+            }
+        }
         catch (Exception error) when (error is not OperationCanceledException)
         {
             throw DownloadError(error);
@@ -38,6 +51,7 @@ public sealed class YouTubeAudioResolver(HttpClient http) : IAudioStreamResolver
     private static Exception DownloadError(Exception error) => error switch
     {
         AppError => error,
+        HttpRequestException { StatusCode: { } status } => AppError.Download($"YouTube refused the download (error {(int)status}). Try again later."),
         HttpRequestException => AppError.From(error),
         VideoRequiresPurchaseException => AppError.Download("This video needs a paid membership."),
         VideoUnavailableException => AppError.Download("This video isn't available."),

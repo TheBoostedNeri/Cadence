@@ -1,5 +1,6 @@
 using Cadence.Core.Auth;
 using Cadence.Core.Models;
+using Cadence.Core.Updates;
 using Cadence.Helpers;
 using Cadence.Services;
 using Microsoft.UI.Xaml;
@@ -19,6 +20,12 @@ public sealed partial class SettingsPage : Page
         InitializeComponent();
         ApiKeyState.Text = AppServices.YouTube.HasApiKey ? "Set" : "Not set";
         VersionText.Text = $"Cadence {AppServices.Version}";
+        Loaded += (_, _) =>
+        {
+            AppServices.Updates.PropertyChanged += OnUpdatesChanged;
+            ShowUpdates();
+        };
+        Unloaded += (_, _) => AppServices.Updates.PropertyChanged -= OnUpdatesChanged;
         AccountErrorBar.IsOpen = false;
         var settings = AppServices.Settings;
         AutoplaySwitch.IsOn = AppServices.Player.IsAutoplayEnabled;
@@ -69,6 +76,41 @@ public sealed partial class SettingsPage : Page
         if (!await Dialogs.ConfirmRemoveAllDownloadsAsync()) return;
         AppServices.Downloads.RemoveAll();
         ShowDownloads();
+    }
+
+    private void OnUpdatesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => DispatcherQueue.TryEnqueue(ShowUpdates);
+
+    private void ShowUpdates()
+    {
+        var state = AppServices.Updates.State;
+        UpdateText.Text = state switch
+        {
+            UpdateState.Checking => "Checking for updates…",
+            UpdateState.UpToDate => "Up to date",
+            UpdateState.Available available => $"Version {available.Version} is available",
+            UpdateState.Downloading downloading => $"Downloading {downloading.Version}…" + (downloading.Fraction is { } fraction ? $" {(int)(fraction * 100)}%" : ""),
+            UpdateState.Installing installing => $"Closing to install {installing.Version}…",
+            UpdateState.Failed failed => failed.Message,
+            _ => "",
+        };
+        UpdateText.Visibility = UpdateText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var action = state switch
+        {
+            UpdateState.Idle or UpdateState.UpToDate or UpdateState.Failed => "Check Now",
+            UpdateState.Available { CanInstall: true } => "Install and Restart",
+            UpdateState.Available => "Download",
+            _ => null,
+        };
+        UpdateButton.Content = action;
+        UpdateButton.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateRing.IsActive = action is null;
+        UpdateRing.Visibility = action is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Update_Click(object sender, RoutedEventArgs e)
+    {
+        var updates = AppServices.Updates;
+        _ = updates.State is UpdateState.Available ? updates.InstallAsync() : updates.CheckAsync();
     }
 
     private void ShowOnboarding_Click(object sender, RoutedEventArgs e) => _ = Onboarding.ShowAsync();
