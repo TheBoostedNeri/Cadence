@@ -67,6 +67,37 @@ public sealed class YouTubeApiClient(AppConfig config, HttpClient http, IAccessT
     }
 
     /// <summary>Full video details in the order given. Unavailable videos are dropped.</summary>
+    // Account
+
+    /// <summary>The connected account's YouTube channel, or null if it has none. Costs 1 quota unit.</summary>
+    public async Task<ChannelProfile?> MyChannelAsync(CancellationToken cancellation = default)
+    {
+        var response = await SendAsync(HttpMethod.Get, "channels", new()
+        {
+            ["part"] = "snippet",
+            ["mine"] = "true",
+        }, cancellation, requiresAccount: true);
+        var channel = Items(response).Cast<JsonElement?>().FirstOrDefault();
+        if (channel?.Object("snippet") is not { } snippet) return null;
+        return new ChannelProfile(
+            HtmlEntity.DecodeAll(snippet.String("title") ?? ""),
+            snippet.Object("thumbnails").Url("medium", "default", "high"));
+    }
+
+    /// <summary>The first word of the channel's name for the greeting, or null when it can't be loaded.</summary>
+    public async Task<string?> ProfileFirstNameAsync(CancellationToken cancellation = default)
+    {
+        try
+        {
+            var name = (await MyChannelAsync(cancellation))?.Title.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            return string.IsNullOrEmpty(name) ? null : name;
+        }
+        catch (AppError)
+        {
+            return null;
+        }
+    }
+
     public async Task<IReadOnlyList<Track>> VideosAsync(IEnumerable<string> ids, CancellationToken cancellation = default) =>
         (await VideoDetailsAsync(ids.ToList(), cancellation)).Select(YouTubeJson.Track).ToList();
 

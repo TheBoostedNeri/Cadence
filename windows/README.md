@@ -35,6 +35,15 @@ The build embeds `Config/Base.xcconfig` and, when it exists, the git-ignored
 every request names that app in `X-Ios-Bundle-Identifier`. Build again after changing them.
 Settings shows whether a key was found.
 
+## Signing in
+
+Settings > Connect YouTube Account opens Google's page in the default browser. Google sends the
+browser back to a one-time server on `http://127.0.0.1:<port>`, and the app trades the code for
+tokens with PKCE, using the "Desktop app" OAuth client in `DESKTOP_GOOGLE_CLIENT_ID` and
+`DESKTOP_GOOGLE_CLIENT_SECRET` (the same one the Compose app uses). The tokens are kept in
+`%LOCALAPPDATA%\Cadence\GoogleAccount.dat`, encrypted for the Windows user (DPAPI). While
+connected, requests use the account instead of the API key.
+
 ## How playback works
 
 YouTube's IFrame player runs in a WebView2 that sits behind the pages. Its page is served
@@ -54,6 +63,7 @@ media-key handling is turned off so the keys reach Cadence.
 - The player bar: play/pause (also Space), previous, next, seeking and volume.
 - Now Playing with the artwork, or the video for music videos. Esc closes it.
 - Windows' media controls.
+- Google sign-in in your browser (Settings), with your channel shown there and your first name in Home's greeting.
 
 Checked on this PC with real keys: the chart loads, searching "daft punk one more time" finds
 the official audio, playing it, seeking to 3:20 and skipping to the next song all keep playing,
@@ -61,6 +71,5 @@ a music video shows in Now Playing, and Windows lists Cadence as playing.
 
 ## Not yet
 
-Ported from the Compose app but not here yet: Google sign-in and the library (playlists, liked
-songs), Discover, recents, downloads, song/video switching, remembering the window, the
+Ported from the Compose app but not here yet: the library (playlists, liked songs), Discover, recents, downloads, song/video switching, remembering the window, the
 installer and updates.

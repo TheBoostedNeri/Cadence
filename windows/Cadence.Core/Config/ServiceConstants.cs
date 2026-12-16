@@ -53,6 +53,20 @@ public static class PlaybackPolicy
     public static readonly TimeSpan SeekSettleTimeout = TimeSpan.FromMilliseconds(1_200);
 }
 
+public static class GoogleScope
+{
+    /// <summary>View and manage the user's YouTube account; needed to create and edit playlists.</summary>
+    public const string YouTube = "https://www.googleapis.com/auth/youtube";
+}
+
+public static class OAuthPolicy
+{
+    /// <summary>Refresh access tokens this long before Google says they expire.</summary>
+    public static readonly TimeSpan ExpiryLeeway = TimeSpan.FromMinutes(1);
+    /// <summary>The browser can't tell the app it was closed, so a sign-in left alone gives up.</summary>
+    public static readonly TimeSpan SignInTimeout = TimeSpan.FromMinutes(5);
+}
+
 public static class NetworkPolicy
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);

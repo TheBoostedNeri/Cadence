@@ -18,6 +18,101 @@
             <TextBlock
                 Margin="0,8,0,4"
                 Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="YouTube Account" />
+            <StackPanel
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Spacing="12">
+                <!-- Signed out, or signing in -->
+                <Grid x:Name="SignedOutPanel" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon VerticalAlignment="Center" Glyph="&#xE77B;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Connect your YouTube account" TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Name="SignInHint"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Sign in with Google in your browser to use your playlists."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <ProgressRing
+                            x:Name="SignInProgress"
+                            Width="20"
+                            Height="20"
+                            IsActive="False" />
+                        <Button
+                            x:Name="CancelSignInButton"
+                            Click="CancelSignIn_Click"
+                            Content="Cancel"
+                            Visibility="Collapsed" />
+                        <Button
+                            x:Name="SignInButton"
+                            Click="SignIn_Click"
+                            Style="{StaticResource AccentButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE77B;" />
+                                <TextBlock Text="Connect YouTube Account" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Signed in -->
+                <Grid
+                    x:Name="SignedInPanel"
+                    ColumnSpacing="16"
+                    Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PersonPicture
+                        x:Name="AccountPicture"
+                        Width="48"
+                        Height="48" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock
+                            x:Name="AccountName"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Text="Loading account…"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            x:Name="AccountState"
+                            Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Connected"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="SignOut_Click"
+                        Content="Disconnect" />
+                </Grid>
+
+                <InfoBar
+                    x:Name="AccountErrorBar"
+                    IsClosable="True"
+                    Severity="Error" />
+            </StackPanel>
+
+            <TextBlock
+                Margin="0,24,0,4"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
                 Text="Configuration" />
             <Grid
                 Padding="16"

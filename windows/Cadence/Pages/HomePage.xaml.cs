@@ -17,18 +17,54 @@ public sealed partial class HomePage : Page
         ChartDescription.Text = AppServices.YouTube.ChartDescription;
         PlayAllButton.Visibility = Visibility.Collapsed;
         ErrorBar.IsOpen = false;
+        // A new account gets its own name; the next visit to Home fetches it.
+        AppServices.Account.SignedInChanged += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            _firstName = null;
+            _isFirstNameLoaded = false;
+            ShowGreeting();
+        });
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
-        Greeting.Text = DateTime.Now.Hour switch
+        ShowGreeting();
+        _ = LoadFirstNameAsync();
+        if (!_hasLoaded) _ = LoadAsync();
+    }
+
+    /// <summary>The connected account's first name, for the greeting; fetched once per account.</summary>
+    private string? _firstName;
+    private bool _isFirstNameLoaded;
+
+    private void ShowGreeting()
+    {
+        var greeting = DateTime.Now.Hour switch
         {
             < 5 => "Good evening",
             < 12 => "Good morning",
             < 18 => "Good afternoon",
             _ => "Good evening",
         };
-        if (!_hasLoaded) _ = LoadAsync();
+        Greeting.Text = _firstName is null ? greeting : $"{greeting}, {_firstName}";
+    }
+
+    private async Task LoadFirstNameAsync()
+    {
+        if (!AppServices.Account.IsSignedIn)
+        {
+            _firstName = null;
+            _isFirstNameLoaded = false;
+            ShowGreeting();
+            return;
+        }
+        if (_isFirstNameLoaded) return;
+        _isFirstNameLoaded = true;
+        var firstName = await AppServices.YouTube.ProfileFirstNameAsync();
+        // Disconnected meanwhile: the name belongs to the old account.
+        if (!_isFirstNameLoaded || !AppServices.Account.IsSignedIn) return;
+        _firstName = firstName;
+        ShowGreeting();
     }
 
     private async Task LoadAsync()

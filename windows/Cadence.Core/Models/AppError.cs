@@ -5,9 +5,12 @@ namespace Cadence.Core.Models;
 public enum AppErrorKind
 {
     MissingApiKey,
+    MissingClientId,
     SignInRequired,
+    SignInCancelled,
     SessionExpired,
     ChannelRequired,
+    AuthorizationFailed,
     InvalidApiKey,
     ApiNotEnabled,
     Offline,
@@ -59,9 +62,12 @@ public sealed class AppError : Exception
     public string Title => Kind switch
     {
         AppErrorKind.MissingApiKey => "Connect to Start Listening",
+        AppErrorKind.MissingClientId => "Account Connection Not Set Up",
         AppErrorKind.SignInRequired => "Connect Your Account",
+        AppErrorKind.SignInCancelled => "Sign-In Cancelled",
         AppErrorKind.SessionExpired => "Session Expired",
         AppErrorKind.ChannelRequired => "YouTube Channel Needed",
+        AppErrorKind.AuthorizationFailed => "Couldn't Connect",
         AppErrorKind.InvalidApiKey => "Invalid API Key",
         AppErrorKind.ApiNotEnabled => "YouTube API Not Enabled",
         AppErrorKind.Offline => "You're Offline",
@@ -85,8 +91,11 @@ public sealed class AppError : Exception
     private static string MessageFor(AppErrorKind kind, string? detail, PlaybackFailure? failure) => kind switch
     {
         AppErrorKind.MissingApiKey => "Connect your YouTube account, or add a YouTube Data API key (YOUTUBE_API_KEY) to Config/Secrets.xcconfig and build the app again.",
+        AppErrorKind.MissingClientId => "Add an OAuth client ID to Config/Secrets.xcconfig to connect a YouTube account: GOOGLE_CLIENT_ID, the iOS client, for phones, or DESKTOP_GOOGLE_CLIENT_ID for Windows.",
         AppErrorKind.SignInRequired => "Connect your YouTube account to use your playlists.",
+        AppErrorKind.SignInCancelled => "You can connect your account any time from Settings.",
         AppErrorKind.SessionExpired => "Connect your YouTube account again to continue.",
+        AppErrorKind.AuthorizationFailed => detail ?? "Google didn't connect your account. Try again.",
         AppErrorKind.ChannelRequired => "This Google account doesn't have a YouTube channel yet. Create one on YouTube to use playlists.",
         AppErrorKind.InvalidApiKey => "YouTube rejected the API key. Check YOUTUBE_API_KEY and its iOS app restriction.",
         AppErrorKind.ApiNotEnabled => "Enable YouTube Data API v3 for your Google Cloud project, then try again.",
