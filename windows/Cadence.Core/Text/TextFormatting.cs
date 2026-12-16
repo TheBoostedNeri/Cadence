@@ -251,3 +251,23 @@ public static class HtmlEntity
         return result.ToString();
     }
 }
+
+/// <summary>Sizes as Windows shows them in short form: "850 KB", "12.4 MB", "1.2 GB".</summary>
+public static class FileSize
+{
+    private static readonly string[] Units = ["bytes", "KB", "MB", "GB", "TB"];
+
+    public static string Format(long bytes)
+    {
+        if (bytes < 1000) return $"{bytes} {(bytes == 1 ? "byte" : "bytes")}";
+        double size = bytes;
+        var unit = 0;
+        while (size >= 1000 && unit < Units.Length - 1)
+        {
+            size /= 1000;
+            unit++;
+        }
+        var text = size < 10 ? size.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) : Math.Round(size).ToString(System.Globalization.CultureInfo.CurrentCulture);
+        return $"{text} {Units[unit]}";
+    }
+}

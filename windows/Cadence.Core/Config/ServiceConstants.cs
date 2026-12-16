@@ -130,6 +130,8 @@ public static class DownloadPolicy
     public const string ListFile = "downloads.json";
     public const string ArtworkExtension = "jpg";
     public const string PartialExtension = "part";
+    /// <summary>YouTube serves audio to browsers; a plain client is refused more often.</summary>
+    public const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
 }
 
 public static class LyricsEndpoint

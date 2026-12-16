@@ -195,6 +195,65 @@
                             OnContent=""
                             Toggled="BackgroundPlaySwitch_Toggled" />
                     </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon VerticalAlignment="Center" Glyph="&#xEBD3;" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="YouTube Downloads" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Unofficial and for personal use only: saves YouTube songs on this computer to play without a connection. It may stop working when YouTube changes; songs already downloaded keep playing."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            x:Name="DownloadsSwitch"
+                            Grid.Column="2"
+                            MinWidth="0"
+                            AutomationProperties.Name="YouTube Downloads"
+                            OffContent=""
+                            OnContent=""
+                            Toggled="DownloadsSwitch_Toggled" />
+                    </Grid>
+                    <StackPanel
+                        x:Name="DownloadDetails"
+                        Margin="40,0,0,0"
+                        Spacing="4"
+                        Visibility="Collapsed">
+                        <Button
+                            Padding="0,4"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Click="DownloadedSongs_Click"
+                            Style="{StaticResource SubtleButtonStyle}">
+                            <Grid>
+                                <TextBlock Text="Downloaded Songs" />
+                                <StackPanel
+                                    HorizontalAlignment="Right"
+                                    Orientation="Horizontal"
+                                    Spacing="12">
+                                    <TextBlock x:Name="DownloadCountText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <FontIcon FontSize="12" Glyph="&#xE76C;" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Grid Padding="0,4">
+                            <TextBlock Text="Storage Used" />
+                            <TextBlock
+                                x:Name="DownloadSizeText"
+                                HorizontalAlignment="Right"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                        <HyperlinkButton
+                            Margin="-12,0,0,0"
+                            Click="RemoveAllDownloads_Click"
+                            Content="Remove All Downloads"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

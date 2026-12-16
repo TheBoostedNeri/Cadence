@@ -24,6 +24,8 @@ public sealed partial class SettingsPage : Page
         AutoplaySwitch.IsOn = AppServices.Player.IsAutoplayEnabled;
         WordSweepSwitch.IsOn = settings.IsWordSweepEnabled;
         BackgroundPlaySwitch.IsOn = settings.IsBackgroundPlayEnabled;
+        DownloadsSwitch.IsOn = settings.IsDownloadsEnabled;
+        ShowDownloads();
         if (!_account.IsConfigured)
         {
             SignInButton.IsEnabled = false;
@@ -45,6 +47,29 @@ public sealed partial class SettingsPage : Page
     private void WordSweepSwitch_Toggled(object sender, RoutedEventArgs e) => AppServices.Settings.IsWordSweepEnabled = WordSweepSwitch.IsOn;
 
     private void BackgroundPlaySwitch_Toggled(object sender, RoutedEventArgs e) => AppServices.Settings.IsBackgroundPlayEnabled = BackgroundPlaySwitch.IsOn;
+
+    private void DownloadsSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        AppServices.Settings.IsDownloadsEnabled = DownloadsSwitch.IsOn;
+        ShowDownloads();
+    }
+
+    private void ShowDownloads()
+    {
+        var downloads = AppServices.Downloads;
+        DownloadDetails.Visibility = downloads.IsEnabled && downloads.Songs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DownloadCountText.Text = downloads.Songs.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        DownloadSizeText.Text = Cadence.Core.Text.FileSize.Format(downloads.TotalBytes);
+    }
+
+    private void DownloadedSongs_Click(object sender, RoutedEventArgs e) => Navigator.Navigate(typeof(DownloadsPage));
+
+    private async void RemoveAllDownloads_Click(object sender, RoutedEventArgs e)
+    {
+        if (!await Dialogs.ConfirmRemoveAllDownloadsAsync()) return;
+        AppServices.Downloads.RemoveAll();
+        ShowDownloads();
+    }
 
     private void ShowOnboarding_Click(object sender, RoutedEventArgs e) => _ = Onboarding.ShowAsync();
 

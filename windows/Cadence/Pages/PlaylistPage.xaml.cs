@@ -23,7 +23,15 @@ public sealed partial class PlaylistPage : Page
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, "More");
         more.Click += (_, _) =>
         {
-            if (_playlist is { } playlist) PlaylistsPage.PlaylistMenu(playlist, afterDelete: () => { if (Frame.CanGoBack) Frame.GoBack(); }).ShowAt(more);
+            if (_playlist is not { } playlist) return;
+            var menu = PlaylistsPage.PlaylistMenu(playlist, afterDelete: () => { if (Frame.CanGoBack) Frame.GoBack(); });
+            // Download All, on a playlist's own page.
+            if (SongActions.DownloadListItem(Header.Tracks) is { } download)
+            {
+                menu.Items.Insert(0, new MenuFlyoutSeparator());
+                menu.Items.Insert(0, download);
+            }
+            menu.ShowAt(more);
         };
         Header.AddButton(more);
         Songs.MenuExtras = track =>

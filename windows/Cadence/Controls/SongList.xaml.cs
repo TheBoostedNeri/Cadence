@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Cadence.Core.Downloads;
 using Cadence.Core.Models;
 using Cadence.Core.Playback;
 using Cadence.Helpers;
@@ -23,9 +24,14 @@ public sealed partial class SongList : UserControl
         Loaded += (_, _) =>
         {
             AppServices.Player.PropertyChanged += OnPlayerChanged;
+            AppServices.Downloads.StateChanged += OnDownloadChanged;
             MarkPlaying();
         };
-        Unloaded += (_, _) => AppServices.Player.PropertyChanged -= OnPlayerChanged;
+        Unloaded += (_, _) =>
+        {
+            AppServices.Player.PropertyChanged -= OnPlayerChanged;
+            AppServices.Downloads.StateChanged -= OnDownloadChanged;
+        };
     }
 
     public IReadOnlyList<Track> Tracks
@@ -117,6 +123,18 @@ public sealed partial class SongList : UserControl
         if (e.PropertyName == nameof(PlayerController.CurrentTrack)) MarkPlaying();
     }
 
+    private void OnDownloadChanged(string id)
+    {
+        for (var index = 0; index < List.Items.Count; index++)
+        {
+            if (List.Items[index] is Track track && (track.Id == id || track.AppleCatalogId == id)
+                && List.ContainerFromIndex(index) is SelectorItem container)
+            {
+                Mark(container, track);
+            }
+        }
+    }
+
     private void List_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.Item is Track track) Mark(args.ItemContainer, track);
@@ -132,6 +150,19 @@ public sealed partial class SongList : UserControl
 
     private static void Mark(DependencyObject container, Track track)
     {
+        var state = AppServices.Downloads.IsEnabled ? AppServices.Downloads.State(track) : new DownloadState.None();
+        if (Find<FontIcon>(container, "DownloadedIcon") is { } downloaded)
+        {
+            downloaded.Visibility = state is DownloadState.Downloaded ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (Find<ProgressRing>(container, "DownloadRing") is { } ring)
+        {
+            var isDownloading = state is DownloadState.Queued or DownloadState.Downloading;
+            ring.Visibility = isDownloading ? Visibility.Visible : Visibility.Collapsed;
+            ring.IsActive = isDownloading;
+            ring.IsIndeterminate = state is not DownloadState.Downloading;
+            if (state is DownloadState.Downloading downloading) ring.Value = downloading.Progress * 100;
+        }
         var isPlaying = track.IsSameSong(AppServices.Player.CurrentTrack);
         if (Find<Border>(container, "PlayingIndicator") is { } indicator) indicator.Visibility = isPlaying ? Visibility.Visible : Visibility.Collapsed;
         if (Find<TextBlock>(container, "TitleText") is { } title)

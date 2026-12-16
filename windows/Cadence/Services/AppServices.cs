@@ -2,6 +2,7 @@ using System.Reflection;
 using Cadence.Core.Auth;
 using Cadence.Core.Catalog;
 using Cadence.Core.Config;
+using Cadence.Core.Downloads;
 using Cadence.Core.Library;
 using Cadence.Core.Lyrics;
 using Cadence.Core.Network;
@@ -51,7 +52,27 @@ public static class AppServices
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? "dev";
 
-    public static LyricsService Lyrics { get; } = new(Storage, Http, Version);
+    public static LyricsService Lyrics { get; } = MakeLyrics();
+
+    /// <summary>Experimental, unofficial downloads of YouTube songs for offline listening.</summary>
+    public static DownloadStore Downloads { get; } = MakeDownloads();
+
+    private static DownloadStore MakeDownloads()
+    {
+        // Downloads take minutes; the app's timeout is for API calls.
+        var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        return new DownloadStore(Storage, http, () => Settings.IsDownloadsEnabled, new YouTubeAudioResolver(http))
+        {
+            MatchYouTubeVideo = track => Matcher.MatchAsync(track),
+            FindLyrics = track => Lyrics.LyricsAsync(track, track.Duration),
+        };
+    }
+
+    private static LyricsService MakeLyrics() => new(Storage, Http, Version)
+    {
+        // Lyrics saved with a download show offline.
+        SavedLyrics = videoId => Settings.IsDownloadsEnabled ? Downloads.SavedLyrics(videoId) : null,
+    };
 
     /// <summary>The page that hosts YouTube's player. Its WebView2 is set by the main window.</summary>
     public static WebPlayerHost PlayerHost { get; } = new(Config);
@@ -62,6 +83,7 @@ public static class AppServices
     {
         var player = new PlayerController(
             PlayerHost,
+            new AudioFilePlayer(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()),
             isBackgroundPlayEnabled: () => Settings.IsBackgroundPlayEnabled,
             isAutoplayEnabled: Settings.IsAutoplayEnabled,
             saveAutoplay: enabled => Settings.IsAutoplayEnabled = enabled)
@@ -69,6 +91,8 @@ public static class AppServices
             MatchYouTubeVideo = Matcher.MatchAsync,
             FindOtherVersion = Versions.OtherVersionAsync,
             FindAutoplayTracks = Catalog.AutoplayTracksAsync,
+            DownloadedAudio = Downloads.AudioFile,
+            DownloadedTrack = Downloads.DownloadedTrack,
         };
         player.TrackStarted += Recents.Record;
         return player;

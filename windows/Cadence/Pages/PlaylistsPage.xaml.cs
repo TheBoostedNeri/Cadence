@@ -20,6 +20,7 @@ public sealed partial class PlaylistsPage : Page
     {
         AppServices.Library.PropertyChanged += OnLibraryChanged;
         AppServices.Account.SignedInChanged += OnSignedInChanged;
+        DownloadsButton.Visibility = AppServices.Downloads.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
         Show();
         if (AppServices.Account.IsSignedIn && AppServices.Library.Playlists is LoadState<IReadOnlyList<Playlist>>.Idle)
         {
@@ -92,6 +93,8 @@ public sealed partial class PlaylistsPage : Page
     private void Refresh_Click(object sender, RoutedEventArgs e) => _ = AppServices.Library.LoadPlaylistsAsync();
 
     private void NewPlaylist_Click(object sender, RoutedEventArgs e) => _ = Dialogs.NewPlaylistAsync();
+
+    private void Downloads_Click(object sender, RoutedEventArgs e) => Navigator.Navigate(typeof(DownloadsPage));
 
     private void Liked_Click(object sender, RoutedEventArgs e) => Navigator.Navigate(typeof(TrackListPage), HomePage.LikedSource());
 

@@ -61,6 +61,12 @@ public sealed partial class MainWindow : Window
         Navigator.NavigateHandler = (page, parameter) => NavFrame.Navigate(page, parameter);
         Navigator.CloseNowPlayingHandler = () => ShowNowPlaying(false);
         Toast.Handler = ShowToast;
+        AppServices.Downloads.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(Core.Downloads.DownloadStore.Failure) || AppServices.Downloads.Failure is not { } failure) return;
+            AppServices.Downloads.Failure = null;
+            _ = Navigator.ShowErrorAsync(failure);
+        };
         ToastBar.IsOpen = false;
         _toastTimer.Tick += (_, _) =>
         {

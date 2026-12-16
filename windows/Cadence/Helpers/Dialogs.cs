@@ -86,6 +86,17 @@ public static class Dialogs
     }
 
     /// <summary>True once the playlist is deleted.</summary>
+    /// <summary>Confirms removing every downloaded song from this computer.</summary>
+    public static async Task<bool> ConfirmRemoveAllDownloadsAsync()
+    {
+        var dialog = Dialog(
+            "Remove all downloads?",
+            new TextBlock { Text = "Downloaded songs are deleted from this computer. Your playlists aren't affected.", TextWrapping = TextWrapping.Wrap },
+            "Remove All");
+        dialog.DefaultButton = ContentDialogButton.Close;
+        return await ShowAsync(dialog) == ContentDialogResult.Primary;
+    }
+
     public static async Task<bool> DeletePlaylistAsync(Playlist playlist)
     {
         var dialog = Dialog(

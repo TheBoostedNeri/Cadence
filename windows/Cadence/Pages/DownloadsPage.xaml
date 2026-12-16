@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Cadence.Pages.DownloadsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Cadence.Controls">
+
+    <Grid>
+        <controls:SongList x:Name="Songs" Padding="32,16,32,32">
+            <controls:SongList.ListHeader>
+                <StackPanel Margin="0,0,0,16" Spacing="12">
+                    <Grid>
+                        <TextBlock Style="{StaticResource TitleLargeTextBlockStyle}" Text="Downloads" />
+                        <Button
+                            x:Name="RemoveAllButton"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Click="RemoveAll_Click"
+                            Content="Remove All" />
+                    </Grid>
+                    <StackPanel
+                        x:Name="Actions"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button Click="Play_Click" Style="{StaticResource AccentButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE768;" />
+                                <TextBlock Text="Play" />
+                            </StackPanel>
+                        </Button>
+                        <Button Click="Shuffle_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontSize="14" Glyph="&#xE8B1;" />
+                                <TextBlock Text="Shuffle" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock
+                            x:Name="SummaryText"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SongList.ListHeader>
+        </controls:SongList>
+        <controls:StatusView x:Name="Status" />
+    </Grid>
+</Page>
