@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Cadence.Pages.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helpers="using:Cadence.Helpers"
+    xmlns:models="using:Cadence.Core.Models"
+    NavigationCacheMode="Required">
+
+    <ScrollViewer>
+        <StackPanel Padding="32,16,32,32" Spacing="8">
+            <TextBlock x:Name="Greeting" Style="{StaticResource TitleLargeTextBlockStyle}" Text="Good evening" />
+
+            <InfoBar
+                x:Name="ErrorBar"
+                Margin="0,16,0,0"
+                IsClosable="False"
+                Severity="Warning">
+                <InfoBar.ActionButton>
+                    <Button Click="Retry_Click" Content="Try Again" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <Grid Margin="0,24,0,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Trending Now" />
+                    <TextBlock
+                        x:Name="ChartDescription"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}" />
+                </StackPanel>
+                <Button
+                    x:Name="PlayAllButton"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Click="PlayAll_Click"
+                    Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xE768;" />
+                        <TextBlock Text="Play" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <ProgressRing x:Name="LoadingRing" Margin="0,48" IsActive="True" />
+
+            <GridView
+                x:Name="TrendingGrid"
+                Margin="-4,8,0,0"
+                IsItemClickEnabled="True"
+                ItemClick="Trending_ItemClick"
+                SelectionMode="None">
+                <GridView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Track">
+                        <StackPanel Width="224" Padding="4" Spacing="4">
+                            <Border Height="126" CornerRadius="8">
+                                <Border.Background>
+                                    <SolidColorBrush Color="{ThemeResource SystemBaseLowColor}" />
+                                </Border.Background>
+                                <Image Source="{x:Bind helpers:Images.Thumbnail(ArtworkUrl)}" Stretch="UniformToFill" />
+                            </Border>
+                            <TextBlock
+                                Margin="0,4,0,0"
+                                MaxLines="2"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind Title}"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind Artist}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

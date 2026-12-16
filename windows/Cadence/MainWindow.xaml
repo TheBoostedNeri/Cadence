@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="Cadence.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Cadence">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="Root" PreviewKeyDown="Root_PreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TitleBar
+            x:Name="AppTitleBar"
+            Title="Cadence"
+            BackRequested="TitleBar_BackRequested"
+            IsBackButtonVisible="{x:Bind NavFrame.CanGoBack, Mode=OneWay}"
+            IsPaneToggleButtonVisible="True"
+            PaneToggleRequested="TitleBar_PaneToggleRequested">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="Assets/AppIcon.ico" />
+            </TitleBar.IconSource>
+        </TitleBar>
+
+        <Grid x:Name="ContentArea" Grid.Row="1">
+            <!-- YouTube's player. Behind everything and invisible while it only plays sound; over
+                 Now Playing's video spot while a music video shows there. -->
+            <Border
+                x:Name="VideoHost"
+                Width="320"
+                Height="180"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                CornerRadius="12"
+                IsHitTestVisible="False"
+                Opacity="0">
+                <WebView2 x:Name="PlayerView" DefaultBackgroundColor="Black" />
+            </Border>
+
+            <NavigationView
+                x:Name="NavView"
+                IsBackButtonVisible="Collapsed"
+                IsPaneToggleButtonVisible="False"
+                IsSettingsVisible="True"
+                PaneDisplayMode="Left"
+                SelectionChanged="NavView_SelectionChanged">
+                <NavigationView.MenuItems>
+                    <NavigationViewItem
+                        Content="Home"
+                        IsSelected="True"
+                        Tag="home">
+                        <NavigationViewItem.Icon>
+                            <FontIcon Glyph="&#xE80F;" />
+                        </NavigationViewItem.Icon>
+                    </NavigationViewItem>
+                    <NavigationViewItem Content="Search" Tag="search">
+                        <NavigationViewItem.Icon>
+                            <FontIcon Glyph="&#xE721;" />
+                        </NavigationViewItem.Icon>
+                    </NavigationViewItem>
+                </NavigationView.MenuItems>
+                <Frame x:Name="NavFrame" />
+            </NavigationView>
+
+            <!-- Now Playing -->
+            <Grid
+                x:Name="NowPlaying"
+                Padding="48,24,48,24"
+                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                RowSpacing="24"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Button
+                    x:Name="CloseNowPlayingButton"
+                    HorizontalAlignment="Left"
+                    AutomationProperties.Name="Close Now Playing"
+                    Click="CloseNowPlaying_Click"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="Close (Esc)">
+                    <FontIcon FontSize="16" Glyph="&#xE70D;" />
+                </Button>
+
+                <!-- The artwork, or the spot the video is placed over. -->
+                <Viewbox Grid.Row="1" Stretch="Uniform">
+                    <Grid
+                        x:Name="StageSlot"
+                        Width="1280"
+                        Height="720">
+                        <Border x:Name="ArtworkFrame" CornerRadius="24">
+                            <Border.Background>
+                                <SolidColorBrush Color="{ThemeResource SystemBaseLowColor}" />
+                            </Border.Background>
+                            <Image x:Name="NowPlayingArtwork" Stretch="UniformToFill" />
+                        </Border>
+                    </Grid>
+                </Viewbox>
+
+                <StackPanel
+                    Grid.Row="2"
+                    HorizontalAlignment="Center"
+                    Spacing="4">
+                    <TextBlock
+                        x:Name="NowPlayingTitle"
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource TitleTextBlockStyle}"
+                        TextAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        x:Name="NowPlayingArtist"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyLargeTextBlockStyle}" />
+                    <InfoBar
+                        x:Name="PlaybackErrorBar"
+                        Margin="0,8,0,0"
+                        IsClosable="False"
+                        Severity="Error" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- The player bar -->
+        <Grid
+            x:Name="PlayerBar"
+            Grid.Row="2"
+            Padding="16,8,16,12"
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,0"
+            ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="200" />
+                <ColumnDefinition Width="2*" MaxWidth="640" />
+                <ColumnDefinition Width="*" MinWidth="160" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                x:Name="NowPlayingButton"
+                Padding="4"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                AutomationProperties.Name="Open Now Playing"
+                Click="NowPlayingButton_Click"
+                IsEnabled="False"
+                Style="{StaticResource SubtleButtonStyle}">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border
+                        Width="56"
+                        Height="56"
+                        CornerRadius="6">
+                        <Border.Background>
+                            <SolidColorBrush Color="{ThemeResource SystemBaseLowColor}" />
+                        </Border.Background>
+                        <Grid>
+                            <FontIcon
+                                x:Name="NoArtworkIcon"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Glyph="&#xEC4F;" />
+                            <Image x:Name="BarArtwork" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock
+                            x:Name="BarTitle"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Text="Not Playing"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="NoWrap" />
+                        <TextBlock
+                            x:Name="BarArtist"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+            </Button>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        x:Name="PreviousButton"
+                        AutomationProperties.Name="Previous"
+                        Click="Previous_Click"
+                        IsEnabled="False"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        ToolTipService.ToolTip="Previous">
+                        <FontIcon FontSize="16" Glyph="&#xE892;" />
+                    </Button>
+                    <Button
+                        x:Name="PlayPauseButton"
+                        Width="40"
+                        Height="40"
+                        Padding="0"
+                        AutomationProperties.Name="Play"
+                        Click="PlayPause_Click"
+                        CornerRadius="20"
+                        IsEnabled="False"
+                        Style="{StaticResource AccentButtonStyle}"
+                        ToolTipService.ToolTip="Play (Space)">
+                        <Grid>
+                            <FontIcon
+                                x:Name="PlayPauseIcon"
+                                FontSize="16"
+                                Glyph="&#xE768;" />
+                            <ProgressRing
+                                x:Name="WaitingRing"
+                                Width="20"
+                                Height="20"
+                                IsActive="False" />
+                        </Grid>
+                    </Button>
+                    <Button
+                        x:Name="NextButton"
+                        AutomationProperties.Name="Next"
+                        Click="Next_Click"
+                        IsEnabled="False"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        ToolTipService.ToolTip="Next">
+                        <FontIcon FontSize="16" Glyph="&#xE893;" />
+                    </Button>
+                </StackPanel>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="44" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        x:Name="ElapsedText"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="0:00"
+                        TextAlignment="Right" />
+                    <Slider
+                        x:Name="ProgressSlider"
+                        Grid.Column="1"
+                        AutomationProperties.Name="Position"
+                        IsEnabled="False"
+                        IsThumbToolTipEnabled="False"
+                        Maximum="1"
+                        StepFrequency="0.25"
+                        ValueChanged="ProgressSlider_ValueChanged" />
+                    <TextBlock
+                        x:Name="RemainingText"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="0:00" />
+                </Grid>
+            </StackPanel>
+
+            <StackPanel
+                Grid.Column="2"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <FontIcon
+                    VerticalAlignment="Center"
+                    FontSize="16"
+                    Glyph="&#xE767;" />
+                <Slider
+                    x:Name="VolumeSlider"
+                    Width="120"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Volume"
+                    Maximum="100"
+                    ValueChanged="VolumeSlider_ValueChanged"
+                    Value="100" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

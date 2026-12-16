@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Cadence.Core.Tests/Cadence.Core.Tests.csproj" />
+  <Project Path="Cadence.Core/Cadence.Core.csproj" />
+  <Project Path="Cadence/Cadence.csproj" />
+</Solution>
