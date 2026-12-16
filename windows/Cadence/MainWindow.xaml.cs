@@ -1,10 +1,13 @@
 using System.ComponentModel;
 using Cadence.Core.Playback;
 using Cadence.Core.Text;
+using Cadence.Core.Theatre;
 using Cadence.Helpers;
 using Cadence.Pages;
 using Cadence.Playback;
 using Cadence.Services;
+using Cadence.Theatre;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -14,6 +17,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Foundation;
 using Windows.System;
+using Windows.UI.Core;
 
 namespace Cadence;
 
@@ -42,6 +46,10 @@ public sealed partial class MainWindow : Window
     /// <summary>The sidebar is following a navigation, not asking for one.</summary>
     private bool _isSyncingSelection;
     private bool _wasMinimized;
+    private bool? _syncedTheatreActive;
+    private int _theatreTransitionSerial;
+    /// <summary>The window is receding for Theatre Mode, which hasn't been built yet.</summary>
+    private bool _isShellReceding;
 
     public MainWindow()
     {
@@ -77,6 +85,11 @@ public sealed partial class MainWindow : Window
         NowPlaying.CloseRequested += () => ShowNowPlaying(false);
         NowPlaying.StageChanged += PlaceVideo;
         NowPlaying.SizeChanged += (_, _) => PlaceVideo();
+
+        Theatre.ActiveChanged += SyncTheatreMode;
+        Theatre.StageChanged += PlaceVideo;
+        Theatre.SizeChanged += (_, _) => PlaceVideo();
+        Theatre.ExitAndShowOnboardingRequested += () => _ = Onboarding.ShowAsync();
 
         ProgressSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _isScrubbing = true), handledEventsToo: true);
         ProgressSlider.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => FinishScrubbing()), handledEventsToo: true);
@@ -161,10 +174,85 @@ public sealed partial class MainWindow : Window
 
     // Keyboard
 
+    private static bool IsModifierDown(VirtualKey key) =>
+        InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        var focused = FocusManager.GetFocusedElement(ContentArea.XamlRoot);
+        var focused = FocusManager.GetFocusedElement(Root.XamlRoot);
         var isTyping = focused is TextBox or AutoSuggestBox or PasswordBox;
+        var isCtrl = IsModifierDown(VirtualKey.Control);
+        var isAlt = IsModifierDown(VirtualKey.Menu);
+        var isShift = IsModifierDown(VirtualKey.Shift);
+
+        if (isCtrl)
+        {
+            switch (e.Key)
+            {
+                case VirtualKey.T:
+                    if (Theatre.Session.Router.IsActive) Theatre.Session.Router.Exit(); else EnterTheatre();
+                    e.Handled = true;
+                    return;
+                case VirtualKey.Number1:
+                    SelectSectionOrTab("home", TheatreScreen.Home);
+                    e.Handled = true;
+                    return;
+                case VirtualKey.Number2:
+                    SelectSectionOrTab("discover", TheatreScreen.Discover);
+                    e.Handled = true;
+                    return;
+                case VirtualKey.Number3:
+                    SelectSectionOrTab("playlists", TheatreScreen.Playlists);
+                    e.Handled = true;
+                    return;
+                case VirtualKey.Number4:
+                    SelectSectionOrTab("recents", TheatreScreen.Recents);
+                    e.Handled = true;
+                    return;
+                case VirtualKey.F:
+                    SelectSectionOrTab("search", TheatreScreen.Search);
+                    e.Handled = true;
+                    return;
+                case VirtualKey.L when Theatre.Session.Router.IsActive && _player.CurrentTrack is not null:
+                    Theatre.Session.Router.Screen = TheatreScreen.Stage;
+                    e.Handled = true;
+                    return;
+                case (VirtualKey)188: // Comma
+                    if (Theatre.Session.Router.IsActive) Theatre.Session.Router.ShowSettings();
+                    else if (NavFrame.CurrentSourcePageType != typeof(SettingsPage)) NavFrame.Navigate(typeof(SettingsPage));
+                    e.Handled = true;
+                    return;
+                case VirtualKey.Right:
+                    _player.Next();
+                    e.Handled = true;
+                    return;
+                case VirtualKey.Left:
+                    _player.Previous();
+                    e.Handled = true;
+                    return;
+            }
+        }
+
+        if (Theatre.Session.Router.IsActive)
+        {
+            if (e.Key == VirtualKey.Space && !isTyping && _player.CurrentTrack is not null)
+            {
+                _player.TogglePlayPause();
+                e.Handled = true;
+                return;
+            }
+            if (!isTyping && Theatre.HandleKey(e.Key, isCtrl, isAlt, isShift))
+            {
+                e.Handled = true;
+                return;
+            }
+            if (isTyping && e.Key == VirtualKey.Escape)
+            {
+                if (Theatre.HandleKey(e.Key, isCtrl, isAlt, isShift)) e.Handled = true;
+                return;
+            }
+        }
+
         switch (e.Key)
         {
             case VirtualKey.Space when !isTyping && _player.CurrentTrack is not null:
@@ -175,6 +263,133 @@ public sealed partial class MainWindow : Window
                 ShowNowPlaying(false);
                 e.Handled = true;
                 break;
+        }
+    }
+
+    private void Theatre_Click(object sender, RoutedEventArgs e) => EnterTheatre();
+
+    /// <summary>
+    /// Enters Theatre Mode. Building its pages keeps the UI thread busy for a moment, so the window
+    /// starts receding first, on the compositor, and Theatre Mode builds once that's under way:
+    /// the click answers at once instead of after the build.
+    /// </summary>
+    private async void EnterTheatre()
+    {
+        if (Theatre.Session.Router.IsActive || _isShellReceding) return;
+        var tag = CurrentTabTag();
+        RecedeShell();
+        await TheatreAnimations.NextRenderedFrameAsync();
+        if (!_isShellReceding || Theatre.Session.Router.IsActive) return;
+        Theatre.Enter(tag);
+    }
+
+    private void RecedeShell()
+    {
+        _isShellReceding = true;
+        foreach (FrameworkElement shell in new FrameworkElement[] { AppTitleBar, ContentArea, PlayerBar })
+        {
+            shell.IsHitTestVisible = false;
+            TheatreAnimations.AnimateScreenScaleTransition(
+                shell,
+                1f,
+                0f,
+                1f,
+                (float)TheatreTokens.RecedeScale,
+                dampingRatio: 0.88f,
+                periodSeconds: 0.70,
+                fadeDurationMs: 420);
+        }
+    }
+
+    private string? CurrentTabTag() =>
+        NavView.SelectedItem is NavigationViewItem { Tag: string tag } ? tag : null;
+
+    private void SelectSectionOrTab(string tag, TheatreScreen screen)
+    {
+        if (Theatre.Session.Router.IsActive)
+        {
+            Theatre.Session.Router.Select(screen);
+        }
+        else if (TabPages.TryGetValue(tag, out var page) && NavFrame.CurrentSourcePageType != page)
+        {
+            ShowNowPlaying(false);
+            NavFrame.Navigate(page);
+        }
+    }
+
+    private async void SyncTheatreMode()
+    {
+        var active = Theatre.Session.Router.IsActive;
+        SetTitleBar(active ? Theatre.DragElement : AppTitleBar);
+        if (active) DispatcherQueue.TryEnqueue(() => Theatre.Focus(FocusState.Programmatic));
+        PlaceVideo();
+
+        if (_syncedTheatreActive == active) return;
+        _syncedTheatreActive = active;
+        var serial = ++_theatreTransitionSerial;
+
+        if (active)
+        {
+            Theatre.Visibility = Visibility.Visible;
+            Theatre.IsHitTestVisible = true;
+            if (!_isShellReceding)
+            {
+                // In step with Theatre Mode's arrival, which waits for its pages' first frame.
+                await TheatreAnimations.NextRenderedFrameAsync();
+                if (_theatreTransitionSerial != serial) return;
+                RecedeShell();
+            }
+            _isShellReceding = false;
+
+            await Task.Delay(460);
+            if (_theatreTransitionSerial == serial && Theatre.Session.Router.IsActive)
+            {
+                AppTitleBar.Visibility = Visibility.Collapsed;
+                ContentArea.Visibility = Visibility.Collapsed;
+                PlayerBar.Visibility = Visibility.Collapsed;
+                TheatreAnimations.ResetScaleAndOpacity(AppTitleBar);
+                TheatreAnimations.ResetScaleAndOpacity(ContentArea);
+                TheatreAnimations.ResetScaleAndOpacity(PlayerBar);
+            }
+        }
+        else
+        {
+            AppTitleBar.Visibility = Visibility.Visible;
+            ContentArea.Visibility = Visibility.Visible;
+            PlayerBar.Visibility = Visibility.Visible;
+            Theatre.IsHitTestVisible = false;
+            // Keyboard focus goes back to the page, not whatever control comes first.
+            if (NavFrame.Content is not Control page || !page.Focus(FocusState.Pointer)) NavView.Focus(FocusState.Pointer);
+            await TheatreAnimations.NextRenderedFrameAsync();
+            if (_theatreTransitionSerial != serial) return;
+            foreach (FrameworkElement shell in new FrameworkElement[] { AppTitleBar, ContentArea, PlayerBar })
+            {
+                shell.IsHitTestVisible = true;
+                TheatreAnimations.AnimateScreenScaleTransition(
+                    shell,
+                    0f,
+                    1f,
+                    (float)TheatreTokens.RecedeScale,
+                    1f,
+                    dampingRatio: 0.88f,
+                    periodSeconds: 0.70,
+                    fadeDurationMs: 360);
+            }
+
+            Theatre.IsHitTestVisible = false;
+            await Task.Delay(380);
+            if (_theatreTransitionSerial == serial && !Theatre.Session.Router.IsActive)
+            {
+                Theatre.Visibility = Visibility.Collapsed;
+                TheatreAnimations.ResetScaleAndOpacity(Theatre);
+            }
+            await Task.Delay(380);
+            if (_theatreTransitionSerial == serial && !Theatre.Session.Router.IsActive)
+            {
+                TheatreAnimations.ResetScaleAndOpacity(AppTitleBar);
+                TheatreAnimations.ResetScaleAndOpacity(ContentArea);
+                TheatreAnimations.ResetScaleAndOpacity(PlayerBar);
+            }
         }
     }
 
@@ -291,6 +506,10 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(PlayPauseButton, $"{label} (Space)");
 
         ShowPosition();
+        if (Math.Abs(VolumeSlider.Value - _player.Volume) >= 1)
+        {
+            VolumeSlider.Value = _player.Volume;
+        }
         PlaceVideo();
     }
 
@@ -327,13 +546,19 @@ public sealed partial class MainWindow : Window
         PlaceVideo();
     }
 
-    /// <summary>Puts YouTube's player over Now Playing's stage for a music video; otherwise it
-    /// plays from behind everything, unseen.</summary>
+    /// <summary>Puts YouTube's player over Now Playing's or Theatre Stage's video spot for a music
+    /// video; otherwise it plays from behind everything, unseen.</summary>
     private void PlaceVideo()
     {
-        var showsVideo = NowPlaying.Visibility == Visibility.Visible && _player.CurrentTrack?.ShowsVideo == true && !_player.IsPlayingDownload;
-        NowPlaying.IsVideoShown = showsVideo;
-        if (!showsVideo)
+        var inTheatre = Theatre.Session.Router.IsActive;
+        var hasVideo = _player.CurrentTrack?.ShowsVideo == true && !_player.IsPlayingDownload;
+        var inTheatreStage = inTheatre && Theatre.IsStageVisible && hasVideo;
+        var inNowPlaying = !inTheatre && NowPlaying.Visibility == Visibility.Visible && hasVideo;
+
+        NowPlaying.IsVideoShown = inNowPlaying;
+        Theatre.IsVideoShown = inTheatreStage;
+
+        if (!inTheatreStage && !inNowPlaying)
         {
             Canvas.SetZIndex(VideoHost, -1);
             VideoHost.Opacity = 0;
@@ -342,12 +567,12 @@ public sealed partial class MainWindow : Window
             VideoHost.Height = 180;
             return;
         }
+        var targetStage = inTheatreStage ? Theatre.StageElement : NowPlaying.Stage;
         // After layout, so the stage has its size.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            var stage = NowPlaying.Stage;
-            if (stage.ActualWidth <= 0) return;
-            var bounds = stage.TransformToVisual(ContentArea).TransformBounds(new Rect(0, 0, stage.ActualWidth, stage.ActualHeight));
+            if (targetStage.ActualWidth <= 0) return;
+            var bounds = targetStage.TransformToVisual(Root).TransformBounds(new Rect(0, 0, targetStage.ActualWidth, targetStage.ActualHeight));
             VideoHost.Margin = new Thickness(bounds.X, bounds.Y, 0, 0);
             VideoHost.Width = bounds.Width;
             VideoHost.Height = bounds.Height;

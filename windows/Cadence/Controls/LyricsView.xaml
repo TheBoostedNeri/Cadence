@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Cadence.Controls.LyricsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:lyrics="using:Cadence.Core.Lyrics">
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <InfoBar
+            x:Name="LyricsNote"
+            IsClosable="False"
+            Severity="Informational" />
+        <ListView
+            x:Name="LyricsList"
+            Grid.Row="1"
+            Margin="-16,0,-16,0"
+            ContainerContentChanging="LyricsList_ContainerContentChanging"
+            IsItemClickEnabled="True"
+            ItemClick="LyricLine_Click"
+            SelectionMode="None">
+            <ListView.ItemContainerStyle>
+                <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="16,8" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="lyrics:LyricLine">
+                    <TextBlock
+                        x:Name="LineText"
+                        FontSize="24"
+                        FontWeight="SemiBold"
+                        Opacity="0.4"
+                        Text="{x:Bind Text}"
+                        TextWrapping="Wrap" />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <ScrollViewer
+            x:Name="PlainLyrics"
+            Grid.Row="1"
+            Visibility="Collapsed">
+            <TextBlock
+                x:Name="PlainLyricsText"
+                FontSize="20"
+                IsTextSelectionEnabled="True"
+                LineHeight="32"
+                TextWrapping="Wrap" />
+        </ScrollViewer>
+        <StackPanel
+            x:Name="LyricsStatus"
+            Grid.Row="1"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="8">
+            <ProgressRing x:Name="LyricsRing" IsActive="False" />
+            <TextBlock
+                x:Name="LyricsStatusTitle"
+                HorizontalAlignment="Center"
+                Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock
+                x:Name="LyricsStatusMessage"
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+            <Button
+                x:Name="LyricsRetryButton"
+                HorizontalAlignment="Center"
+                Click="LyricsRetry_Click"
+                Content="Try Again"
+                Visibility="Collapsed" />
+        </StackPanel>
+        <Grid
+            x:Name="LyricsEdgeBlurOverlay"
+            Grid.Row="1"
+            IsHitTestVisible="False" />
+        <HyperlinkButton
+            x:Name="CreditLink"
+            Grid.Row="2"
+            Content="Lyrics by LRCLIB"
+            FontSize="12"
+            NavigateUri="https://lrclib.net" />
+    </Grid>
+</UserControl>

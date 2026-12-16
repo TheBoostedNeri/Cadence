@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Cadence.Theatre.TheatreTopBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:theatre="using:Cadence.Theatre"
+    RequestedTheme="Dark">
+    <Grid x:Name="BarRoot" Height="96">
+        <!-- Top drag strip above the interactive pills -->
+        <Border
+            x:Name="DragStrip"
+            Height="20"
+            Margin="0,0,144,0"
+            VerticalAlignment="Top"
+            Background="Transparent" />
+
+        <!-- Unified SDF liquid-glass bar joining SectionPicker and flowingDrop during chip transfer -->
+        <Grid x:Name="MergedGlassHost" IsHitTestVisible="False" />
+
+        <!-- 3-slot TopBar layout -->
+        <theatre:TheatreTopBarPanel
+            x:Name="BarLayout"
+            Margin="24,20,152,0"
+            VerticalAlignment="Top">
+
+            <!-- Slot 0: Leading (Back / Exit + Cadence) -->
+            <StackPanel
+                Orientation="Horizontal"
+                Spacing="14"
+                VerticalAlignment="Center">
+                <Border
+                    x:Name="BackCapsule"
+                    Height="46"
+                    MinWidth="46"
+                    Padding="6"
+                    Background="#16FFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="23">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="#88FFFFFF" />
+                            <GradientStop Offset="0.45" Color="#28FFFFFF" />
+                            <GradientStop Offset="1" Color="#3CFFFFFF" />
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                    <Grid>
+                        <Grid
+                            x:Name="BackGlassBackdrop"
+                            Margin="-6"
+                            IsHitTestVisible="False" />
+                        <Grid
+                            x:Name="BackButton"
+                            Width="34"
+                            Height="34"
+                            CornerRadius="17">
+                            <FontIcon
+                                x:Name="BackGlyph"
+                                FontSize="15"
+                                Foreground="White"
+                                Glyph="&#xE711;" />
+                        </Grid>
+                    </Grid>
+                </Border>
+                <TextBlock
+                    VerticalAlignment="Center"
+                    FontSize="20"
+                    FontWeight="ExtraBold"
+                    Foreground="White"
+                    Text="Cadence" />
+            </StackPanel>
+
+            <!-- Slot 1: Middle (Section Picker) -->
+            <Border
+                x:Name="SectionPickerBorder"
+                Height="46"
+                Padding="6"
+                Background="#16FFFFFF"
+                BorderThickness="1"
+                CornerRadius="23">
+                <Border.BorderBrush>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Offset="0" Color="#80FFFFFF" />
+                        <GradientStop Offset="0.45" Color="#24FFFFFF" />
+                        <GradientStop Offset="1" Color="#34FFFFFF" />
+                    </LinearGradientBrush>
+                </Border.BorderBrush>
+                <Grid>
+                    <Grid
+                        x:Name="PickerGlassBackdrop"
+                        Margin="-6"
+                        IsHitTestVisible="False" />
+                    <StackPanel
+                        x:Name="SectionPicker"
+                        Orientation="Horizontal"
+                        Spacing="4" />
+                </Grid>
+            </Border>
+
+            <!-- Slot 2: Trailing (Now Playing Chip, Clock, Settings) -->
+            <StackPanel
+                Orientation="Horizontal"
+                Spacing="14"
+                VerticalAlignment="Center">
+                <!-- Now Playing Dynamic Island Chip -->
+                <Grid x:Name="ChipBounceWrapper" Visibility="Collapsed">
+                    <Border
+                        x:Name="NowPlayingChip"
+                        Height="46"
+                        Padding="6"
+                        Background="#16FFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="23">
+                        <Border.BorderBrush>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Offset="0" Color="#80FFFFFF" />
+                                <GradientStop Offset="0.45" Color="#24FFFFFF" />
+                                <GradientStop Offset="1" Color="#34FFFFFF" />
+                            </LinearGradientBrush>
+                        </Border.BorderBrush>
+                        <Grid>
+                            <Grid
+                                x:Name="ChipGlassBackdrop"
+                                Margin="-6"
+                                IsHitTestVisible="False" />
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Grid
+                                    x:Name="ChipPillTarget"
+                                    Height="34"
+                                    Padding="0,0,10,0"
+                                    CornerRadius="17"
+                                    Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Border
+                                            Width="34"
+                                            Height="34"
+                                            Background="#22FFFFFF"
+                                            CornerRadius="17">
+                                            <Image
+                                                x:Name="ChipArtwork"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Stretch="UniformToFill" />
+                                        </Border>
+                                        <TextBlock
+                                            x:Name="ChipTitle"
+                                            MaxWidth="200"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            FontWeight="SemiBold"
+                                            Foreground="White"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid x:Name="ChipPlayHost" />
+                                <Grid x:Name="ChipNextHost" />
+                                <Grid x:Name="ChipStopHost" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Clock -->
+                <TextBlock
+                    x:Name="ClockText"
+                    VerticalAlignment="Center"
+                    FontSize="15"
+                    FontWeight="SemiBold"
+                    Foreground="#F2FFFFFF" />
+
+                <!-- Settings Pill -->
+                <Border
+                    x:Name="SettingsCapsule"
+                    Height="46"
+                    Padding="6"
+                    AutomationProperties.Name="Settings"
+                    Background="#16FFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="23">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="#88FFFFFF" />
+                            <GradientStop Offset="0.45" Color="#28FFFFFF" />
+                            <GradientStop Offset="1" Color="#3CFFFFFF" />
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                    <Grid>
+                        <Grid
+                            x:Name="SettingsGlassBackdrop"
+                            Margin="-6"
+                            IsHitTestVisible="False" />
+                        <Grid
+                            x:Name="SettingsButton"
+                            Height="34"
+                            MinWidth="34"
+                            Padding="9,0"
+                            CornerRadius="17">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <FontIcon FontSize="15" Foreground="White" Glyph="&#xE713;" />
+                                <TextBlock
+                                    x:Name="SettingsLabel"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    Foreground="White"
+                                    Text="Settings"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </theatre:TheatreTopBarPanel>
+
+        <!-- Flowing Drop overlay during splitChip / mergeChip -->
+        <Canvas x:Name="FlowingDropCanvas" IsHitTestVisible="False" Visibility="Collapsed">
+            <Border
+                x:Name="FlowingDropShell"
+                CornerRadius="23"
+                Background="Transparent">
+                <Grid>
+                    <Grid x:Name="FlowingDropGlassBackdrop" IsHitTestVisible="False" />
+                    <!-- Chip visual content fading in/out inside the flowing drop -->
+                    <Grid x:Name="FlowingChipContent" Opacity="0" Padding="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Border Width="34" Height="34" Background="#22FFFFFF" CornerRadius="17">
+                                <Image
+                                    x:Name="DropArtwork"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Stretch="UniformToFill" />
+                            </Border>
+                            <TextBlock
+                                x:Name="DropTitle"
+                                MaxWidth="200"
+                                VerticalAlignment="Center"
+                                FontSize="13"
+                                FontWeight="SemiBold"
+                                Foreground="White"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="NoWrap" />
+                        </StackPanel>
+                    </Grid>
+                    <!-- Stage icon / label fading in/out during tear-off / landing -->
+                    <StackPanel
+                        x:Name="FlowingStageLabel"
+                        Margin="16,0"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center"
+                        Opacity="0">
+                        <FontIcon FontSize="15" Foreground="White" Glyph="&#xE768;" />
+                        <TextBlock
+                            x:Name="FlowingStageText"
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Foreground="White"
+                            Text="Now Playing" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Canvas>
+
+        <!-- Dual-capsule SDF smooth-union droplet overlay + press ripple -->
+        <Grid x:Name="DropletHost" IsHitTestVisible="False" />
+    </Grid>
+</UserControl>

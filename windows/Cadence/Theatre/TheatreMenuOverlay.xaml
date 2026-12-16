@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Cadence.Theatre.TheatreMenuOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark"
+    Visibility="Collapsed">
+    <Grid x:Name="BackdropScrim" Background="#A6000000" Tapped="BackdropScrim_Tapped">
+        <Border
+            x:Name="MenuCard"
+            Width="440"
+            MaxHeight="620"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Padding="18"
+            Background="#A614141A"
+            BorderThickness="1"
+            CornerRadius="24"
+            Tapped="MenuCard_Tapped">
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Offset="0" Color="#78FFFFFF" />
+                    <GradientStop Offset="0.45" Color="#24FFFFFF" />
+                    <GradientStop Offset="1" Color="#34FFFFFF" />
+                </LinearGradientBrush>
+            </Border.BorderBrush>
+            <Grid>
+                <Grid
+                    x:Name="MenuGlassBackdrop"
+                    Margin="-18"
+                    IsHitTestVisible="False" />
+                <StackPanel Spacing="14">
+                    <!-- Header -->
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border
+                            x:Name="ArtBorder"
+                            Width="56"
+                            Height="56"
+                            Background="#22FFFFFF"
+                            CornerRadius="12"
+                            Visibility="Collapsed">
+                            <Image
+                                x:Name="ArtImage"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Stretch="UniformToFill" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock
+                                x:Name="TitleText"
+                                FontSize="20"
+                                FontWeight="Bold"
+                                Foreground="White"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap"
+                                MaxLines="2" />
+                            <TextBlock
+                                x:Name="SubtitleText"
+                                FontSize="14"
+                                Foreground="#B8FFFFFF"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap"
+                                MaxLines="3"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Loading indicator -->
+                    <ProgressRing
+                        x:Name="LoadingRing"
+                        Width="28"
+                        Height="28"
+                        HorizontalAlignment="Center"
+                        IsActive="False"
+                        Visibility="Collapsed" />
+
+                    <!-- Action items with gliding Sheen lens + edge blur -->
+                    <Grid>
+                        <ScrollViewer x:Name="ItemsScroller" MaxHeight="440">
+                            <Grid x:Name="ItemsHost">
+                                <StackPanel x:Name="ItemsPanel" Spacing="4" />
+                            </Grid>
+                        </ScrollViewer>
+                        <Grid x:Name="MenuEdgeBlurOverlay" IsHitTestVisible="False" />
+                    </Grid>
+
+                    <!-- Text prompt -->
+                    <StackPanel x:Name="PromptPanel" Spacing="12" Visibility="Collapsed">
+                        <TextBox
+                            x:Name="PromptBox"
+                            KeyDown="PromptBox_KeyDown"
+                            TextChanged="PromptBox_TextChanged" />
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="10">
+                            <Button
+                                Click="PromptCancel_Click"
+                                Content="Cancel"
+                                CornerRadius="18"
+                                Padding="16,8" />
+                            <Button
+                                x:Name="PromptConfirmButton"
+                                Click="PromptConfirm_Click"
+                                CornerRadius="18"
+                                Padding="18,8"
+                                Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

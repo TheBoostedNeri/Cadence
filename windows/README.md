@@ -60,10 +60,20 @@ media-key handling is turned off so the keys reach Cadence.
 
 - Home with the trending music chart for your region, and Play to play it in order.
 - Search as you type, official songs first.
+- Your library: playlists, liked songs and recently played.
+- Discover, with the chart and genres.
 - The player bar: play/pause (also Space), previous, next, seeking and volume.
-- Now Playing with the artwork, or the video for music videos. Esc closes it.
-- Windows' media controls.
+- Now Playing with the artwork, or the video for music videos, synced lyrics and song/video
+  switching. Esc closes it.
+- Downloads for offline listening.
+- Windows' media controls, and the window's size and place remembered.
 - Google sign-in in your browser (Settings), with your channel shown there and your first name in Home's greeting.
+- The installer and updates from the app's own releases.
+- Theatre Mode (the Theatre button or Ctrl+T): a full-window view for the keyboard or a remote,
+  with a drifting blurred-artwork backdrop, a liquid-glass top bar, a glass lens that glides
+  between tiles, turnstile page turns and the stage for the playing song. Arrow keys move,
+  Enter plays or opens, Alt+Enter opens a tile's menu, Ctrl+L opens the stage, Esc goes back
+  (and out from Home), and Ctrl+T leaves it.
 
 Checked on this PC with real keys: the chart loads, searching "daft punk one more time" finds
 the official audio, playing it, seeking to 3:20 and skipping to the next song all keep playing,
@@ -71,5 +81,5 @@ a music video shows in Now Playing, and Windows lists Cadence as playing.
 
 ## Not yet
 
-Ported from the Compose app but not here yet: the library (playlists, liked songs), Discover, recents, downloads, song/video switching, remembering the window, the
-installer and updates.
+Everything the Compose app does is here now. "Music stops playing after fast forwarding" was
+reported against the Compose app and hasn't been seen in this one.
