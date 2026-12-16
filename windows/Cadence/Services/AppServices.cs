@@ -1,13 +1,17 @@
 using System.Reflection;
 using Cadence.Core.Auth;
+using Cadence.Core.Catalog;
 using Cadence.Core.Config;
+using Cadence.Core.Library;
+using Cadence.Core.Lyrics;
 using Cadence.Core.Network;
 using Cadence.Core.Playback;
+using Cadence.Core.Storage;
 using Cadence.Playback;
 
 namespace Cadence.Services;
 
-/// <summary>The app's long-lived objects, made once at launch.</summary>
+/// <summary>The app's long-lived objects, made once at launch, like the Kotlin apps' AppContainer.</summary>
 public static class AppServices
 {
     public static AppConfig Config { get; } = LoadConfig();
@@ -18,6 +22,10 @@ public static class AppServices
     public static string LocalDirectory { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cadence");
 
+    public static IStorage Storage { get; } = new FileStorage(LocalDirectory);
+
+    public static AppSettings Settings { get; } = new(Storage);
+
     /// <summary>The connected YouTube account, signed in through the browser with the build's
     /// "Desktop app" OAuth client.</summary>
     public static GoogleAccount Account { get; } = new(
@@ -27,14 +35,58 @@ public static class AppServices
 
     public static YouTubeApiClient YouTube { get; } = new(Config, Http, Account);
 
-    /// <summary>The page that hosts YouTube's player. Its WebView2 is set by the main window.</summary>
-    public static WebPlayerHost PlayerHost { get; } = new(Config);
+    public static CatalogBrowser Catalog { get; } = new(new AppleCatalogClient(Http));
 
-    public static PlayerController Player { get; } = new(PlayerHost);
+    public static YouTubeMatcher Matcher { get; } = new(Storage, YouTube);
+
+    public static SongVersions Versions { get; } = new(Storage, YouTube);
+
+    public static LibraryStore Library { get; } = new(YouTube, Matcher);
+
+    public static YouTubeLikes Likes { get; } = new(YouTube, () => Account.IsSignedIn);
+
+    public static RecentsStore Recents { get; } = new(Storage);
 
     public static string Version { get; } =
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? "dev";
+
+    public static LyricsService Lyrics { get; } = new(Storage, Http, Version);
+
+    /// <summary>The page that hosts YouTube's player. Its WebView2 is set by the main window.</summary>
+    public static WebPlayerHost PlayerHost { get; } = new(Config);
+
+    public static PlayerController Player { get; } = MakePlayer();
+
+    private static PlayerController MakePlayer()
+    {
+        var player = new PlayerController(
+            PlayerHost,
+            isBackgroundPlayEnabled: () => Settings.IsBackgroundPlayEnabled,
+            isAutoplayEnabled: Settings.IsAutoplayEnabled,
+            saveAutoplay: enabled => Settings.IsAutoplayEnabled = enabled)
+        {
+            MatchYouTubeVideo = Matcher.MatchAsync,
+            FindOtherVersion = Versions.OtherVersionAsync,
+            FindAutoplayTracks = Catalog.AutoplayTracksAsync,
+        };
+        player.TrackStarted += Recents.Record;
+        return player;
+    }
+
+    /// <summary>Signing out forgets what belonged to the old account.</summary>
+    static AppServices()
+    {
+        Account.SignedInChanged += () =>
+        {
+            if (Account.IsSignedIn) return;
+            App.MainWindow?.DispatcherQueue.TryEnqueue(() =>
+            {
+                Library.Reset();
+                Likes.Reset();
+            });
+        };
+    }
 
     /// <summary>The build embeds Config/Base.xcconfig and, when present, Config/Secrets.xcconfig.</summary>
     private static AppConfig LoadConfig()

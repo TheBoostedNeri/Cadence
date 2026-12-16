@@ -15,6 +15,7 @@
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Runs as a plain exe with the Windows App SDK inside it: no package identity, so no
          Developer Mode or certificate to run it, and no runtime for users to install. -->
     <WindowsPackageType>None</WindowsPackageType>

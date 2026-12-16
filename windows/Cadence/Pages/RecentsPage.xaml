@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Cadence.Pages.RecentsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Cadence.Controls"
+    NavigationCacheMode="Required">
+
+    <Grid>
+        <controls:SongList x:Name="Songs" Padding="32,16,32,32">
+            <controls:SongList.ListHeader>
+                <Grid Margin="0,0,0,16">
+                    <TextBlock Style="{StaticResource TitleLargeTextBlockStyle}" Text="Recently Played" />
+                    <Button
+                        x:Name="ClearButton"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Click="Clear_Click"
+                        Content="Clear" />
+                </Grid>
+            </controls:SongList.ListHeader>
+        </controls:SongList>
+        <controls:StatusView x:Name="Status" />
+    </Grid>
+</Page>

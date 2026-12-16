@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ResourceDictionary
+    x:Class="Cadence.Resources.Templates"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="using:Cadence.Core.Catalog"
+    xmlns:helpers="using:Cadence.Helpers"
+    xmlns:models="using:Cadence.Core.Models">
+
+    <!-- A playlist in a list: Add to Playlist and the Playlists page. -->
+    <DataTemplate x:Key="PlaylistRowTemplate" x:DataType="models:Playlist">
+        <Grid Padding="0,6" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border
+                Width="48"
+                Height="48"
+                Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                CornerRadius="6">
+                <Grid>
+                    <FontIcon
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE90B;" />
+                    <Image Source="{x:Bind helpers:Images.Thumbnail(ArtworkUrl)}" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="UniformToFill" />
+                </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="{x:Bind Title}"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind CountText}" />
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+
+    <!-- A playlist tile: Home and the Playlists page. -->
+    <DataTemplate x:Key="PlaylistTileTemplate" x:DataType="models:Playlist">
+        <StackPanel
+            Width="176"
+            Padding="4"
+            Spacing="2">
+            <Border
+                Width="168"
+                Height="168"
+                Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                CornerRadius="8">
+                <Grid>
+                    <FontIcon
+                        FontSize="40"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE90B;" />
+                    <Image Source="{x:Bind helpers:Images.Medium(ArtworkUrl)}" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="UniformToFill" />
+                </Grid>
+            </Border>
+            <TextBlock
+                Margin="0,6,0,0"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="{x:Bind Title}"
+                TextTrimming="CharacterEllipsis" />
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind CountText}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- An album, single or EP on an artist's page. -->
+    <DataTemplate x:Key="AlbumCardTemplate" x:DataType="models:AlbumSummary">
+        <StackPanel
+            Width="176"
+            Padding="4"
+            Spacing="2">
+            <Border
+                Width="168"
+                Height="168"
+                Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                CornerRadius="8">
+                <Image Source="{x:Bind helpers:Images.Medium(ArtworkUrl)}" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="UniformToFill" />
+            </Border>
+            <TextBlock
+                Margin="0,6,0,0"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="{x:Bind Title}"
+                TextTrimming="CharacterEllipsis" />
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind helpers:Images.YearText(ReleaseYear)}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- A genre to browse on Discover. -->
+    <DataTemplate x:Key="GenreTileTemplate" x:DataType="catalog:MusicGenre">
+        <Grid
+            Width="200"
+            Height="72"
+            Padding="16,0"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            ColumnSpacing="12"
+            CornerRadius="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <FontIcon
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                Glyph="{x:Bind Glyph}" />
+            <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="{x:Bind Name}"
+                TextTrimming="CharacterEllipsis" />
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>

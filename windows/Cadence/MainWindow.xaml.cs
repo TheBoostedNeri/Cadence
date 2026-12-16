@@ -1,18 +1,17 @@
 using System.ComponentModel;
-using Cadence.Core.Models;
 using Cadence.Core.Playback;
 using Cadence.Core.Text;
 using Cadence.Helpers;
 using Cadence.Pages;
 using Cadence.Playback;
 using Cadence.Services;
-using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Navigation;
 using Windows.Foundation;
 using Windows.System;
 
@@ -20,15 +19,29 @@ namespace Cadence;
 
 public sealed partial class MainWindow : Window
 {
-    private const double HiddenVideoOpacity = 0;
+    private static readonly TimeSpan ToastDuration = TimeSpan.FromSeconds(3);
+
+    /// <summary>The sidebar's pages, by tag.</summary>
+    private static readonly Dictionary<string, Type> TabPages = new()
+    {
+        ["home"] = typeof(HomePage),
+        ["discover"] = typeof(DiscoverPage),
+        ["search"] = typeof(SearchPage),
+        ["playlists"] = typeof(PlaylistsPage),
+        ["recents"] = typeof(RecentsPage),
+    };
 
     private readonly PlayerController _player = AppServices.Player;
     private readonly MediaControls _mediaControls;
+    private readonly DispatcherTimer _toastTimer = new() { Interval = ToastDuration };
     /// <summary>The slider is being moved to show the player's position, not by the user.</summary>
     private bool _isShowingPosition;
     /// <summary>The user is dragging the progress slider; the seek happens when they let go.</summary>
     private bool _isScrubbing;
     private string? _shownArtworkTrackId;
+    /// <summary>The sidebar is following a navigation, not asking for one.</summary>
+    private bool _isSyncingSelection;
+    private bool _wasMinimized;
 
     public MainWindow()
     {
@@ -38,27 +51,54 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         AppWindow.SetIcon("Assets/AppIcon.ico");
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 840));
+        WindowPlacement.Restore(this);
 
         _mediaControls = new MediaControls(_player, DispatcherQueue);
         _player.PropertyChanged += OnPlayerChanged;
         AppServices.PlayerHost.MessageReceived += _player.Handle;
         AppServices.PlayerHost.PageLost += _player.HandlePageLost;
 
+        Navigator.NavigateHandler = (page, parameter) => NavFrame.Navigate(page, parameter);
+        Navigator.CloseNowPlayingHandler = () => ShowNowPlaying(false);
+        Toast.Handler = ShowToast;
+        ToastBar.IsOpen = false;
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer.Stop();
+            ToastBar.IsOpen = false;
+        };
+
+        NowPlaying.CloseRequested += () => ShowNowPlaying(false);
+        NowPlaying.StageChanged += PlaceVideo;
+        NowPlaying.SizeChanged += (_, _) => PlaceVideo();
+
         ProgressSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _isScrubbing = true), handledEventsToo: true);
         ProgressSlider.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => FinishScrubbing()), handledEventsToo: true);
         ProgressSlider.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((_, _) => FinishScrubbing()), handledEventsToo: true);
-        NowPlaying.SizeChanged += (_, _) => PlaceVideo();
+
+        // YouTube's rules: its player must be on screen while it plays. Minimizing pauses it,
+        // unless background play is on.
+        AppWindow.Changed += (_, args) =>
+        {
+            if (!args.DidPresenterChange && !args.DidSizeChange) return;
+            var isMinimized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+            if (isMinimized == _wasMinimized) return;
+            _wasMinimized = isMinimized;
+            if (isMinimized) _player.HandleAppBackgrounded(); else _player.HandleAppForegrounded();
+        };
 
         PlayerBar.Loaded += async (_, _) =>
         {
             await AppServices.PlayerHost.AttachAsync(PlayerView, Path.Combine(AppServices.LocalDirectory, "WebView2"));
+            if (!AppServices.Settings.HasCompletedOnboarding) await Onboarding.ShowAsync();
         };
         Closed += (_, _) =>
         {
+            WindowPlacement.Save(this);
             _player.Pause();
             _mediaControls.Dispose();
         };
+        NavFrame.Navigate(typeof(HomePage));
         ShowPlayer();
     }
 
@@ -66,7 +106,9 @@ public sealed partial class MainWindow : Window
 
     private void TitleBar_PaneToggleRequested(TitleBar sender, object args) => NavView.IsPaneOpen = !NavView.IsPaneOpen;
 
-    private void TitleBar_BackRequested(TitleBar sender, object args)
+    private void TitleBar_BackRequested(TitleBar sender, object args) => GoBack();
+
+    private void GoBack()
     {
         if (NowPlaying.Visibility == Visibility.Visible) ShowNowPlaying(false);
         else if (NavFrame.CanGoBack) NavFrame.GoBack();
@@ -74,18 +116,37 @@ public sealed partial class MainWindow : Window
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (_isSyncingSelection) return;
         ShowNowPlaying(false);
         if (args.IsSettingsSelected)
         {
-            NavFrame.Navigate(typeof(SettingsPage));
+            if (NavFrame.CurrentSourcePageType != typeof(SettingsPage)) NavFrame.Navigate(typeof(SettingsPage));
         }
-        else if (args.SelectedItem is NavigationViewItem item)
+        else if (args.SelectedItem is NavigationViewItem { Tag: string tag } && TabPages.TryGetValue(tag, out var page))
         {
-            NavFrame.Navigate(item.Tag switch
+            if (NavFrame.CurrentSourcePageType != page) NavFrame.Navigate(page);
+        }
+    }
+
+    /// <summary>The sidebar shows the tab a page belongs to, including after Back.</summary>
+    private void NavFrame_Navigated(object sender, NavigationEventArgs e)
+    {
+        AppTitleBar.IsBackButtonEnabled = NavFrame.CanGoBack || NowPlaying.Visibility == Visibility.Visible;
+        _isSyncingSelection = true;
+        try
+        {
+            if (e.SourcePageType == typeof(SettingsPage))
             {
-                "search" => typeof(SearchPage),
-                _ => typeof(HomePage),
-            });
+                NavView.SelectedItem = NavView.SettingsItem;
+            }
+            else if (TabPages.FirstOrDefault(pair => pair.Value == e.SourcePageType).Key is { } tag)
+            {
+                NavView.SelectedItem = NavView.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(item => (string)item.Tag == tag);
+            }
+        }
+        finally
+        {
+            _isSyncingSelection = false;
         }
     }
 
@@ -116,10 +177,24 @@ public sealed partial class MainWindow : Window
 
     private void Next_Click(object sender, RoutedEventArgs e) => _player.Next();
 
+    private void Shuffle_Click(object sender, RoutedEventArgs e) => _player.ToggleShuffle();
+
+    private void Repeat_Click(object sender, RoutedEventArgs e) => _player.CycleRepeatMode();
+
     private void NowPlayingButton_Click(object sender, RoutedEventArgs e) =>
         ShowNowPlaying(NowPlaying.Visibility != Visibility.Visible);
 
-    private void CloseNowPlaying_Click(object sender, RoutedEventArgs e) => ShowNowPlaying(false);
+    private void Lyrics_Click(object sender, RoutedEventArgs e)
+    {
+        NowPlaying.ShowLyricsPanel();
+        ShowNowPlaying(true);
+    }
+
+    private void UpNext_Click(object sender, RoutedEventArgs e)
+    {
+        NowPlaying.ShowUpNextPanel();
+        ShowNowPlaying(true);
+    }
 
     private void VolumeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
@@ -156,6 +231,11 @@ public sealed partial class MainWindow : Window
             case nameof(PlayerController.Duration):
                 ShowPosition();
                 break;
+            case nameof(PlayerController.Upcoming):
+            case nameof(PlayerController.AutoplayUpcoming):
+            case nameof(PlayerController.UpcomingCount):
+            case nameof(PlayerController.SeekCount):
+                break;
             default:
                 ShowPlayer();
                 break;
@@ -169,18 +249,27 @@ public sealed partial class MainWindow : Window
         NowPlayingButton.IsEnabled = hasTrack;
         PlayPauseButton.IsEnabled = hasTrack;
         ProgressSlider.IsEnabled = hasTrack;
+        LyricsButton.IsEnabled = hasTrack;
+        UpNextButton.IsEnabled = hasTrack;
+        ShuffleButton.IsEnabled = hasTrack;
+        RepeatButton.IsEnabled = hasTrack;
         PreviousButton.IsEnabled = _player.HasPrevious;
         NextButton.IsEnabled = _player.HasNext;
+        if (!hasTrack && NowPlaying.Visibility == Visibility.Visible) ShowNowPlaying(false);
+
+        ShuffleButton.IsChecked = _player.IsShuffled;
+        RepeatButton.IsChecked = _player.RepeatMode != RepeatMode.Off;
+        RepeatIcon.Glyph = _player.RepeatMode == RepeatMode.One ? "" : "";
+        var repeatLabel = _player.RepeatMode switch { RepeatMode.All => "Repeat All", RepeatMode.One => "Repeat One", _ => "Repeat" };
+        AutomationProperties.SetName(RepeatButton, repeatLabel);
+        ToolTipService.SetToolTip(RepeatButton, repeatLabel);
 
         BarTitle.Text = track?.Title ?? "Not Playing";
         BarArtist.Text = track?.Artist ?? "";
-        NowPlayingTitle.Text = track?.Title ?? "";
-        NowPlayingArtist.Text = track?.Artist ?? "";
         if (track?.Id != _shownArtworkTrackId)
         {
             _shownArtworkTrackId = track?.Id;
             BarArtwork.Source = Images.Thumbnail(track?.ArtworkUrl);
-            NowPlayingArtwork.Source = Images.From(track?.LargeArtworkUrl ?? track?.ArtworkUrl);
             NoArtworkIcon.Visibility = track?.ArtworkUrl is null ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -192,16 +281,6 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetName(PlayPauseButton, label);
         ToolTipService.SetToolTip(PlayPauseButton, $"{label} (Space)");
 
-        if (_player.Status == PlaybackStatus.Failed && _player.Error is { } error)
-        {
-            PlaybackErrorBar.Title = error.Title;
-            PlaybackErrorBar.Message = error.Message;
-            PlaybackErrorBar.IsOpen = true;
-        }
-        else
-        {
-            PlaybackErrorBar.IsOpen = false;
-        }
         ShowPosition();
         PlaceVideo();
     }
@@ -218,13 +297,24 @@ public sealed partial class MainWindow : Window
         RemainingText.Text = _player.Duration > 0 ? "-" + TimeFormatting.Format(_player.Duration - _player.CurrentTime) : "";
     }
 
+    private void ShowToast(string message)
+    {
+        ToastBar.Message = message;
+        ToastBar.IsOpen = true;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
     // Now Playing and the video
 
     private void ShowNowPlaying(bool show)
     {
         if (show && _player.CurrentTrack is null) return;
+        var isShown = NowPlaying.Visibility == Visibility.Visible;
+        if (show == isShown) return;
         NowPlaying.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        if (show) CloseNowPlayingButton.Focus(FocusState.Programmatic);
+        NowPlaying.IsShown = show;
+        AppTitleBar.IsBackButtonEnabled = NavFrame.CanGoBack || show;
         PlaceVideo();
     }
 
@@ -232,12 +322,12 @@ public sealed partial class MainWindow : Window
     /// plays from behind everything, unseen.</summary>
     private void PlaceVideo()
     {
-        var showsVideo = NowPlaying.Visibility == Visibility.Visible && _player.CurrentTrack?.ShowsVideo == true;
-        ArtworkFrame.Opacity = showsVideo ? 0 : 1;
+        var showsVideo = NowPlaying.Visibility == Visibility.Visible && _player.CurrentTrack?.ShowsVideo == true && !_player.IsPlayingDownload;
+        NowPlaying.IsVideoShown = showsVideo;
         if (!showsVideo)
         {
             Canvas.SetZIndex(VideoHost, -1);
-            VideoHost.Opacity = HiddenVideoOpacity;
+            VideoHost.Opacity = 0;
             VideoHost.Margin = new Thickness(0);
             VideoHost.Width = 320;
             VideoHost.Height = 180;
@@ -246,8 +336,9 @@ public sealed partial class MainWindow : Window
         // After layout, so the stage has its size.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            if (StageSlot.ActualWidth <= 0) return;
-            var bounds = StageSlot.TransformToVisual(ContentArea).TransformBounds(new Rect(0, 0, StageSlot.ActualWidth, StageSlot.ActualHeight));
+            var stage = NowPlaying.Stage;
+            if (stage.ActualWidth <= 0) return;
+            var bounds = stage.TransformToVisual(ContentArea).TransformBounds(new Rect(0, 0, stage.ActualWidth, stage.ActualHeight));
             VideoHost.Margin = new Thickness(bounds.X, bounds.Y, 0, 0);
             VideoHost.Width = bounds.Width;
             VideoHost.Height = bounds.Height;

@@ -113,6 +113,94 @@
             <TextBlock
                 Margin="0,24,0,4"
                 Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="Playback" />
+            <Border Style="{StaticResource CardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon VerticalAlignment="Center" Glyph="&#xE945;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Autoplay" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="When the queue runs out, similar songs follow."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Name="AutoplaySwitch"
+                        Grid.Column="2"
+                        MinWidth="0"
+                        AutomationProperties.Name="Autoplay"
+                        OffContent=""
+                        OnContent=""
+                        Toggled="AutoplaySwitch_Toggled" />
+                </Grid>
+            </Border>
+
+            <TextBlock
+                Margin="0,24,0,4"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="Experimental" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="16">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon VerticalAlignment="Center" Glyph="&#xE8D2;" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Word-by-Word Lyrics" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Lights up synced lyrics word by word. LRCLIB only times whole lines, so the pace within a line is estimated."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            x:Name="WordSweepSwitch"
+                            Grid.Column="2"
+                            MinWidth="0"
+                            AutomationProperties.Name="Word-by-Word Lyrics"
+                            OffContent=""
+                            OnContent=""
+                            Toggled="WordSweepSwitch_Toggled" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon VerticalAlignment="Center" Glyph="&#xE73F;" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="YouTube Background Play" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Unofficial and for personal use only: keeps YouTube playing while Cadence is minimized."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            x:Name="BackgroundPlaySwitch"
+                            Grid.Column="2"
+                            MinWidth="0"
+                            AutomationProperties.Name="YouTube Background Play"
+                            OffContent=""
+                            OnContent=""
+                            Toggled="BackgroundPlaySwitch_Toggled" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TextBlock
+                Margin="0,24,0,4"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
                 Text="Configuration" />
             <Grid
                 Padding="16"
@@ -165,6 +253,14 @@
                     Margin="-12,0,0,0"
                     Content="Manage Google Account Access"
                     NavigateUri="https://myaccount.google.com/permissions" />
+                <HyperlinkButton
+                    Margin="-12,0,0,0"
+                    Content="Lyrics by LRCLIB"
+                    NavigateUri="https://lrclib.net" />
+                <HyperlinkButton
+                    Margin="-12,0,0,0"
+                    Click="ShowOnboarding_Click"
+                    Content="Show Onboarding Again" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

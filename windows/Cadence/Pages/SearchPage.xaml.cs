@@ -10,7 +10,6 @@ namespace Cadence.Pages;
 
 public sealed partial class SearchPage : Page
 {
-    private IReadOnlyList<Track> _results = [];
     private CancellationTokenSource? _search;
     private string _lastQuery = "";
 
@@ -82,15 +81,9 @@ public sealed partial class SearchPage : Page
 
     private void Show(IReadOnlyList<Track> results)
     {
-        _results = results;
-        Results.ItemsSource = results;
+        Results.Tracks = results;
         EmptyState.Visibility = results.Count == 0 && QueryBox.Text.Trim().Length < SearchPolicy.MinimumQueryLength
             ? Visibility.Visible
             : Visibility.Collapsed;
-    }
-
-    private void Results_ItemClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is Track track) AppServices.Player.Play(_results, _results.ToList().IndexOf(track));
     }
 }

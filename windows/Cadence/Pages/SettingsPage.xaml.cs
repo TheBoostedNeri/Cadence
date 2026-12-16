@@ -20,6 +20,10 @@ public sealed partial class SettingsPage : Page
         ApiKeyState.Text = AppServices.YouTube.HasApiKey ? "Set" : "Not set";
         VersionText.Text = $"Cadence {AppServices.Version}";
         AccountErrorBar.IsOpen = false;
+        var settings = AppServices.Settings;
+        AutoplaySwitch.IsOn = AppServices.Player.IsAutoplayEnabled;
+        WordSweepSwitch.IsOn = settings.IsWordSweepEnabled;
+        BackgroundPlaySwitch.IsOn = settings.IsBackgroundPlayEnabled;
         if (!_account.IsConfigured)
         {
             SignInButton.IsEnabled = false;
@@ -32,6 +36,17 @@ public sealed partial class SettingsPage : Page
         };
         Unloaded += (_, _) => _account.SignedInChanged -= OnSignedInChanged;
     }
+
+    private void AutoplaySwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (AutoplaySwitch.IsOn != AppServices.Player.IsAutoplayEnabled) AppServices.Player.ToggleAutoplay();
+    }
+
+    private void WordSweepSwitch_Toggled(object sender, RoutedEventArgs e) => AppServices.Settings.IsWordSweepEnabled = WordSweepSwitch.IsOn;
+
+    private void BackgroundPlaySwitch_Toggled(object sender, RoutedEventArgs e) => AppServices.Settings.IsBackgroundPlayEnabled = BackgroundPlaySwitch.IsOn;
+
+    private void ShowOnboarding_Click(object sender, RoutedEventArgs e) => _ = Onboarding.ShowAsync();
 
     // The account can change off the UI thread, when a refresh finds it was revoked.
     private void OnSignedInChanged() => DispatcherQueue.TryEnqueue(ShowAccount);

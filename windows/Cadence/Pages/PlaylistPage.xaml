@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Cadence.Pages.PlaylistPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Cadence.Controls">
+
+    <Grid>
+        <controls:SongList x:Name="Songs" Padding="32,16,32,32">
+            <controls:SongList.ListHeader>
+                <controls:CollectionHeader x:Name="Header" />
+            </controls:SongList.ListHeader>
+        </controls:SongList>
+        <controls:StatusView x:Name="Status" Margin="0,240,0,0" />
+    </Grid>
+</Page>
